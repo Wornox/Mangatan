@@ -10,6 +10,7 @@ import 'package:mangayomi/services/fetch_sources_list.dart';
 import 'package:mangayomi/services/m_extension_server.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mangayomi/utils/log/logger.dart';
+import 'package:mangayomi/utils/headers.dart';
 part 'fetch_item_sources.g.dart';
 
 /// Reads the extension repositories of [itemType], or acts on the one
@@ -64,6 +65,8 @@ Future<void> fetchItemSourcesList(
             'The extension repository did not install this source.',
       );
     }
+    // Headers read while it was missing are empty.
+    ref.invalidate(headersProvider);
     return;
   }
 

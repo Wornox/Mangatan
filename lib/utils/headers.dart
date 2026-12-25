@@ -22,6 +22,9 @@ Map<String, String> headers(
   required String lang,
   required int? sourceId,
   String androidProxyServer = "",
+  // Off where the address is not the source's (a tracker's cover), and
+  // where the caller merges a page's own headers first.
+  bool defaultReferer = true,
 }) {
   // Once the last listener drops, wait before actually disposing — this is
   // what covers rapid tab-switch unmount/remount without caching forever.
@@ -61,9 +64,46 @@ Map<String, String> headers(
     return headers;
   });
 
-  if (mSource.sourceCodeLanguage != SourceCodeLanguage.mihon) return base;
-
+  // A copy: callers add to the map, and [base] is shared.
   final headers = Map<String, String>.of(base);
-  headers['user-agent'] = ref.watch(userAgentStateProvider);
-  return headers;
+  if (mSource.sourceCodeLanguage == SourceCodeLanguage.mihon) {
+    headers['user-agent'] = ref.watch(userAgentStateProvider);
+  }
+  return defaultReferer
+      ? withDefaultReferer(headers, mSource.baseUrl)
+      : headers;
+}
+
+bool _hasReferer(Map<String, String> headers) =>
+    headers.keys.any((key) => key.toLowerCase() == 'referer');
+
+/// [headers] with the Referer of [fallback] when they have none of their
+/// own, whatever its spelling.
+Map<String, String> withDefaultRefererFrom(
+  Map<String, String> headers,
+  Map<String, String> fallback,
+) {
+  final referer = fallback.entries
+      .where((e) => e.key.toLowerCase() == 'referer')
+      .firstOrNull;
+  if (referer == null || _hasReferer(headers)) return headers;
+  return {...headers, referer.key: referer.value};
+}
+
+/// [headers] with the source's site as Referer, unless they set one. Image
+/// hosts that refuse hotlinking answer 403 without it, and not every
+/// extension says so.
+Map<String, String> withDefaultReferer(
+  Map<String, String> headers,
+  String? baseUrl,
+) {
+  final site = Uri.tryParse(baseUrl?.trim() ?? '');
+  if (_hasReferer(headers) ||
+      site == null ||
+      !(site.isScheme('http') || site.isScheme('https')) ||
+      site.host.isEmpty) {
+    return headers;
+  }
+  final url = site.toString();
+  return {...headers, 'Referer': url.endsWith('/') ? url : '$url/'};
 }

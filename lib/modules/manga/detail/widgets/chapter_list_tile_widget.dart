@@ -1,3 +1,4 @@
+import 'package:mangayomi/utils/headers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -155,7 +156,19 @@ class ChapterListTileWidget extends ConsumerWidget {
             title: Row(
               children: [
                 if (chapter.thumbnailUrl != null)
-                  _thumbnailPreview(context, chapter.thumbnailUrl),
+                  _thumbnailPreview(
+                    context,
+                    chapter.thumbnailUrl,
+                    (manga.isLocalArchive ?? false)
+                        ? null
+                        : ref.watch(
+                            headersProvider(
+                              source: manga.source ?? '',
+                              lang: manga.lang ?? '',
+                              sourceId: manga.sourceId,
+                            ),
+                          ),
+                  ),
                 if (!read)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 6),
@@ -308,9 +321,14 @@ class ChapterListTileWidget extends ConsumerWidget {
     );
   }
 
-  Widget _thumbnailPreview(BuildContext context, String? imageUrl) {
+  Widget _thumbnailPreview(
+    BuildContext context,
+    String? imageUrl,
+    Map<String, String>? headers,
+  ) {
     final imageProvider = CustomExtendedNetworkImageProvider(
       toImgUrl(imageUrl ?? ""),
+      headers: headers,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),

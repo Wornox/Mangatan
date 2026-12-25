@@ -150,6 +150,7 @@ class UpdateErrorsScreen extends ConsumerWidget {
         toImgUrl(url),
         headers: ref.watch(
           headersProvider(
+            defaultReferer: manga.customCoverFromTracker == null,
             source: manga.source!,
             lang: manga.lang ?? '',
             sourceId: manga.sourceId,

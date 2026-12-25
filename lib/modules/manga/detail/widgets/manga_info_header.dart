@@ -317,6 +317,8 @@ class _MangaInfoHeaderState extends ConsumerState<MangaInfoHeader> {
                 ? null
                 : ref.watch(
                     headersProvider(
+                      defaultReferer:
+                          widget.manga.customCoverFromTracker == null,
                       source: widget.manga.source!,
                       lang: widget.manga.lang!,
                       sourceId: widget.manga.sourceId,

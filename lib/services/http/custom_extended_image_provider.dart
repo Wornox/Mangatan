@@ -270,6 +270,13 @@ class CustomExtendedNetworkImageProvider
 
   final String? imageCacheFolderName;
 
+  /// Part of the image's identity, unlike the other headers: an image a host
+  /// refused without it has to be asked for again with it.
+  String? get _referer => headers?.entries
+      .where((e) => e.key.toLowerCase() == 'referer')
+      .firstOrNull
+      ?.value;
+
   @override
   ImageStreamCompleter loadImage(
     image_provider.ExtendedNetworkImageProvider key,
@@ -368,14 +375,15 @@ class CustomExtendedNetworkImageProvider
     }
 
     final String md5Key = cacheKey ?? keyToMd5(normalizeCacheUrl(key.url));
-    final failedUntil = _failedUntil[md5Key];
+    final failureKey = '$md5Key|${key._referer ?? ''}';
+    final failedUntil = _failedUntil[failureKey];
     if (failedUntil != null) {
       if (DateTime.now().isBefore(failedUntil)) {
         return Future<ui.Codec>.error(
           StateError('Failed to load $url recently; not retried yet.'),
         );
       }
-      _failedUntil.remove(md5Key);
+      _failedUntil.remove(failureKey);
     }
     ui.Codec? result;
     // Kept so the final error, if any, says why instead of just "failed" —
@@ -421,7 +429,7 @@ class CustomExtendedNetworkImageProvider
     //Failed to load
     if (result == null) {
       if (timeLimit != null) {
-        _failedUntil[md5Key] = DateTime.now().add(_failureMemo);
+        _failedUntil[failureKey] = DateTime.now().add(_failureMemo);
       }
       //result = await ui.instantiateImageCodec(kTransparentImage);
       return Future<ui.Codec>.error(
@@ -672,6 +680,7 @@ class CustomExtendedNetworkImageProvider
         cache == other.cache &&
         cacheKey == other.cacheKey &&
         //headers == other.headers &&
+        _referer == other._referer &&
         retries == other.retries &&
         imageCacheName == other.imageCacheName &&
         cacheMaxAge == other.cacheMaxAge;
@@ -688,6 +697,7 @@ class CustomExtendedNetworkImageProvider
     cache,
     cacheKey,
     //headers,
+    _referer,
     retries,
     imageCacheName,
     cacheMaxAge,

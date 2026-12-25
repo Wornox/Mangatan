@@ -725,6 +725,10 @@ class _MangaGlobalImageCardState extends ConsumerState<MangaGlobalImageCard>
                                 child: cachedNetworkImage(
                                   headers: ref.watch(
                                     headersProvider(
+                                      defaultReferer:
+                                          !hasData ||
+                                          matched.customCoverFromTracker ==
+                                              null,
                                       source: widget.source.name!,
                                       lang: widget.source.lang!,
                                       sourceId: widget.source.id,

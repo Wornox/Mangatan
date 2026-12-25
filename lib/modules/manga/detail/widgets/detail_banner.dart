@@ -36,6 +36,7 @@ class DetailBanner extends ConsumerWidget {
                 ? null
                 : ref.watch(
                     headersProvider(
+                      defaultReferer: manga.customCoverFromTracker == null,
                       source: manga.source ?? '',
                       lang: manga.lang ?? '',
                       sourceId: manga.sourceId,

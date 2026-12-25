@@ -82,6 +82,7 @@ Future<void> handleDetailOverflowAction({
               ? null
               : ref.read(
                   headersProvider(
+                    defaultReferer: manga.customCoverFromTracker == null,
                     source: manga.source!,
                     lang: manga.lang!,
                     sourceId: manga.sourceId,

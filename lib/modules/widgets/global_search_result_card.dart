@@ -133,6 +133,13 @@ class _GlobalSearchResultCardState extends ConsumerState<GlobalSearchResultCard>
                                 child: cachedNetworkImage(
                                   headers: ref.watch(
                                     headersProvider(
+                                      defaultReferer:
+                                          !hasData ||
+                                          snapshot
+                                                  .data!
+                                                  .first
+                                                  .customCoverFromTracker ==
+                                              null,
                                       source: widget.source.name!,
                                       lang: widget.source.lang!,
                                       sourceId: widget.source.id,

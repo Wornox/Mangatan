@@ -10,6 +10,7 @@ import 'package:mangayomi/providers/browse_state_provider.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/services/fetch_item_sources.dart';
 import 'package:mangayomi/utils/error_toast.dart';
+import 'package:mangayomi/utils/headers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 
@@ -83,6 +84,8 @@ Future<bool> addMissingSource(
       await container.read(install.future);
     }
     await _pointAt(manga, listing.id!);
+    // Its covers asked for headers while there were none to give.
+    container.invalidate(headersProvider);
     botToast(l10n.source_added(listing.name ?? name));
     return true;
   } catch (error, stack) {

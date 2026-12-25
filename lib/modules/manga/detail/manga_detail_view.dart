@@ -830,6 +830,11 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                                           ? null
                                           : ref.read(
                                               headersProvider(
+                                                defaultReferer:
+                                                    widget
+                                                        .manga!
+                                                        .customCoverFromTracker ==
+                                                    null,
                                                 source: widget.manga!.source!,
                                                 lang: widget.manga!.lang!,
                                                 sourceId:
@@ -1929,6 +1934,8 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                 ? null
                 : ref.watch(
                     headersProvider(
+                      defaultReferer:
+                          widget.manga!.customCoverFromTracker == null,
                       source: widget.manga!.source!,
                       lang: widget.manga!.lang!,
                       sourceId: widget.manga!.sourceId,

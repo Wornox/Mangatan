@@ -578,6 +578,7 @@ class _SeasonCover {
       toImgUrl(url),
       headers: ref.watch(
         headersProvider(
+          defaultReferer: season.customCoverFromTracker == null,
           source: season.source ?? '',
           lang: season.lang ?? '',
           sourceId: season.sourceId,

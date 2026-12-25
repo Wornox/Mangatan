@@ -479,6 +479,7 @@ class _HistoryTabState extends ConsumerState<HistoryTab>
           : cachedCompressedNetworkImage(
               headers: ref.watch(
                 headersProvider(
+                  defaultReferer: manga.customCoverFromTracker == null,
                   source: manga.source!,
                   lang: manga.lang!,
                   sourceId: manga.sourceId,

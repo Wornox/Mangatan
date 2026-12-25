@@ -27,6 +27,7 @@ final class HeadersProvider
       String lang,
       int? sourceId,
       String androidProxyServer,
+      bool defaultReferer,
     })
     super.argument,
   }) : super(
@@ -62,6 +63,7 @@ final class HeadersProvider
               String lang,
               int? sourceId,
               String androidProxyServer,
+              bool defaultReferer,
             });
     return headers(
       ref,
@@ -69,6 +71,7 @@ final class HeadersProvider
       lang: argument.lang,
       sourceId: argument.sourceId,
       androidProxyServer: argument.androidProxyServer,
+      defaultReferer: argument.defaultReferer,
     );
   }
 
@@ -91,7 +94,7 @@ final class HeadersProvider
   }
 }
 
-String _$headersHash() => r'72484df76954a524e6d6b62ae53db464402cc91f';
+String _$headersHash() => r'c5b5a8c3a093287fb4e70a7c638363a9ff6b3484';
 
 final class HeadersFamily extends $Family
     with
@@ -102,6 +105,7 @@ final class HeadersFamily extends $Family
             String lang,
             int? sourceId,
             String androidProxyServer,
+            bool defaultReferer,
           })
         > {
   HeadersFamily._()
@@ -118,12 +122,14 @@ final class HeadersFamily extends $Family
     required String lang,
     required int? sourceId,
     String androidProxyServer = '',
+    bool defaultReferer = true,
   }) => HeadersProvider._(
     argument: (
       source: source,
       lang: lang,
       sourceId: sourceId,
       androidProxyServer: androidProxyServer,
+      defaultReferer: defaultReferer,
     ),
     from: this,
   );

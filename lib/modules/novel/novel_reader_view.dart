@@ -2868,6 +2868,8 @@ class _NovelWebViewState extends ConsumerState<NovelWebView>
         ? const <String, String>{}
         : ref.read(
             headersProvider(
+              // An illustration's Referer is its chapter's page.
+              defaultReferer: false,
               source: source.name ?? '',
               lang: source.lang ?? '',
               sourceId: source.id,

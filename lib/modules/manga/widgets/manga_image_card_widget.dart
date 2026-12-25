@@ -59,6 +59,7 @@ import 'package:mangayomi/repositories/db_write_queue.dart';
       toImgUrl(url),
       headers: ref.watch(
         headersProvider(
+          defaultReferer: url != saved?.customCoverFromTracker?.trim(),
           source: source.name!,
           lang: source.lang!,
           sourceId: source.id,

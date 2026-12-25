@@ -149,6 +149,7 @@ Future<void> downloadChapter(
         ? null
         : ref.read(
             headersProvider(
+              defaultReferer: manga.customCoverFromTracker == null,
               source: manga.source!,
               lang: manga.lang!,
               sourceId: manga.sourceId,
@@ -557,6 +558,7 @@ Future<void> downloadChapter(
           final headers = itemType == ItemType.manga
               ? ref.read(
                   headersProvider(
+                    defaultReferer: false,
                     source: manga.source!,
                     lang: manga.lang!,
                     sourceId: manga.sourceId,
@@ -572,6 +574,18 @@ Future<void> downloadChapter(
           }
           Map<String, String> pageHeaders = headers;
           pageHeaders.addAll(page.headers ?? {});
+          if (itemType == ItemType.manga) {
+            pageHeaders = withDefaultRefererFrom(
+              pageHeaders,
+              ref.read(
+                headersProvider(
+                  source: manga.source!,
+                  lang: manga.lang!,
+                  sourceId: manga.sourceId,
+                ),
+              ),
+            );
+          }
 
           if (itemType == ItemType.manga) {
             final existing = findDownloadedPageFile(chapterDirectory, index);

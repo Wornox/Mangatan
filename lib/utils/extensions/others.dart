@@ -142,6 +142,25 @@ extension UChapDataPreloadExtensions on UChapDataPreload {
     return imageBytes;
   }
 
+  Map<String, String> _pageHeaders(WidgetRef ref) {
+    final manga = chapter!.manga.value!;
+    Map<String, String> source({required bool defaultReferer}) =>
+        ref.context.mounted
+        ? ref.watch(
+            headersProvider(
+              defaultReferer: defaultReferer,
+              source: manga.source!,
+              lang: manga.lang!,
+              sourceId: manga.sourceId,
+            ),
+          )
+        : const {};
+    return withDefaultRefererFrom({
+      ...pageUrl!.headers ?? {},
+      ...source(defaultReferer: false),
+    }, source(defaultReferer: true));
+  }
+
   ImageProvider<Object> getImageProvider(
     WidgetRef ref,
     bool showCloudFlareError,
@@ -180,17 +199,7 @@ extension UChapDataPreloadExtensions on UChapDataPreload {
             cacheMaxAge: const Duration(days: 7),
             showCloudFlareError: showCloudFlareError,
             imageCacheFolderName: "cacheimagemanga",
-            headers: {
-              ...data.pageUrl!.headers ?? {},
-              if (ref.context.mounted)
-                ...ref.watch(
-                  headersProvider(
-                    source: data.chapter!.manga.value!.source!,
-                    lang: data.chapter!.manga.value!.lang!,
-                    sourceId: data.chapter!.manga.value!.sourceId,
-                  ),
-                ),
-            },
+            headers: _pageHeaders(ref),
           ) as ImageProvider<Object>;
   }
 }

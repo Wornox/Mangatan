@@ -41,6 +41,7 @@ ImageProvider resolveCoverImage(Manga entry, WidgetRef ref) {
         ? null
         : ref.watch(
             headersProvider(
+              defaultReferer: entry.customCoverFromTracker == null,
               source: entry.source!,
               lang: entry.lang!,
               sourceId: entry.sourceId,

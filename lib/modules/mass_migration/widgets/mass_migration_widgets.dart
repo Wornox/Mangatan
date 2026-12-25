@@ -65,6 +65,9 @@ class MassMigrationCover extends ConsumerWidget {
         ? null
         : ref.watch(
             headersProvider(
+              defaultReferer:
+                  remoteItem?.imageUrl != null ||
+                  libraryItem?.customCoverFromTracker == null,
               source: source!.name!,
               lang: source!.lang!,
               sourceId: source!.id,

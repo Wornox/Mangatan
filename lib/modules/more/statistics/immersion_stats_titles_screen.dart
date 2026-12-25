@@ -102,10 +102,8 @@ class _ImmersionStatsTitlesScreenState
                 itemCount: items.length,
                 itemBuilder: (context, index) => _TitleTile(
                   item: items[index],
-                  onTap: () => context.push(
-                    '/statistics/title',
-                    extra: items[index],
-                  ),
+                  onTap: () =>
+                      context.push('/statistics/title', extra: items[index]),
                 ),
               ),
       ),
@@ -232,6 +230,7 @@ class _Cover extends ConsumerWidget {
     return cachedCompressedNetworkImage(
       headers: ref.watch(
         headersProvider(
+          defaultReferer: manga.customCoverFromTracker == null,
           source: manga.source!,
           lang: manga.lang!,
           sourceId: manga.sourceId,

@@ -35,6 +35,7 @@ class UpdateChapterListTileWidget extends ConsumerWidget {
           toImgUrl(manga.customCoverFromTracker ?? manga.imageUrl ?? ''),
           headers: ref.watch(
             headersProvider(
+              defaultReferer: manga.customCoverFromTracker == null,
               source: manga.source!,
               lang: manga.lang!,
               sourceId: manga.sourceId,
