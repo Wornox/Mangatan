@@ -15,6 +15,7 @@ import 'package:mangayomi/modules/more/data_and_storage/providers/auto_backup.da
 import 'package:mangayomi/modules/more/settings/sync/providers/sync_providers.dart';
 import 'package:mangayomi/services/discord_rpc.dart';
 import 'package:mangayomi/services/fetch_item_sources.dart';
+import 'package:mangayomi/services/sync_host/sync_host_controller.dart';
 import 'package:mangayomi/services/sync_server.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
@@ -49,8 +50,18 @@ mixin MainScreenLifecycleMixin<T extends ConsumerStatefulWidget>
       const Duration(minutes: 1),
       (_) => _checkWindow(),
     );
+    _startSyncHost();
     _initializeProviders();
     discordRpc?.connect(ref);
+  }
+
+  /// A device that hosts sync does so again from each launch.
+  void _startSyncHost() {
+    if (!ref.read(synchingProvider(syncId: 1)).hostEnabled) return;
+    // Not during initState, where no provider may change.
+    Future.microtask(() {
+      if (mounted) ref.read(syncHostControllerProvider.notifier).start();
+    });
   }
 
   void disposeLifecycleServices() {

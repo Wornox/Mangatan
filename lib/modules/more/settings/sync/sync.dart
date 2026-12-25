@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mangayomi/services/external_browser.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
+import 'package:mangayomi/modules/more/settings/sync/device_sync/join_host.dart';
 import 'package:mangayomi/modules/more/settings/sync/providers/sync_connection_status_provider.dart';
 import 'package:mangayomi/modules/more/settings/sync/providers/sync_progress_provider.dart';
 import 'package:mangayomi/modules/more/settings/sync/providers/sync_providers.dart';
@@ -100,7 +102,13 @@ class SyncScreen extends ConsumerWidget {
                 : isChimahon
                 ? (syncPreference.syncYomiApiToken?.isNotEmpty ?? false) &&
                       (syncPreference.syncYomiServer?.isNotEmpty ?? false)
-                : syncPreference.authToken?.isNotEmpty ?? false;
+                : syncPreference.isConnected;
+            // Native sync with a host, this device's or a paired one, needs
+            // no server login.
+            final withHost =
+                !isChimahon &&
+                (syncPreference.hostFingerprint != null ||
+                    syncPreference.server == SyncPreference.thisDeviceHost);
             final connectionStatus = isChimahon || !isLogged
                 ? null
                 : ref.watch(syncConnectionStateProvider(syncId: 1));
@@ -436,44 +444,61 @@ class SyncScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                SyncListile(
-                  enabled:
-                      syncPreference.syncOn &&
-                      ((!isGoogleDrive && !isWebDav) || googleDriveSupported),
-                  onTap: () async {
-                    if (isGoogleDrive) {
-                      await _connectGoogleDrive(context);
-                    } else if (isChimahon) {
-                      _showChimahonLoginDialog(context, ref, syncPreference);
-                    } else {
-                      _showNativeLoginDialog(context, ref, syncPreference);
-                    }
-                  },
-                  id: 1,
-                  preference: syncPreference,
-                  text: isChimahon
-                      ? isGoogleDrive
-                            ? 'Google Drive (Chimahon)'
-                            : isWebDav
-                            ? 'WebDAV'
-                            : 'SyncYomi'
-                      : null,
-                  loggedIn: isLogged,
-                  icon: isGoogleDrive
-                      ? Icons.cloud_outlined
-                      : isWebDav
-                      ? Icons.folder_shared_outlined
-                      : Icons.dns_outlined,
-                  onLogout: isGoogleDrive
-                      ? () => _disconnectGoogleDrive(context)
-                      : isWebDav
-                      ? () => _disconnectWebDav(context, ref)
-                      : isChimahon
-                      ? () => ref
-                            .read(synchingProvider(syncId: 1).notifier)
-                            .disconnectSyncYomi()
-                      : null,
-                ),
+                if (!withHost)
+                  SyncListile(
+                    enabled:
+                        syncPreference.syncOn &&
+                        ((!isGoogleDrive && !isWebDav) || googleDriveSupported),
+                    onTap: () async {
+                      if (isGoogleDrive) {
+                        await _connectGoogleDrive(context);
+                      } else if (isChimahon) {
+                        _showChimahonLoginDialog(context, ref, syncPreference);
+                      } else {
+                        _showNativeLoginDialog(context, ref, syncPreference);
+                      }
+                    },
+                    id: 1,
+                    preference: syncPreference,
+                    text: isChimahon
+                        ? isGoogleDrive
+                              ? 'Google Drive (Chimahon)'
+                              : isWebDav
+                              ? 'WebDAV'
+                              : 'SyncYomi'
+                        : null,
+                    loggedIn: isLogged,
+                    icon: isGoogleDrive
+                        ? Icons.cloud_outlined
+                        : isWebDav
+                        ? Icons.folder_shared_outlined
+                        : Icons.dns_outlined,
+                    onLogout: isGoogleDrive
+                        ? () => _disconnectGoogleDrive(context)
+                        : isWebDav
+                        ? () => _disconnectWebDav(context, ref)
+                        : isChimahon
+                        ? () => ref
+                              .read(synchingProvider(syncId: 1).notifier)
+                              .disconnectSyncYomi()
+                        : null,
+                  ),
+                if (!isChimahon)
+                  ListTile(
+                    leading: const Icon(Icons.devices_outlined),
+                    title: Text(l10n.device_sync),
+                    subtitle: Text(
+                      withHost
+                          ? syncTargetLabel(context, syncPreference)
+                          : l10n.device_sync_summary,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: context.secondaryColor,
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/deviceSync'),
+                  ),
                 if (connectionStatus != null)
                   _connectionStatusTile(context, ref, connectionStatus),
                 ListTile(

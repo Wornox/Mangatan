@@ -59,6 +59,10 @@ import 'package:mangayomi/services/sync/mangatan_epub_sync_service.dart';
 import 'package:mangayomi/services/sync/sync_api_client.dart';
 import 'package:mangayomi/services/sync/sync_change_collector.dart';
 import 'package:mangayomi/services/sync/sync_entity_applier.dart';
+import 'package:mangayomi/services/sync/sync_transport.dart';
+import 'package:mangayomi/services/sync_host/sync_host_providers.dart';
+import 'package:mangayomi/services/sync_host/sync_secrets.dart';
+import 'package:mangayomi/src/rust/api/sync_host.dart';
 import 'package:mangayomi/services/sync/sync_user_message.dart';
 import 'package:mangayomi/services/sync/webdav_credential_store.dart';
 import 'package:mangayomi/services/sync/webdav_sync_storage.dart';
@@ -120,6 +124,9 @@ class SyncServer extends _$SyncServer {
   final http = MClient.init(reqcopyWith: {'useDartHttpClient': true});
   final _entityApplier = const SyncEntityApplier();
   late final _apiClient = SyncApiClient(http);
+
+  /// What the running native sync talks to: see [_openTransport].
+  late SyncTransport _transport;
 
   @override
   void build({required int syncId}) {
@@ -312,7 +319,8 @@ class SyncServer extends _$SyncServer {
     progress.begin();
     BackgroundWork.begin(BackgroundWorkKind.sync);
     try {
-      if (!await _apiClient.checkVersion(_getServer())) {
+      _transport = await _openTransport();
+      if (!await _transport.checkVersion()) {
         if (!silent && l10n != null) {
           botToast(l10n.sync_failed, second: 5);
         }
@@ -1048,8 +1056,7 @@ class SyncServer extends _$SyncServer {
       };
       if (hasChunk) chunkIndex += 1;
 
-      final response = await _postSync(body);
-      if (response == null) return false;
+      final response = await _transport.postSync(body);
       if (hasChunk) progress.addDone(1);
       _trackDownloadProgress(progress, response);
 
@@ -1132,8 +1139,34 @@ class SyncServer extends _$SyncServer {
   // Wire transport
   // ------------------------------------------------------------------
 
-  Future<Map<String, dynamic>?> _postSync(Map<String, dynamic> body) =>
-      _apiClient.postSync(_getServer(), _getAccessToken(), body);
+  /// The host this device runs or paired with, else the sync server the
+  /// user logged into.
+  Future<SyncTransport> _openTransport() async {
+    final prefs = ref.read(synchingProvider(syncId: syncId));
+    if (prefs.server == SyncPreference.thisDeviceHost) {
+      return LocalSyncTransport(await ref.read(syncHostEngineProvider.future));
+    }
+    final hostFingerprint = prefs.hostFingerprint;
+    if (hostFingerprint != null && prefs.peerAddresses.isNotEmpty) {
+      final identity = await SyncSecrets().identity();
+      return PeerSyncTransport.trying(
+        prefs.peerAddresses,
+        (address) => SyncPeerClient(
+          identity: identity,
+          baseUrl: address,
+          hostFingerprint: hostFingerprint,
+          timeoutSeconds: 120,
+        ),
+        onReached: (address) {
+          if (!ref.mounted) return;
+          ref
+              .read(synchingProvider(syncId: syncId).notifier)
+              .rememberHostAddress(address);
+        },
+      );
+    }
+    return HttpSyncTransport(_apiClient, _getServer(), _getAccessToken());
+  }
 
   String _getAccessToken() {
     if (!ref.mounted) return "";
@@ -1175,17 +1208,18 @@ class SyncServer extends _$SyncServer {
   }
 }
 
-/// Triggers auto sync if sync is enabled, user is logged in, autoSyncFrequency > 0,
+/// Triggers auto sync if sync is enabled, the device has something to sync
+/// with, autoSyncFrequency > 0,
 /// and enough time has elapsed since lastSync.
 Future<void> autoSyncIfDue(dynamic ref, {int syncId = 1}) async {
   if (!ref.read(appUnlockedStateProvider)) return;
 
   final syncPrefs = ref.read(synchingProvider(syncId: syncId));
   if (!syncPrefs.syncOn) return;
-  // Chimahon sync keeps its own credentials; the native server needs a login.
-  if (syncPrefs.syncMode != SyncMode.chimahon) {
-    final authToken = syncPrefs.authToken;
-    if (authToken == null || authToken.isEmpty) return;
+  // Chimahon sync keeps its own credentials; native sync needs a server
+  // login or a host.
+  if (syncPrefs.syncMode != SyncMode.chimahon && !syncPrefs.isConnected) {
+    return;
   }
 
   final autoSyncFrequency = syncPrefs.autoSyncFrequency;

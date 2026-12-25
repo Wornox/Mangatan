@@ -315,8 +315,7 @@ class Synching extends _$Synching {
   Future<void> setServer(String? server) =>
       _updateCurrentPreference((current) => current.server = server);
 
-  // Device sync (upstream's sync host). Not reachable from the fork's sync
-  // screen yet; kept so upstream's device sync screens build.
+  // Device sync: a host instead of a sync server with a login.
 
   /// Syncs from now on with the host at [server], whose certificate has
   /// [fingerprint], from the start: it has nothing this device sent yet.

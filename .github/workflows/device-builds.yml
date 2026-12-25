@@ -1,0 +1,163 @@
+name: Device builds
+
+# Installable Windows x64 and Android arm64 builds, as workflow artifacts.
+# Needs no secrets. For Android builds that install over each other, set
+# ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (key alias
+# "mangatan"); without them each run signs with a new throwaway key.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/wizardly-darwin-faf2xi
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android arm64 APK
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: actions/setup-java@v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: "3.50.0"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Set up signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keystore="$RUNNER_TEMP/signing.keystore"
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+            password="$KEYSTORE_PASSWORD"
+            echo "SIGNING=stable-key" >> "$GITHUB_ENV"
+          else
+            password="$(openssl rand -hex 24)"
+            keytool -genkeypair -keystore "$keystore" -alias mangatan \
+              -keyalg RSA -keysize 3072 -validity 10000 \
+              -storepass "$password" -keypass "$password" -dname "CN=Mangatan"
+            echo "SIGNING=temporary-key" >> "$GITHUB_ENV"
+            echo "::warning::No signing secrets: this APK cannot update, or be updated by, another run's APK."
+          fi
+          {
+            echo "storeFile=$keystore"
+            echo "storePassword=$password"
+            echo "keyPassword=$password"
+            echo "keyAlias=mangatan"
+          } > android/key.properties
+
+      - name: Build release APK
+        run: flutter build apk --release --target-platform android-arm64
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Mangatan-android-arm64-${{ env.SIGNING }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64 zip
+    runs-on: windows-2022
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGOKIT_CACHE_ROOT: 'C:\ck'
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+      CMAKE_TOOLCHAIN_FILE: 'C:\ck\libarchive-windows.cmake'
+      PUB_CACHE: 'C:\pub-cache'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      # flutter-action extracts the Windows SDK with unzip in Git Bash.
+      - name: Ensure unzip is available for Flutter
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            choco install unzip --yes --no-progress
+          fi
+
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: "3.50.0"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+
+      - name: Copy workspace to short path
+        shell: pwsh
+        run: |
+          robocopy "$env:GITHUB_WORKSPACE" 'C:\m' /MIR /XD .git .dart_tool | Out-Host
+          if ($LASTEXITCODE -le 7) { exit 0 }
+          exit $LASTEXITCODE
+
+      - name: Install dependencies
+        working-directory: C:\m
+        run: flutter pub get
+
+      - name: Prebuild Windows Rust library
+        working-directory: C:\m
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:CARGOKIT_CACHE_ROOT | Out-Null
+          Set-Content `
+            -LiteralPath $env:CMAKE_TOOLCHAIN_FILE `
+            -Value 'set(POSIX_REGEX_LIB LIBC CACHE STRING "" FORCE)'
+
+          $sourceDir = (Resolve-Path '.').Path.Replace('\', '/')
+          $sourceBytes = [Text.Encoding]::UTF8.GetBytes($sourceDir)
+          $hashBytes = [Security.Cryptography.MD5]::HashData($sourceBytes)
+          $projectHash = [Convert]::ToHexString($hashBytes).ToLowerInvariant()
+          $targetDir = Join-Path $env:CARGOKIT_CACHE_ROOT $projectHash.Substring(0, 8)
+
+          rustup run stable cargo build `
+            --manifest-path rust/Cargo.toml `
+            --package rust_lib_mangayomi `
+            --release `
+            --target x86_64-pc-windows-msvc `
+            --target-dir $targetDir
+
+      # inno_bundle also copies the Visual C++ runtime next to the app, so the
+      # zip runs on a PC that does not have it.
+      - name: Build Windows app
+        working-directory: C:\m
+        run: dart run inno_bundle:build --release --no-installer
+
+      - name: Zip
+        working-directory: C:\m
+        shell: pwsh
+        run: |
+          Compress-Archive -Path 'build/windows/x64/runner/Release/*' `
+            -DestinationPath "$env:GITHUB_WORKSPACE\Mangatan-windows-x64.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Mangatan-windows-x64
+          path: Mangatan-windows-x64.zip
+          if-no-files-found: error
