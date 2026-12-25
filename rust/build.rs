@@ -49,6 +49,16 @@ fn main() {
             println!("cargo:rustc-link-lib=static=utf8proc");
             println!("cargo:rustc-link-lib=c++");
         }
+        Ok("android") => {
+            println!("cargo:rustc-link-lib=static=zstd");
+            println!("cargo:rustc-link-lib=static=deflate");
+            println!("cargo:rustc-link-lib=static=utf8proc");
+            // Android's libstdc++.so is a stub without the C++ library, so
+            // linking it builds fine and then fails to load on the device.
+            // libc++ is linked statically: nothing extra to put in the APK.
+            println!("cargo:rustc-link-lib=c++_static");
+            println!("cargo:rustc-link-lib=c++abi");
+        }
         _ => {
             println!("cargo:rustc-link-lib=static=zstd");
             println!("cargo:rustc-link-lib=static=deflate");

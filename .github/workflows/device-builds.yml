@@ -73,6 +73,13 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release --target-platform android-arm64
 
+      - name: Check that the native library can load on a device
+        shell: bash
+        run: |
+          tool/check_android_native_libs.sh \
+            build/app/outputs/flutter-apk/app-release.apk \
+            "$ANDROID_HOME/ndk/28.2.13676358"
+
       - uses: actions/upload-artifact@v7
         with:
           name: Mangatan-android-arm64-${{ env.SIGNING }}
