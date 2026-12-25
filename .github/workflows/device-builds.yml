@@ -143,8 +143,6 @@ jobs:
             --target x86_64-pc-windows-msvc `
             --target-dir $targetDir
 
-      # inno_bundle also copies the Visual C++ runtime next to the app, so the
-      # zip runs on a PC that does not have it.
       - name: Build Windows app
         working-directory: C:\m
         run: dart run inno_bundle:build --release --no-installer
@@ -153,6 +151,10 @@ jobs:
         working-directory: C:\m
         shell: pwsh
         run: |
+          # The Visual C++ runtime, so the zip runs on a PC without it.
+          foreach ($dll in 'msvcp140*.dll', 'vcruntime140*.dll') {
+            Copy-Item "$env:SystemRoot\System32\$dll" 'build/windows/x64/runner/Release/'
+          }
           Compress-Archive -Path 'build/windows/x64/runner/Release/*' `
             -DestinationPath "$env:GITHUB_WORKSPACE\Mangatan-windows-x64.zip"
 
