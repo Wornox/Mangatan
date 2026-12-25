@@ -1,3 +1,4 @@
+import 'package:mangayomi/modules/main_view/nav_groups.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +34,7 @@ final navigationItems = {
   "/dictionaryLookup": "Dictionary",
   "/more": "More",
   "/trackerLibrary": "Tracking",
+  navSyncAction: "Sync",
 };
 
 class AppearanceScreen extends ConsumerWidget {

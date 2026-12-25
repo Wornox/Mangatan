@@ -1185,6 +1185,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sync_auto_off => 'オフ';
 
   @override
+  String get sync_auto_1_minute => 'Every 1 minute';
+
+  @override
   String get sync_auto_5_minutes => '5分ごと';
 
   @override
@@ -2542,10 +2545,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tracked => '追跡中';
 
   @override
-  String get auth_unlock_msg => 'Mangatanのロックを解除するために認証してください';
+  String get auth_unlock_msg => 'Mangatan Syncのロックを解除するために認証してください';
 
   @override
-  String get app_locked => 'Mangatanはロックされています';
+  String get app_locked => 'Mangatan Syncはロックされています';
 
   @override
   String get auth_to_continue => '続行するために認証してください';
@@ -4967,4 +4970,32 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get warn_missing_chapters_subtitle =>
       '次のチャプターに進む前に、飛ばされるチャプター番号を表示します。';
+
+  @override
+  String get manual_sync_failed_title => 'Sync did not run';
+
+  @override
+  String get manual_sync_off =>
+      'Sync is turned off. Turn it on in the sync settings.';
+
+  @override
+  String get manual_sync_not_set_up =>
+      'Sync is not set up: pair this device, log in to a server or connect a sync provider first.';
+
+  @override
+  String manual_sync_refused(String reason) {
+    return 'The sync server refused this device ($reason). Pair or log in again.';
+  }
+
+  @override
+  String manual_sync_rejected(String reason) {
+    return 'The sync server rejected the data ($reason).';
+  }
+
+  @override
+  String get manual_sync_unreachable =>
+      'The sync server could not be reached, or runs a different version. Check that it is running and that this device is on a network that can reach it.';
+
+  @override
+  String get manual_sync_open_settings => 'Open sync settings';
 }

@@ -1188,6 +1188,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get sync_auto_off => '꺼짐';
 
   @override
+  String get sync_auto_1_minute => 'Every 1 minute';
+
+  @override
   String get sync_auto_5_minutes => '5분마다';
 
   @override
@@ -4995,4 +4998,32 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get warn_missing_chapters_subtitle =>
       '다음 화로 넘어가기 전에 건너뛰는 화 번호를 알려줍니다.';
+
+  @override
+  String get manual_sync_failed_title => 'Sync did not run';
+
+  @override
+  String get manual_sync_off =>
+      'Sync is turned off. Turn it on in the sync settings.';
+
+  @override
+  String get manual_sync_not_set_up =>
+      'Sync is not set up: pair this device, log in to a server or connect a sync provider first.';
+
+  @override
+  String manual_sync_refused(String reason) {
+    return 'The sync server refused this device ($reason). Pair or log in again.';
+  }
+
+  @override
+  String manual_sync_rejected(String reason) {
+    return 'The sync server rejected the data ($reason).';
+  }
+
+  @override
+  String get manual_sync_unreachable =>
+      'The sync server could not be reached, or runs a different version. Check that it is running and that this device is on a network that can reach it.';
+
+  @override
+  String get manual_sync_open_settings => 'Open sync settings';
 }

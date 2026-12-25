@@ -1,3 +1,5 @@
+import 'package:mangayomi/services/sync/sync_setup.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -64,6 +66,7 @@ class SyncScreen extends ConsumerWidget {
     final l10n = l10nLocalizations(context)!;
     final autoSyncOptions = {
       l10n.sync_auto_off: 0,
+      l10n.sync_auto_1_minute: 60,
       l10n.sync_auto_5_minutes: 300,
       l10n.sync_auto_10_minutes: 600,
       l10n.sync_auto_30_minutes: 1800,
@@ -94,15 +97,7 @@ class SyncScreen extends ConsumerWidget {
                 isChimahon &&
                 syncPreference.chimahonSyncProvider ==
                     ChimahonSyncProvider.webDav;
-            final bool isLogged = isGoogleDrive
-                ? syncPreference.googleDriveConnected
-                : isWebDav
-                ? syncPreference.googleDriveConnected &&
-                      (syncPreference.server?.isNotEmpty ?? false)
-                : isChimahon
-                ? (syncPreference.syncYomiApiToken?.isNotEmpty ?? false) &&
-                      (syncPreference.syncYomiServer?.isNotEmpty ?? false)
-                : syncPreference.isConnected;
+            final isLogged = syncIsSetUp(syncPreference);
             // Native sync with a host, this device's or a paired one, needs
             // no server login.
             final withHost =

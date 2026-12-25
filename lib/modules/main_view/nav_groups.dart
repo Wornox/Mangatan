@@ -27,6 +27,11 @@ abstract final class NavGroup {
   }
 }
 
+/// The navigation entry that runs a sync. An action, not a route: it takes a
+/// place among the destinations, can be moved and hidden like them, but is
+/// never opened or selected.
+const navSyncAction = '_sync';
+
 /// The navigation route of a media's library.
 String libraryRouteFor(ItemType type) => switch (type) {
   ItemType.manga => '/MangaLibrary',
@@ -46,7 +51,8 @@ List<String> groupDestinations(List<String> destinations) {
   // Give Updates and History their own destinations whenever they fit.
   // A custom layout with extra pinned destinations can still use Activity.
   final libraries = counts[NavGroup.library] ?? 0;
-  if (destinations.length - (libraries > 1 ? libraries - 1 : 0) <= 5) {
+  final pages = destinations.where((d) => d != navSyncAction).length;
+  if (pages - (libraries > 1 ? libraries - 1 : 0) <= 5) {
     counts.remove(NavGroup.activity);
   }
   final out = <String>[];

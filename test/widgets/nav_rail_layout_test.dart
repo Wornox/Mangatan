@@ -75,6 +75,14 @@ void main() {
     });
   });
 
+  test('a desktop window is judged by its width', () {
+    expect(sizeWantsNavRail(const Size(500, 900), desktop: true), isFalse);
+    expect(sizeWantsNavRail(const Size(599, 1000), desktop: true), isFalse);
+    // Short but wide: still a rail on a desktop, not on a touch device.
+    expect(sizeWantsNavRail(const Size(1200, 500), desktop: true), isTrue);
+    expect(sizeWantsNavRail(const Size(1200, 500)), isFalse);
+  });
+
   testWidgets('a tablet keeps its rail until floating navigation is enabled', (
     tester,
   ) async {

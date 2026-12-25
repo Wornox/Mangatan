@@ -1,3 +1,4 @@
+import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Whether a viewport of this size is rail-shaped.
@@ -6,9 +7,13 @@ import 'package:material_ui/material_ui.dart';
 /// over 600 wide but is still a phone, and judging it by width alone handed it
 /// a rail the moment it rotated.
 ///
+/// A [desktop] window has no orientation to see through: it is judged by its
+/// width, so a narrow one gets the bottom bar however tall it is.
+///
 /// Separate from [BuildContextExtensions.prefersNavRail] so the rule can be
 /// exercised on its own.
-bool sizeWantsNavRail(Size size) => size.shortestSide >= 600;
+bool sizeWantsNavRail(Size size, {bool desktop = false}) =>
+    (desktop ? size.width : size.shortestSide) >= 600;
 
 extension BuildContextExtensions on BuildContext {
   bool get isLight {
@@ -66,7 +71,7 @@ extension BuildContextExtensions on BuildContext {
   /// remote can actually focus.
   bool prefersNavRail({required bool useFloatingNav}) {
     if (useFloatingNav) return false;
-    return sizeWantsNavRail(MediaQuery.of(this).size);
+    return sizeWantsNavRail(MediaQuery.of(this).size, desktop: isDesktop);
   }
 
   /// Wide enough to put labels beside the icons rather than icons alone.

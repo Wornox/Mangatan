@@ -1,3 +1,4 @@
+import 'package:mangayomi/modules/main_view/manual_sync.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/modules/main_view/nav_groups.dart';
@@ -256,6 +257,20 @@ class NavDestinationBuilders {
       );
     }
 
+    if (dest.contains(navSyncAction)) {
+      destinations[dest.indexOf(navSyncAction)] = NavigationRailDestination(
+        padding: isTv
+            ? const EdgeInsets.symmetric(vertical: ShioriSpace.s8)
+            : null,
+        selectedIcon: const SyncNavIcon(),
+        icon: const SyncNavIcon(),
+        label: Padding(
+          padding: const EdgeInsets.only(top: ShioriSpace.s4),
+          child: Text(l10n.sync_button_sync),
+        ),
+      );
+    }
+
     final result = destinations.nonNulls.toList();
     _desktopDestinationsCache[cacheKey] = result;
     return result;
@@ -388,6 +403,14 @@ class NavDestinationBuilders {
         selectedIcon: const Icon(Symbols.account_tree_rounded, fill: 1),
         icon: const Icon(Symbols.account_tree_rounded),
         label: l10n.tracking,
+      );
+    }
+
+    if (dest.contains(navSyncAction)) {
+      destinations[dest.indexOf(navSyncAction)] = NavigationDestination(
+        selectedIcon: const SyncNavIcon(),
+        icon: const SyncNavIcon(),
+        label: l10n.sync_button_sync,
       );
     }
 

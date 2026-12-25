@@ -1,3 +1,4 @@
+import 'package:mangayomi/modules/main_view/nav_groups.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -213,6 +214,7 @@ class NavigationOrderState extends _$NavigationOrderState {
     '/dictionaryLookup',
     '/more',
     '/trackerLibrary',
+    navSyncAction,
   ];
 
   @override

@@ -63,7 +63,9 @@ class _MainScreenState extends ConsumerState<MainScreen>
     final order = ref.read(animeOnlyTvModeProvider)
         ? _navigationOrder.where(isNotHiddenLibOnTv).toList()
         : _navigationOrder;
-    final visible = order.where((e) => !hiddenItems.contains(e)).toList();
+    final visible = order
+        .where((e) => e != navSyncAction && !hiddenItems.contains(e))
+        .toList();
     _defaultLocation = visible.isNotEmpty ? visible.first : "/AnimeLibrary";
 
     WidgetsBinding.instance.addPostFrameCallback((_) {

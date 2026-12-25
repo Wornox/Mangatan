@@ -23,6 +23,7 @@ import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
 import 'package:mangayomi/repositories/update_repository.dart';
+import 'package:mangayomi/services/sync/library_change_sync.dart';
 import 'package:mangayomi/services/sync/sync_wire_types.dart';
 
 class SyncEntityApplier {
@@ -43,7 +44,10 @@ class SyncEntityApplier {
   /// Returns true if incoming settings were actually written (i.e. they
   /// were newer than the local copy), so the caller can invalidate whatever
   /// depends on them.
-  Future<bool> apply(Map<String, dynamic> response) async {
+  Future<bool> apply(
+    Map<String, dynamic> response, {
+    AppliedLibraryRows? applied,
+  }) async {
     var settingsChanged = false;
     await mangaRepository.writeTransaction(() {
       final remaps = _MangaChapterRemaps(
@@ -61,10 +65,10 @@ class SyncEntityApplier {
         _applyCategory(row as Map<String, dynamic>);
       }
       for (final row in (response['manga'] as List? ?? [])) {
-        _applyManga(row as Map<String, dynamic>);
+        _applyManga(row as Map<String, dynamic>, applied);
       }
       for (final row in (response['chapters'] as List? ?? [])) {
-        _applyChapter(row as Map<String, dynamic>);
+        _applyChapter(row as Map<String, dynamic>, applied);
       }
       for (final row in (response['tracks'] as List? ?? [])) {
         _applyTrack(row as Map<String, dynamic>);
@@ -82,7 +86,7 @@ class SyncEntityApplier {
       }
 
       final tombstones = response['tombstones'] as Map<String, dynamic>?;
-      if (tombstones != null) _applyTombstones(tombstones);
+      if (tombstones != null) _applyTombstones(tombstones, applied);
     });
     return settingsChanged;
   }
@@ -127,7 +131,7 @@ class SyncEntityApplier {
     categoryRepository.putSync(category);
   }
 
-  void _applyManga(Map<String, dynamic> wire) {
+  void _applyManga(Map<String, dynamic> wire, AppliedLibraryRows? applied) {
     final incoming = wire['updatedAt'] as int;
     final clientId = wire['clientId'] as int;
     var existing = mangaRepository.getByClientId(clientId);
@@ -184,10 +188,11 @@ class SyncEntityApplier {
       ..smartUpdateDays = wire['smartUpdateDays'] as int?
       ..updatedAt = incoming;
     if (localCategoryIds != null) manga.categories = localCategoryIds;
-    mangaRepository.putSync(manga);
+    final id = mangaRepository.putSync(manga);
+    applied?.inLibrary[id] = manga.favorite ?? false;
   }
 
-  void _applyChapter(Map<String, dynamic> wire) {
+  void _applyChapter(Map<String, dynamic> wire, AppliedLibraryRows? applied) {
     final incoming = wire['updatedAt'] as int;
     final clientId = wire['clientId'] as int;
     final mangaLocal = mangaRepository.getByClientId(
@@ -222,7 +227,8 @@ class SyncEntityApplier {
       ..lastPageRead = wire['lastPageRead'] as String?
       ..manga.value = mangaLocal
       ..updatedAt = incoming;
-    chapterRepository.putSync(chapter);
+    final id = chapterRepository.putSync(chapter);
+    applied?.read[id] = chapter.isRead ?? false;
     chapter.manga.saveSync();
   }
 
@@ -358,18 +364,25 @@ class SyncEntityApplier {
   // Deleted on the server by another device (or an admin). Deletes the same
   // row locally too, straight through the collection - no need to record
   // this back into ChangedPart, it's not this device's outgoing change.
-  void _applyTombstones(Map<String, dynamic> tombstones) {
+  void _applyTombstones(
+    Map<String, dynamic> tombstones,
+    AppliedLibraryRows? applied,
+  ) {
     for (final clientId in (tombstones['categories'] as List? ?? [])) {
       final row = categoryRepository.getByClientId(clientId as int);
       if (row != null) categoryRepository.deleteSync(row.id!);
     }
     for (final clientId in (tombstones['manga'] as List? ?? [])) {
       final row = mangaRepository.getByClientId(clientId as int);
-      if (row != null) mangaRepository.deleteSync(row.id!);
+      if (row == null) continue;
+      mangaRepository.deleteSync(row.id!);
+      applied?.inLibrary[row.id!] = false;
     }
     for (final clientId in (tombstones['chapters'] as List? ?? [])) {
       final row = chapterRepository.getByClientId(clientId as int);
-      if (row != null) chapterRepository.deleteSync(row.id!);
+      if (row == null) continue;
+      chapterRepository.deleteSync(row.id!);
+      applied?.read[row.id!] = false;
     }
     for (final clientId in (tombstones['tracks'] as List? ?? [])) {
       final row = trackRepository.getByClientId(clientId as int);

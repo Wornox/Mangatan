@@ -54,6 +54,7 @@ import 'package:mangayomi/services/sync/cross_device_sync_storage.dart';
 import 'package:mangayomi/services/sync/google_drive_oauth.dart';
 import 'package:mangayomi/services/sync/google_drive_refresh_token_store.dart';
 import 'package:mangayomi/services/sync/google_drive_sync_storage.dart';
+import 'package:mangayomi/services/sync/library_change_sync.dart';
 import 'package:mangayomi/services/sync/mangatan_epub_blob_storage.dart';
 import 'package:mangayomi/services/sync/mangatan_epub_sync_service.dart';
 import 'package:mangayomi/services/sync/sync_api_client.dart';
@@ -69,6 +70,7 @@ import 'package:mangayomi/services/sync/webdav_sync_storage.dart';
 import 'package:mangayomi/utils/client_id.dart';
 
 import 'package:mangayomi/utils/log/logger.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mangayomi/providers/tint_surfaces_state_provider.dart';
 import 'package:mangayomi/utils/error_toast.dart';
@@ -132,6 +134,9 @@ class SyncServer extends _$SyncServer {
   void build({required int syncId}) {
     ref.keepAlive();
   }
+
+  /// Whether a sync, of any kind, is running.
+  bool get isSyncing => _syncsInProgress.contains(syncId);
 
   // ------------------------------------------------------------------
   // Login. OAuth (PKCE) only - the server's own authorize/token endpoints,
@@ -234,6 +239,7 @@ class SyncServer extends _$SyncServer {
     bool bypassRestoreGuard = false,
     bool scheduled = false,
     Future<bool> Function(ChimahonDownloadPlan plan)? confirmChimahonDownload,
+    void Function(Object error, StackTrace stack)? onFailure,
   }) async {
     if (!ref.mounted) return false;
     // A restore in progress owns the sync server state until its own
@@ -289,6 +295,8 @@ class SyncServer extends _$SyncServer {
         silent,
         upload: upload,
         download: download,
+        // The caller tells the user about a failure itself.
+        quietFailure: onFailure != null,
       );
     } on _ChimahonDownloadCancelled {
       return true;
@@ -297,7 +305,9 @@ class SyncServer extends _$SyncServer {
         'Synchronization failed (${error.runtimeType}): $error\n$stackTrace',
         logLevel: LogLevel.error,
       );
-      if (!silent) {
+      if (onFailure != null) {
+        onFailure(error, stackTrace);
+      } else if (!silent) {
         showSyncFailureToast(safeSyncUserMessage(error), error, stackTrace);
       }
       return false;
@@ -311,6 +321,7 @@ class SyncServer extends _$SyncServer {
     bool silent, {
     required bool upload,
     required bool download,
+    bool quietFailure = false,
   }) async {
     if (!silent && l10n != null) {
       botToast(l10n.sync_starting, second: 500);
@@ -321,7 +332,7 @@ class SyncServer extends _$SyncServer {
     try {
       _transport = await _openTransport();
       if (!await _transport.checkVersion()) {
-        if (!silent && l10n != null) {
+        if (!silent && !quietFailure && l10n != null) {
           botToast(l10n.sync_failed, second: 5);
         }
         return false;
@@ -341,7 +352,7 @@ class SyncServer extends _$SyncServer {
           : await _incrementalSync(notifier);
 
       if (!ok) {
-        if (!silent && l10n != null) {
+        if (!silent && !quietFailure && l10n != null) {
           botToast(l10n.sync_failed, second: 5);
         }
         return false;
@@ -1022,10 +1033,12 @@ class SyncServer extends _$SyncServer {
 
   Future<bool> _incrementalSync(Synching notifier) {
     final prefs = ref.read(synchingProvider(syncId: syncId));
+    final gatheredAt = DateTime.now().millisecondsSinceEpoch;
     return _syncLoop(
       notifier,
       since: prefs.since ?? 0,
       changed: ChangedRows.collect(prefs, notifier),
+      gatheredAt: gatheredAt,
     );
   }
 
@@ -1036,7 +1049,9 @@ class SyncServer extends _$SyncServer {
     Synching notifier, {
     required int since,
     ChangedRows? changed,
+    int? gatheredAt,
   }) async {
+    final startedAt = gatheredAt ?? DateTime.now().millisecondsSinceEpoch;
     final chunks = changed?.chunked(_maxRowsPerEntity) ?? const [];
     final progress = ref.read(syncProgressProvider(syncId: syncId).notifier);
     progress.addTotal(chunks.length);
@@ -1068,7 +1083,9 @@ class SyncServer extends _$SyncServer {
       if (chunkIndex >= chunks.length && !hasMore) {
         final syncedAt = response['syncedAt'] as int?;
         if (syncedAt != null) {
-          await notifier.setSince(syncedAt);
+          // A row changed while this ran is newer than [startedAt], not
+          // necessarily than [syncedAt]: the next sync has to send it.
+          await notifier.setSince(min(syncedAt, startedAt));
           await notifier.setLastSync(DateTime.now().millisecondsSinceEpoch);
           await changed?.clearUploaded(notifier);
         }
@@ -1186,7 +1203,14 @@ class SyncServer extends _$SyncServer {
   // ------------------------------------------------------------------
 
   Future<void> _applyPulledEntities(Map<String, dynamic> response) async {
-    final settingsChanged = await _entityApplier.apply(response);
+    final applied = AppliedLibraryRows();
+    final settingsChanged = await _entityApplier.apply(
+      response,
+      applied: applied,
+    );
+    if (ref.mounted) {
+      ref.read(libraryChangeSyncProvider(syncId)).absorb(applied);
+    }
     if (settingsChanged) _invalidateSettingsDerivedProviders();
   }
 
@@ -1208,6 +1232,30 @@ class SyncServer extends _$SyncServer {
   }
 }
 
+/// Syncs after a finished chapter or a library change, with native sync on
+/// and something to sync with. [LibraryChangeSync.start] sets it going.
+final libraryChangeSyncProvider = Provider.family<LibraryChangeSync, int>((
+  ref,
+  syncId,
+) {
+  SyncServer server() => ref.read(syncServerProvider(syncId: syncId).notifier);
+  final changes = LibraryChangeSync(
+    enabled: () {
+      final prefs = ref.read(synchingProvider(syncId: syncId));
+      return prefs.syncOn &&
+          prefs.syncMode == SyncMode.native &&
+          prefs.isConnected &&
+          ref.read(appUnlockedStateProvider) &&
+          // A restore uploads what it restored by itself.
+          !ref.read(restoreSyncGuardProvider);
+    },
+    busy: () => server().isSyncing,
+    sync: () => server().startSync(null, true),
+  );
+  ref.onDispose(changes.stop);
+  return changes;
+});
+
 /// Triggers auto sync if sync is enabled, the device has something to sync
 /// with, autoSyncFrequency > 0,
 /// and enough time has elapsed since lastSync.
@@ -1228,7 +1276,12 @@ Future<void> autoSyncIfDue(dynamic ref, {int syncId = 1}) async {
   final now = DateTime.now().millisecondsSinceEpoch;
   final lastSync = syncPrefs.lastSync ?? 0;
   final elapsedMs = now - lastSync;
-  if (elapsedMs < autoSyncFrequency * 1000) return;
+  // lastSync is when the last one ended, so the timer's next tick comes a
+  // little short of the interval: native sync allows a tenth for that.
+  final dueMs =
+      autoSyncFrequency *
+      (syncPrefs.syncMode == SyncMode.chimahon ? 1000 : 900);
+  if (elapsedMs < dueMs) return;
 
   if (ref.read(syncProgressProvider(syncId: syncId)).active) return;
   if (ref.read(restoreSyncGuardProvider)) return;

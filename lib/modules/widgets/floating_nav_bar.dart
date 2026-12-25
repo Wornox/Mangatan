@@ -20,6 +20,7 @@ class FloatingNavBar extends StatefulWidget {
     required this.destinations,
     required this.currentIndex,
     required this.onSelected,
+    this.actionIndex,
     this.showLabels = false,
     this.swipeTarget,
     this.swipeProgress = 0,
@@ -30,6 +31,9 @@ class FloatingNavBar extends StatefulWidget {
   final List<NavigationDestination> destinations;
   final int currentIndex;
   final ValueChanged<int> onSelected;
+
+  /// A slot that runs something and never becomes the selected one.
+  final int? actionIndex;
 
   /// The tab a page swipe is heading towards, and how far along it is, 0 to 1.
   ///
@@ -386,7 +390,7 @@ class _FloatingNavBarState extends State<FloatingNavBar> {
       _catchingUp = false;
       // Only hold a dropped slot when the selection is actually moving.
       // Otherwise the pill would sit on a slot the app never navigated to.
-      _droppedIndex = changing ? target : null;
+      _droppedIndex = changing && target != widget.actionIndex ? target : null;
     });
     if (changing) widget.onSelected(target);
   }

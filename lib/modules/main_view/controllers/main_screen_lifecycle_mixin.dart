@@ -8,14 +8,15 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
+import 'package:mangayomi/main.dart';
 import 'package:mangayomi/modules/main_view/auto_sync_timer_controller.dart';
 import 'package:mangayomi/modules/more/about/providers/check_for_update.dart';
 import 'package:mangayomi/modules/more/about/providers/download_file_screen.dart';
 import 'package:mangayomi/modules/more/data_and_storage/providers/auto_backup.dart';
 import 'package:mangayomi/modules/more/settings/sync/providers/sync_providers.dart';
-import 'package:mangayomi/services/discord_rpc.dart';
 import 'package:mangayomi/services/fetch_item_sources.dart';
 import 'package:mangayomi/services/sync_host/sync_host_controller.dart';
+import 'package:mangayomi/services/sync/library_change_sync.dart';
 import 'package:mangayomi/services/sync_server.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
@@ -24,6 +25,8 @@ mixin MainScreenLifecycleMixin<T extends ConsumerStatefulWidget>
     on ConsumerState<T> {
   Timer? _backupTimer;
   Timer? _queueTimer;
+  // Kept, as ref is gone by the time the screen disposes.
+  LibraryChangeSync? _libraryChanges;
   bool _windowOpen = false;
   void _checkWindow() {
     if (!mounted) return;
@@ -51,6 +54,8 @@ mixin MainScreenLifecycleMixin<T extends ConsumerStatefulWidget>
       (_) => _checkWindow(),
     );
     _startSyncHost();
+    _libraryChanges = ref.read(libraryChangeSyncProvider(1));
+    unawaited(_libraryChanges!.start(isar));
     _initializeProviders();
     discordRpc?.connect(ref);
   }
@@ -69,6 +74,7 @@ mixin MainScreenLifecycleMixin<T extends ConsumerStatefulWidget>
     _queueTimer?.cancel();
     DeviceSamples.stop();
     _autoSync.dispose();
+    _libraryChanges?.stop();
     discordRpc?.disconnect();
   }
 

@@ -127,5 +127,6 @@ String _label(AppLocalizations l10n, String route) => switch (route) {
   "/dictionaryLookup" => l10n.dictionary_lookup,
   "/more" => l10n.more,
   "/trackerLibrary" => l10n.tracking,
+  navSyncAction => l10n.sync_button_sync,
   _ => navigationItems[route] ?? route,
 };

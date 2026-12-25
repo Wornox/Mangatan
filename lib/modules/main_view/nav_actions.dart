@@ -8,6 +8,7 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/history/providers/isar_providers.dart';
 import 'package:mangayomi/modules/main_view/nav_groups.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
+import 'package:mangayomi/modules/main_view/manual_sync.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/repositories/history_repository.dart';
@@ -84,6 +85,10 @@ void openNavDestination(
   String destination, {
   required bool isDoubleTap,
 }) {
+  if (destination == navSyncAction) {
+    unawaited(runManualSync(context, ref));
+    return;
+  }
   final target = resolveNavDestination(
     destination,
     visible: ref.read(visibleNavDestinationsProvider),

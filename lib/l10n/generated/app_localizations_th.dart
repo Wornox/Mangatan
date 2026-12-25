@@ -1207,6 +1207,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get sync_auto_off => 'ปิด';
 
   @override
+  String get sync_auto_1_minute => 'Every 1 minute';
+
+  @override
   String get sync_auto_5_minutes => 'ทุก 5 นาที';
 
   @override
@@ -2597,10 +2600,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get tracked => 'ติดตามแล้ว';
 
   @override
-  String get auth_unlock_msg => 'ยืนยันตัวตนเพื่อปลดล็อก Mangatan';
+  String get auth_unlock_msg => 'ยืนยันตัวตนเพื่อปลดล็อก Mangatan Sync';
 
   @override
-  String get app_locked => 'Mangatan ถูกล็อก';
+  String get app_locked => 'Mangatan Sync ถูกล็อก';
 
   @override
   String get auth_to_continue => 'ยืนยันตัวตนเพื่อดำเนินการต่อ';
@@ -5069,4 +5072,32 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get warn_missing_chapters_subtitle =>
       'ก่อนไปตอนถัดไป ให้แจ้งว่าจะข้ามตอนหมายเลขใดบ้าง';
+
+  @override
+  String get manual_sync_failed_title => 'Sync did not run';
+
+  @override
+  String get manual_sync_off =>
+      'Sync is turned off. Turn it on in the sync settings.';
+
+  @override
+  String get manual_sync_not_set_up =>
+      'Sync is not set up: pair this device, log in to a server or connect a sync provider first.';
+
+  @override
+  String manual_sync_refused(String reason) {
+    return 'The sync server refused this device ($reason). Pair or log in again.';
+  }
+
+  @override
+  String manual_sync_rejected(String reason) {
+    return 'The sync server rejected the data ($reason).';
+  }
+
+  @override
+  String get manual_sync_unreachable =>
+      'The sync server could not be reached, or runs a different version. Check that it is running and that this device is on a network that can reach it.';
+
+  @override
+  String get manual_sync_open_settings => 'Open sync settings';
 }

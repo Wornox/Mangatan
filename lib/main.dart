@@ -742,7 +742,7 @@ class _MyAppState extends ConsumerState<MyApp>
       routeInformationParser: router.routeInformationParser,
       routerDelegate: router.routerDelegate,
       routeInformationProvider: router.routeInformationProvider,
-      title: 'Mangatan',
+      title: 'Mangatan Sync',
       scrollBehavior: AllowScrollBehavior(),
     );
   }

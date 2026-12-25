@@ -2235,6 +2235,12 @@ abstract class AppLocalizations {
   /// **'Off'**
   String get sync_auto_off;
 
+  /// No description provided for @sync_auto_1_minute.
+  ///
+  /// In en, this message translates to:
+  /// **'Every 1 minute'**
+  String get sync_auto_1_minute;
+
   /// No description provided for @sync_auto_5_minutes.
   ///
   /// In en, this message translates to:
@@ -4722,13 +4728,13 @@ abstract class AppLocalizations {
   /// No description provided for @auth_unlock_msg.
   ///
   /// In en, this message translates to:
-  /// **'Authenticate to unlock Mangatan'**
+  /// **'Authenticate to unlock Mangatan Sync'**
   String get auth_unlock_msg;
 
   /// No description provided for @app_locked.
   ///
   /// In en, this message translates to:
-  /// **'Mangatan is locked'**
+  /// **'Mangatan Sync is locked'**
   String get app_locked;
 
   /// No description provided for @auth_to_continue.
@@ -9027,6 +9033,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Before going to the next chapter, say which chapter numbers it skips.'**
   String get warn_missing_chapters_subtitle;
+
+  /// No description provided for @manual_sync_failed_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync did not run'**
+  String get manual_sync_failed_title;
+
+  /// No description provided for @manual_sync_off.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync is turned off. Turn it on in the sync settings.'**
+  String get manual_sync_off;
+
+  /// No description provided for @manual_sync_not_set_up.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync is not set up: pair this device, log in to a server or connect a sync provider first.'**
+  String get manual_sync_not_set_up;
+
+  /// No description provided for @manual_sync_refused.
+  ///
+  /// In en, this message translates to:
+  /// **'The sync server refused this device ({reason}). Pair or log in again.'**
+  String manual_sync_refused(String reason);
+
+  /// No description provided for @manual_sync_rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The sync server rejected the data ({reason}).'**
+  String manual_sync_rejected(String reason);
+
+  /// No description provided for @manual_sync_unreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The sync server could not be reached, or runs a different version. Check that it is running and that this device is on a network that can reach it.'**
+  String get manual_sync_unreachable;
+
+  /// No description provided for @manual_sync_open_settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open sync settings'**
+  String get manual_sync_open_settings;
 }
 
 class _AppLocalizationsDelegate

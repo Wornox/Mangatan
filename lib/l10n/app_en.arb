@@ -525,6 +525,7 @@
   "sync_auto": "Auto sync",
   "sync_auto_warning": "Auto Sync is currently an experimental feature!",
   "sync_auto_off": "Off",
+  "sync_auto_1_minute": "Every 1 minute",
   "sync_auto_5_minutes": "Every 5 minutes",
   "sync_auto_10_minutes": "Every 10 minutes",
   "sync_auto_30_minutes": "Every 30 minutes",
@@ -1087,8 +1088,8 @@
   "dns_over_https": "DNS-over-HTTPS (DoH)",
   "dns_provider": "DNS Provider",
   "tracked": "Tracked",
-  "auth_unlock_msg": "Authenticate to unlock Mangatan",
-  "app_locked": "Mangatan is locked",
+  "auth_unlock_msg": "Authenticate to unlock Mangatan Sync",
+  "app_locked": "Mangatan Sync is locked",
   "auth_to_continue": "Authenticate to continue",
   "authenticating": "Authenticating...",
   "lock": "Lock",
@@ -2231,5 +2232,26 @@
   "missing_chapters_skipped_message": "The next chapter is {chapter}.",
   "@missing_chapters_skipped_message": {"placeholders": {"chapter": {"type": "String"}}},
   "warn_missing_chapters": "Warn about missing chapters",
-  "warn_missing_chapters_subtitle": "Before going to the next chapter, say which chapter numbers it skips."
+  "warn_missing_chapters_subtitle": "Before going to the next chapter, say which chapter numbers it skips.",
+  "manual_sync_failed_title": "Sync did not run",
+  "manual_sync_off": "Sync is turned off. Turn it on in the sync settings.",
+  "manual_sync_not_set_up": "Sync is not set up: pair this device, log in to a server or connect a sync provider first.",
+  "manual_sync_refused": "The sync server refused this device ({reason}). Pair or log in again.",
+  "@manual_sync_refused": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "manual_sync_rejected": "The sync server rejected the data ({reason}).",
+  "@manual_sync_rejected": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "manual_sync_unreachable": "The sync server could not be reached, or runs a different version. Check that it is running and that this device is on a network that can reach it.",
+  "manual_sync_open_settings": "Open sync settings"
 }
