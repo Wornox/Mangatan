@@ -1,3 +1,5 @@
+import 'package:mangayomi/modules/manga/detail/previous_chapters.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -1091,6 +1093,9 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
               bool checkFirstBookmarked =
                   chap.isNotEmpty && chap.first.isBookmarked! && getLength1;
               final markSelectedAsRead = bulkChapterTargetReadState(chap);
+              final listsAscending = ref
+                  .watch(sortChapterStateProvider(mangaId: widget.manga!.id!))
+                  .listsAscending;
               final l10n = l10nLocalizations(context)!;
               final color = Theme.of(context).textTheme.bodyLarge!.color!;
               final downloadedIds =
@@ -1196,7 +1201,10 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                             bottom: 0,
                             right: 0,
                             child: Icon(
-                              Icons.arrow_downward_outlined,
+                              // Points at where the earlier chapters are.
+                              listsAscending
+                                  ? Icons.arrow_upward_outlined
+                                  : Icons.arrow_downward_outlined,
                               size: 11,
                               color: color,
                             ),
@@ -1204,12 +1212,16 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                         ],
                       ),
                       onPressed: () {
-                        int index = chapters.indexOf(chap.first);
+                        // Nearest first, whichever way the list runs.
+                        final previous = previousChapters(
+                          chapters,
+                          chap.first,
+                          ascending: listsAscending,
+                        );
                         final List<Chapter> updatedChapters = [];
                         final now = DateTime.now().millisecondsSinceEpoch;
-                        chapters[index + 1].updateTrackChapterRead(ref);
-                        for (var i = index + 1; i < chapters.length; i++) {
-                          final chapter = chapters[i];
+                        previous.firstOrNull?.updateTrackChapterRead(ref);
+                        for (final chapter in previous) {
                           if (!chapter.isRead!) {
                             chapter.isRead = true;
                             chapter.lastPageRead = "1";

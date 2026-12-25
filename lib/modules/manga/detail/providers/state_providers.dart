@@ -110,6 +110,7 @@ class SortChapterState extends _$SortChapterState {
       index: index,
       reverse: state.index == index ? !reverse : reverse,
       displayMode: state.displayMode,
+      chosen: true,
     );
     _persist(value);
   }
@@ -121,6 +122,7 @@ class SortChapterState extends _$SortChapterState {
       index: state.index,
       reverse: state.reverse,
       displayMode: displayMode,
+      chosen: state.chosen,
     );
     _persist(value);
   }
@@ -145,7 +147,7 @@ class SortChapterState extends _$SortChapterState {
   }
 
   bool isReverse() {
-    return state.reverse ?? false;
+    return state.listsAscending;
   }
 }
 

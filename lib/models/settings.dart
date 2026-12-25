@@ -1637,17 +1637,29 @@ class SortChapter {
   bool? reverse;
   int? index;
   int? displayMode;
+
+  /// Whether the user picked this sort. Entries are also saved just by
+  /// opening a title, and those follow the default direction.
+  bool? chosen;
   SortChapter({
     this.mangaId,
     this.reverse = false,
     this.index = 1,
     this.displayMode = sourceTitleDisplay,
+    this.chosen,
   });
+
+  /// First chapter at the top. The default for a sort by number that was
+  /// never picked; any other index is only reached by picking it.
+  @ignore
+  bool get listsAscending =>
+      chosen == true || (index ?? 1) != 1 ? reverse ?? false : true;
   SortChapter.fromJson(Map<String, dynamic> json) {
     index = json['index'];
     mangaId = json['mangaId'];
     reverse = json['reverse'];
     displayMode = json['displayMode'] ?? sourceTitleDisplay;
+    chosen = json['chosen'];
   }
 
   Map<String, dynamic> toJson() => {
@@ -1655,6 +1667,7 @@ class SortChapter {
     'mangaId': mangaId,
     'reverse': reverse,
     'displayMode': displayMode,
+    'chosen': chosen,
   };
 }
 

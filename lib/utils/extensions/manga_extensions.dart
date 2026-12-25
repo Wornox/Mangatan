@@ -244,7 +244,7 @@ extension MangaExtensions on Manga {
             .firstOrNull ??
         SortChapter(mangaId: id, index: 1);
     final sortIndex = sortChapterEntry.index ?? 1;
-    final reverse = sortChapterEntry.reverse ?? false;
+    final reverse = sortChapterEntry.listsAscending;
 
     // Build on getFilteredChapters so filter logic lives in one place.
     List<Chapter> list = getFilteredChapters(

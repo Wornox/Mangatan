@@ -33004,14 +33004,15 @@ const SortChapterSchema = Schema(
   name: r'SortChapter',
   id: -468129901904543096,
   properties: {
+    r'chosen': PropertySchema(id: 0, name: r'chosen', type: IsarType.bool),
     r'displayMode': PropertySchema(
-      id: 0,
+      id: 1,
       name: r'displayMode',
       type: IsarType.long,
     ),
-    r'index': PropertySchema(id: 1, name: r'index', type: IsarType.long),
-    r'mangaId': PropertySchema(id: 2, name: r'mangaId', type: IsarType.long),
-    r'reverse': PropertySchema(id: 3, name: r'reverse', type: IsarType.bool),
+    r'index': PropertySchema(id: 2, name: r'index', type: IsarType.long),
+    r'mangaId': PropertySchema(id: 3, name: r'mangaId', type: IsarType.long),
+    r'reverse': PropertySchema(id: 4, name: r'reverse', type: IsarType.bool),
   },
 
   estimateSize: _sortChapterEstimateSize,
@@ -33035,10 +33036,11 @@ void _sortChapterSerialize(
   List<int> offsets,
   Map<Type, List<int>> allOffsets,
 ) {
-  writer.writeLong(offsets[0], object.displayMode);
-  writer.writeLong(offsets[1], object.index);
-  writer.writeLong(offsets[2], object.mangaId);
-  writer.writeBool(offsets[3], object.reverse);
+  writer.writeBool(offsets[0], object.chosen);
+  writer.writeLong(offsets[1], object.displayMode);
+  writer.writeLong(offsets[2], object.index);
+  writer.writeLong(offsets[3], object.mangaId);
+  writer.writeBool(offsets[4], object.reverse);
 }
 
 SortChapter _sortChapterDeserialize(
@@ -33048,10 +33050,11 @@ SortChapter _sortChapterDeserialize(
   Map<Type, List<int>> allOffsets,
 ) {
   final object = SortChapter(
-    displayMode: reader.readLongOrNull(offsets[0]),
-    index: reader.readLongOrNull(offsets[1]),
-    mangaId: reader.readLongOrNull(offsets[2]),
-    reverse: reader.readBoolOrNull(offsets[3]),
+    chosen: reader.readBoolOrNull(offsets[0]),
+    displayMode: reader.readLongOrNull(offsets[1]),
+    index: reader.readLongOrNull(offsets[2]),
+    mangaId: reader.readLongOrNull(offsets[3]),
+    reverse: reader.readBoolOrNull(offsets[4]),
   );
   return object;
 }
@@ -33064,12 +33067,14 @@ P _sortChapterDeserializeProp<P>(
 ) {
   switch (propertyId) {
     case 0:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readBoolOrNull(offset)) as P;
     case 1:
       return (reader.readLongOrNull(offset)) as P;
     case 2:
       return (reader.readLongOrNull(offset)) as P;
     case 3:
+      return (reader.readLongOrNull(offset)) as P;
+    case 4:
       return (reader.readBoolOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -33078,6 +33083,33 @@ P _sortChapterDeserializeProp<P>(
 
 extension SortChapterQueryFilter
     on QueryBuilder<SortChapter, SortChapter, QFilterCondition> {
+  QueryBuilder<SortChapter, SortChapter, QAfterFilterCondition> chosenIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'chosen'),
+      );
+    });
+  }
+
+  QueryBuilder<SortChapter, SortChapter, QAfterFilterCondition>
+  chosenIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'chosen'),
+      );
+    });
+  }
+
+  QueryBuilder<SortChapter, SortChapter, QAfterFilterCondition> chosenEqualTo(
+    bool? value,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'chosen', value: value),
+      );
+    });
+  }
+
   QueryBuilder<SortChapter, SortChapter, QAfterFilterCondition>
   displayModeIsNull() {
     return QueryBuilder.apply(this, (query) {
