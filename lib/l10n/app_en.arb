@@ -2253,5 +2253,31 @@
     }
   },
   "manual_sync_unreachable": "The sync server could not be reached, or runs a different version. Check that it is running and that this device is on a network that can reach it.",
-  "manual_sync_open_settings": "Open sync settings"
+  "manual_sync_open_settings": "Open sync settings",
+  "add_source": "Add source",
+  "source_adding": "Adding {name}…",
+  "@source_adding": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "source_added": "{name} was added.",
+  "@source_added": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "source_needs_repo": "Add an extension repository first, under Settings > Browse.",
+  "source_not_found": "{name} was not found in your extension repositories.",
+  "@source_not_found": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

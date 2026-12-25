@@ -1,10 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mangayomi/eval/model/m_bridge.dart';
+import 'package:mangayomi/services/add_missing_source.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
-import 'package:mangayomi/providers/l10n_providers.dart';
-import 'package:shiori/shiori.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/main.dart';
 import 'package:mangayomi/models/source.dart';
@@ -54,17 +52,14 @@ Future<void> pushMangaReaderView({
   } else {
     // A tap that opened nothing used to say nothing: the series' source is
     // not installed. Say so, and offer to move the series to one that is.
-    final manga = chapter.manga.value!;
-    botToast(
-      context.l10n.source_not_added,
-      second: 6,
-      tone: ShioriToastTone.warning,
-      actions: [
-        ShioriToastAction(
-          context.l10n.migrate,
-          () => context.push('/migrate', extra: manga),
-        ),
-      ],
+    showSourceNotInstalled(
+      context,
+      chapter.manga.value!,
+      onAdded: () {
+        if (context.mounted) {
+          pushMangaReaderView(context: context, chapter: chapter);
+        }
+      },
     );
   }
 }

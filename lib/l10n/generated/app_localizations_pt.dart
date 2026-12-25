@@ -5175,6 +5175,28 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get manual_sync_open_settings => 'Open sync settings';
+
+  @override
+  String get add_source => 'Add source';
+
+  @override
+  String source_adding(String name) {
+    return 'Adding $name…';
+  }
+
+  @override
+  String source_added(String name) {
+    return '$name was added.';
+  }
+
+  @override
+  String get source_needs_repo =>
+      'Add an extension repository first, under Settings > Browse.';
+
+  @override
+  String source_not_found(String name) {
+    return '$name was not found in your extension repositories.';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).

@@ -9075,6 +9075,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open sync settings'**
   String get manual_sync_open_settings;
+
+  /// No description provided for @add_source.
+  ///
+  /// In en, this message translates to:
+  /// **'Add source'**
+  String get add_source;
+
+  /// No description provided for @source_adding.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding {name}…'**
+  String source_adding(String name);
+
+  /// No description provided for @source_added.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was added.'**
+  String source_added(String name);
+
+  /// No description provided for @source_needs_repo.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an extension repository first, under Settings > Browse.'**
+  String get source_needs_repo;
+
+  /// No description provided for @source_not_found.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was not found in your extension repositories.'**
+  String source_not_found(String name);
 }
 
 class _AppLocalizationsDelegate

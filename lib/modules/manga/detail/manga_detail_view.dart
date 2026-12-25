@@ -1,3 +1,4 @@
+import 'package:mangayomi/services/add_missing_source.dart';
 import 'package:mangayomi/modules/manga/detail/previous_chapters.dart';
 
 import 'dart:async';
@@ -1904,7 +1905,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
         }
         final source = getSource(manga.lang!, manga.source!, manga.sourceId);
         if (source == null) {
-          botToast(context.l10n.source_not_added);
+          showSourceNotInstalled(context, manga);
           return;
         }
         ref.read(isLongPressedStateProvider.notifier).update(false);

@@ -1,3 +1,4 @@
+import 'package:mangayomi/services/add_missing_source.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -293,7 +294,7 @@ class _MangaInfoHeaderState extends ConsumerState<MangaInfoHeader> {
       widget.manga.sourceId,
     );
     if (source == null) {
-      botToast(l10n.source_not_added);
+      showSourceNotInstalled(context, widget.manga);
       return;
     }
     // This page stays under the next one, whose bars the selection would take.
