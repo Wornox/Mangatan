@@ -8,6 +8,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -227,7 +228,43 @@ namespace MangatanBuilds
             }
         }
 
-        public void Remove(Build b) => Delete(Folder(b));
+        public void Remove(Build b)
+        {
+            if (IsOpen(Folder(b))) throw new IOException("The build is open.");
+            Delete(Folder(b));
+        }
+
+        /// <summary>
+        /// Folders of all downloaded builds, also of those no longer in the list.
+        /// Only "app-" and a number, so "profile" with its library is never one.
+        /// </summary>
+        public List<string> Downloaded() =>
+            Directory.GetDirectories(_root, "app-*")
+                .Where(f => Regex.IsMatch(Path.GetFileName(f), "^app-[0-9]+$")).ToList();
+
+        /// <summary>Deletes the downloaded builds and returns how many are left.</summary>
+        public int RemoveAll()
+        {
+            foreach (var folder in Downloaded().Where(f => !IsOpen(f)))
+            {
+                try { Delete(folder); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            }
+            return Downloaded().Count;
+        }
+
+        // Windows refuses to write to a program that runs. Without this check,
+        // deleting would take away half of an open build before it fails.
+        private static bool IsOpen(string folder)
+        {
+            var exe = Path.Combine(folder, "mangayomi.exe");
+            if (!File.Exists(exe)) return false;
+            try
+            {
+                using (File.Open(exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) return false;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return true; }
+        }
 
         private static void Delete(string folder)
         {

@@ -69,6 +69,7 @@ namespace MangatanBuilds
             List.ItemsSource = null;
             List.ItemsSource = _builds;
             List.SelectedItem = _builds.FirstOrDefault(b => b.run == select) ?? newest;
+            RemoveAllButton.IsEnabled = _work == null && _store.Downloaded().Count > 0;
         }
 
         private void OnSelect(object sender, SelectionChangedEventArgs e)
@@ -116,7 +117,7 @@ namespace MangatanBuilds
             var b = Selected;
             if (b == null || _work != null) return;
             _work = new CancellationTokenSource();
-            StartButton.IsEnabled = false;
+            StartButton.IsEnabled = RemoveAllButton.IsEnabled = false;
             RemoveButton.Visibility = Visibility.Collapsed;
             string problem = null;
             try
@@ -171,6 +172,33 @@ namespace MangatanBuilds
             ShowList(b.run);
             Status.Text = problem ?? "Removed from this PC. Your library is not touched.";
         }
+
+        private async void OnRemoveAll(object sender, RoutedEventArgs e)
+        {
+            var count = _store.Downloaded().Count;
+            var answer = MessageBox.Show(this,
+                $"Delete {Builds(count)} from this PC?\n\nYour libraries and settings stay, and you can download a build again.",
+                "Mangatan Builds", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+            if (answer != MessageBoxResult.Yes || _work != null) return;
+
+            // Counts as work, so that nothing starts a build that is being deleted.
+            _work = new CancellationTokenSource();
+            StartButton.IsEnabled = RemoveAllButton.IsEnabled = RefreshButton.IsEnabled = false;
+            RemoveButton.Visibility = Visibility.Collapsed;
+            Status.Text = ListNote.Text = "Deleting...";
+            var left = await Task.Run(() => _store.RemoveAll());
+            _work.Dispose();
+            _work = null;
+            RefreshButton.IsEnabled = true;
+            if (!_online) _builds = _store.Offline();
+            ShowList(Selected?.run ?? 0);
+            ShowReady();
+            ListNote.Text = left == 0
+                ? $"Deleted {Builds(count)}."
+                : $"Deleted {Builds(Math.Max(0, count - left))}. {Builds(left)} could not be deleted. Close the app if it is open, then try again.";
+        }
+
+        private static string Builds(int count) => count == 1 ? "1 downloaded build" : $"{count} downloaded builds";
 
         private void OnWeb(object sender, RoutedEventArgs e) =>
             Process.Start(Store.Page + (Selected.Merged ? "/pulls?q=is%3Amerged" : "/pull/" + Selected.pr))?.Dispose();
