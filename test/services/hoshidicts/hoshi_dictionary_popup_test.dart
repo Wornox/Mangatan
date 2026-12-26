@@ -372,6 +372,43 @@ void main() {
     expect(script, contains("event.key === 'Home' ? 0"));
   });
 
+  test('leaves the mouse wheel to the page, not the body', () {
+    final html = buildHoshiPopupHtml(
+      popupCss: File('assets/hoshi_popup/popup.css').readAsStringSync(),
+      popupJs: '',
+      selectionJs: '',
+      audioPreferences: const AnkiAudioPreferences(
+        enabled: false,
+        sourceType: AnkiAudioSourceType.customJson,
+        url: '',
+        timeout: Duration(seconds: 5),
+        language: 'ja',
+      ),
+      allowDuplicates: false,
+      preferences: const DictionaryPopupPreferences(
+        width: 540,
+        height: 450,
+        fontSize: 15,
+        theme: DictionaryThemePreference.light,
+        eInkMode: false,
+        paginatedScrolling: false,
+        customCss: '',
+        showFrequencyHarmonic: true,
+        showFrequencyAverage: false,
+        showPitchNumber: true,
+        showPitchText: true,
+      ),
+      theme: ThemeData.light(),
+      dark: false,
+    );
+    // popup.css contains overscroll on both; the body, which never scrolls
+    // itself, must give it back after that or Chromium drops the wheel.
+    expect(
+      html.lastIndexOf('overscroll-behavior: auto'),
+      greaterThan(html.lastIndexOf('overscroll-behavior-y: contain')),
+    );
+  });
+
   test('uses the theme foreground for frequency and pitch accent tags', () {
     const preferences = DictionaryPopupPreferences(
       width: 540,

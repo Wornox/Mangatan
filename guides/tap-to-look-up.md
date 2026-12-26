@@ -24,6 +24,7 @@ Open a chapter and wait for the OCR counter in the top right to disappear.
 | --- | --- |
 | Tap the first character of a word | The popup shows its meanings, and the bubble is copied ("Copied") |
 | Tap another word | The popup changes to that word |
+| Turn the mouse wheel over the popup | The popup scrolls. The page behind it stays where it is |
 | Tap the same character again | The popup closes, and nothing is copied |
 | Click with the mouse | The same as a tap, with **Lookup trigger** on **Left click** |
 | Click with **Look up words on hover** on | Copies only. The popup follows the mouse |
