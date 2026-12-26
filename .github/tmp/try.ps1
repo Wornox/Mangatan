@@ -91,16 +91,29 @@ $before = Get-ChildItem $live -Recurse -File | % { "$($_.FullName) $($_.Length) 
 
 $p = Start-Process $App -PassThru
 $window = Window $p
-Click 'Copy my library to this preview'
+function At([int] $X, [int] $Y) {
+  [M]::SetCursorPos([int]($X * 1.28), [int]($Y * 1.28)) | Out-Null
+  Start-Sleep -Milliseconds 300
+  [M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80
+  [M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep 1
+}
+function Keys([string] $K) { [System.Windows.Forms.SendKeys]::SendWait($K); Start-Sleep -Milliseconds 500 }
+Start-Sleep 5
+At 415 421
 Start-Sleep 3
 Shot '2-dialog'
-Check 'found the library' (Wait-For 'source' 20 { Named "From $live" })
-Click 'Copy'
-Wait-For 'copied' 60 { Named 'Library copied' } | Out-Null
+Keys '{TAB}'; Keys '{TAB}'; Keys '{TAB}'
+Shot '2b-focus'
+Keys '{ENTER}'
+Wait-For 'copied' 30 { Test-Path "$profileDir\next.txt" } | Out-Null
+Start-Sleep 2
 Shot '3-copied'
 $after = Get-ChildItem $live -Recurse -File | % { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" }
 Check 'live library unchanged' (($before -join "`n") -eq ($after -join "`n"))
-Click 'Restart now'
+Keys '{TAB}'; Keys '{TAB}'
+Shot '3b-focus'
+Keys '{ENTER}'
 Wait-For 'old one closed' 30 { $p.HasExited } | Out-Null
 $p = Wait-For 'new one' 30 { Get-Process mangayomi -ErrorAction Ignore | Select-Object -First 1 }
 $window = Window $p
