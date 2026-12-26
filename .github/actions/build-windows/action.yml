@@ -18,6 +18,11 @@ outputs:
   zip:
     description: Path of the zip, in the workspace.
     value: Mangatan-windows-x64.zip
+  preview-zip:
+    description: >-
+      The same build as a test build, with a library of its own and no sync
+      (lib/services/preview_profile.dart).
+    value: Mangatan-windows-x64-preview.zip
 
 runs:
   using: composite
@@ -160,6 +165,13 @@ runs:
         }
         Compress-Archive -Path 'build/windows/x64/runner/Release/*' `
           -DestinationPath "$env:GITHUB_WORKSPACE\Mangatan-windows-x64.zip"
+        # The file alone makes it a test build, so it is not in the zip above.
+        # The Mangatan Builds app looks for it too.
+        $marker = "$env:RUNNER_TEMP\own-profile.txt"
+        Set-Content $marker 'This test build has its own library and never syncs. Do not delete this file.'
+        Copy-Item "$env:GITHUB_WORKSPACE\Mangatan-windows-x64.zip" "$env:GITHUB_WORKSPACE\Mangatan-windows-x64-preview.zip"
+        Compress-Archive -Path $marker -Update `
+          -DestinationPath "$env:GITHUB_WORKSPACE\Mangatan-windows-x64-preview.zip"
         # Links into the pub cache; pub get makes them again.
         Remove-Item 'windows\flutter\ephemeral\.plugin_symlinks' -Recurse -Force -ErrorAction Ignore
 
