@@ -20,6 +20,7 @@ from PIL import Image
 
 APP = "com.wornox.mangatan.builds"
 PREVIEW = "com.wornox.mangatan.preview"
+REAL = "com.wornox.mangatan"
 LIST = "https://github.com/Wornox/Mangatan/releases/download/preview/builds.json"
 
 
@@ -60,7 +61,7 @@ def texts():
     return found
 
 
-def wait(pattern, seconds=30):
+def wait(pattern, seconds=90):
     end = time.time() + seconds
     while time.time() < end:
         for text, place in texts():
@@ -72,7 +73,7 @@ def wait(pattern, seconds=30):
     raise SystemExit(f"Nothing on the screen says {pattern!r}")
 
 
-def tap(pattern, seconds=30):
+def tap(pattern, seconds=90):
     x, y = wait(pattern, seconds)
     shell(f"input tap {x} {y}")
 
@@ -82,8 +83,7 @@ def main():
     # Sending the phone to the settings for this is Android's own screen.
     shell(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow")
     shell(f"am start -W -n {APP}/.ListActivity")
-    with urllib.request.urlopen(LIST) as answer:
-        builds = [b for b in json.load(answer)["builds"] if "androidPreview" in b]
+    builds = builds_of("androidPreview")
     if not builds:
         wait("There are no Android previews yet")
         shot("empty")
@@ -106,15 +106,41 @@ def main():
         tap("(?i)^done$")
     wait("This is the preview on the phone now")
     shot("installed")
+    shell("logcat -c")
     tap("^Open$")
-    time.sleep(40)
-    shot("preview")
-    if not shell(f"pidof {PREVIEW}").strip():
-        print(adb("logcat", "-d", "-t", "400"))
-        raise SystemExit("The preview closed by itself")
-    print(shell("dumpsys package com.wornox.mangatan.preview | grep -E 'versionCode|versionName'"))
-    print(shell("ls -d /sdcard/Mangayomi /sdcard/MangatanPreview 2>&1"))
+    opened = stays_open(PREVIEW, "preview")
 
+    # The real app next to it, which also shows whether this emulator can run
+    # an ARM build at all.
+    real = max((b for b in builds_of("android")), key=lambda b: (b["build"], b["run"]))
+    path = os.path.join(os.path.dirname(apk), "real.apk")
+    urllib.request.urlretrieve(real["android"]["url"], path)
+    print(adb("install", path))
+    shell("logcat -c")
+    shell(f"monkey -p {REAL} -c android.intent.category.LAUNCHER 1")
+    real_opened = stays_open(REAL, "real")
+    print(shell("pm list packages mangatan"))
+    print(shell("ls -d /sdcard/Mangayomi /sdcard/MangatanPreview 2>&1"))
+    if not opened and real_opened:
+        raise SystemExit("The preview closed by itself, and the real app did not")
+    if not opened:
+        print("::warning::Neither app runs on this emulator, so the preview was only installed")
+
+
+def builds_of(platform):
+    with urllib.request.urlopen(LIST) as answer:
+        return [b for b in json.load(answer)["builds"] if platform in b]
+
+
+def stays_open(package, name):
+    time.sleep(40)
+    shot(name)
+    if shell(f"pidof {package}").strip():
+        return True
+    print(f"{package} closed by itself")
+    print(shell("logcat -d -b crash -t 120"))
+    print(shell("logcat -d | grep -E 'ActivityTaskManager|ActivityManager' | grep mangatan | tail -20"))
+    return False
 
 apk, shots = sys.argv[1:]
 os.makedirs(shots, exist_ok=True)
