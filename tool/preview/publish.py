@@ -75,6 +75,11 @@ def merge(builds, entry, platform):
         builds.append(dict(entry))
     builds.sort(key=lambda b: (b["build"], b["date"]), reverse=True)
     gone = []
+    # Pushing again without a new build number replaces the build before it.
+    again = [b for b in builds if platform in b and b["run"] < entry["run"]
+             and (b["pr"], b["build"]) == (entry["pr"], entry["build"])]
+    for old in again:
+        gone.append(old.pop(platform)["url"].rsplit("/", 1)[1])
     for old in [b for b in builds if platform in b][KEEP:]:
         gone.append(old.pop(platform)["url"].rsplit("/", 1)[1])
     return [b for b in builds if any(p in b for p in NAMES)], gone
