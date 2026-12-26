@@ -5,6 +5,7 @@ import 'package:mangayomi/models/sync_preference.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/providers/sync_progress_provider.dart';
 import 'package:mangayomi/providers/sync_providers.dart';
+import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/services/sync/sync_setup.dart';
 import 'package:mangayomi/services/sync/sync_transport.dart';
 import 'package:mangayomi/services/sync/sync_user_message.dart';
@@ -50,6 +51,7 @@ class SyncNavIcon extends ConsumerWidget {
 /// dialog. A press while a sync runs does nothing.
 Future<void> runManualSync(BuildContext context, WidgetRef ref) async {
   final l10n = l10nLocalizations(context)!;
+  if (isPreviewBuild) return _show(l10n, previewSyncOffMessage);
   final running = ref.read(manualSyncRunningProvider.notifier);
   if (ref.read(manualSyncRunningProvider) ||
       ref.read(syncProgressProvider(syncId: 1)).active ||

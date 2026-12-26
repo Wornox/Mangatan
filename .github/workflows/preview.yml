@@ -43,7 +43,7 @@ jobs:
         id: zip
         shell: bash
         env:
-          ZIP: ${{ steps.build.outputs.zip }}
+          ZIP: ${{ steps.build.outputs.preview-zip }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
           build=$(sed -n 's/^version: .*+\([0-9]*\).*/\1/p' pubspec.yaml)
@@ -67,7 +67,7 @@ jobs:
           {
             echo "### [Download $FILE]($URL)"
             echo
-            echo "Unpack it into a new folder and run mangayomi.exe. It uses the same library as the Mangatan Sync on this PC."
+            echo "Unpack it into a new folder and run mangayomi.exe. It has its own library and does not sync."
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish-windows:

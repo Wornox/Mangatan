@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mangayomi/services/local_folders.dart';
+import 'package:mangayomi/services/preview_profile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:shiori/shiori.dart';
@@ -137,6 +138,7 @@ Future<String> _deleteImport(Manga manga, String mangaDirectory) async {
     final path = chapter.archivePath;
     if (path == null) continue;
     final resolvedPath = await resolveLocalArchivePath(path);
+    if (!mayDeleteUserFile(resolvedPath)) continue;
     final chapterFile = File(resolvedPath);
     if (mangaDirectory.isEmpty) {
       mangaDirectory = p.dirname(resolvedPath);

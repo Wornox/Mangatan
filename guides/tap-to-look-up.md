@@ -1,8 +1,7 @@
 # Tap to look up and copy
 
 Tap Japanese text on a manga page to see what a word means, to translate the
-whole sentence, and to copy the
-whole speech bubble.
+whole sentence, and to copy the speech bubble.
 
 ## Set up
 

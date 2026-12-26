@@ -1,3 +1,4 @@
+import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/services/sync/sync_setup.dart';
 
 import 'dart:async';
@@ -64,6 +65,16 @@ class SyncScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = l10nLocalizations(context)!;
+    // No way to set sync up, so nothing can be paired with a test build.
+    if (isPreviewBuild) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.syncing)),
+        body: const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text(previewSyncOffMessage),
+        ),
+      );
+    }
     final autoSyncOptions = {
       l10n.sync_auto_off: 0,
       l10n.sync_auto_1_minute: 60,
