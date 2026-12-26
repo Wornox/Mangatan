@@ -57,7 +57,8 @@ Remove-Item $kept -Recurse -Force -ErrorAction Ignore
 $list = "$env:RUNNER_TEMP\list.json"
 # The two newest builds of the public page, and one whose checksum is wrong.
 $url = 'https://github.com/Wornox/Mangatan/releases/download/preview/builds.json'
-$builds = @((Invoke-RestMethod $url).builds | Where-Object windows | Select-Object -First 2)
+$builds = @((Invoke-RestMethod $url).builds | Where-Object windows |
+    Sort-Object { $_.build }, { $_.date } -Descending | Select-Object -First 2) # The app's order.
 $bad = $builds[1] | ConvertTo-Json -Depth 5 | ConvertFrom-Json
 $bad.run = 1; $bad.build = 1; $bad.date = '2020-01-01T00:00:00Z'; $bad.windows.sha256 = '0' * 64
 $good = @{ builds = $builds + $bad }
@@ -65,6 +66,7 @@ $good | ConvertTo-Json -Depth 5 | Set-Content $list -Encoding utf8
 
 Open-App $list
 Wait-For 'the list' 20 { (Items).Count -ge 3 } | Out-Null
+Wait-For 'the heading' 10 { Text 'Heading' } | Out-Null
 Save-Shot '1-list'
 Check 'the newest build is picked' ((Text 'Heading') -eq $good.builds[0].title)
 

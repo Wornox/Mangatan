@@ -30,8 +30,9 @@ pick. It needs Windows 10 or 11 and nothing else.
 - **On this PC** marks builds you already downloaded. They start straight away,
   also when you are offline. **Remove download** frees about 270 MB.
 - Builds from 242 on have [a library of their own](preview-library.md) and never
-  sync. Older ones are marked **Your real library**: they use the same library
-  and settings as the installed app, so close it and make a backup first.
+  sync. Older ones are marked **Your real library**: they use the library in your
+  Documents folder, the one the original Mangatan and Mangayomi use. Close those
+  apps and make a backup before you start one.
 - To remove everything, delete `MangatanBuilds.exe` and the folder
   `%LOCALAPPDATA%\MangatanPreview`.
 
