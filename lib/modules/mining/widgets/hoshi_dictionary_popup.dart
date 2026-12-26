@@ -21,6 +21,8 @@ import 'package:mangayomi/services/mining/anki_connect_service.dart';
 import 'package:mangayomi/services/mining/anki_mobile_service.dart';
 import 'package:mangayomi/services/mining/dictionary_profile.dart';
 import 'package:mangayomi/services/mining/mining_models.dart';
+import 'package:mangayomi/providers/l10n_providers.dart';
+import 'package:mangayomi/services/hoshidicts/dictionary_storage.dart';
 import 'package:mangayomi/services/mining/mining_preferences.dart';
 import 'package:mangayomi/services/statistics/anki_stats_recorder.dart';
 import 'package:mangayomi/src/rust/api/hoshidicts.dart';
@@ -305,7 +307,10 @@ class _HoshiDictionaryPopupState extends State<HoshiDictionaryPopup> {
       final unchanged = query == _resultQuery && identical(results, _results);
       _setResults(results);
       _resultQuery = query;
-      _emptyMessage = 'No dictionary results found.';
+      _emptyMessage = results.isEmpty && query.isNotEmpty
+          ? await dictionaryNoResultsMessage(context)
+          : 'No dictionary results found.';
+      if (!mounted || generation != _lookupGeneration) return;
       if (!unchanged) await _replaceRender();
       if (!mounted || generation != _lookupGeneration) return;
       if (_webReady) _renderedQuery = query;
@@ -1084,6 +1089,20 @@ class _HoshiDictionaryPopupState extends State<HoshiDictionaryPopup> {
         );
       },
     );
+  }
+}
+
+/// Nothing found reads differently when there is nothing to search yet.
+Future<String> dictionaryNoResultsMessage(BuildContext context) async {
+  const nothingFound = 'No dictionary results found.';
+  final noneInstalled = l10nLocalizations(context)
+      ?.dictionary_popup_none_installed;
+  if (DictionaryReadFacade.instance.remoteEnabled) return nothingFound;
+  try {
+    final installed = await DictionaryStorage.instance.installedReadOnly();
+    return installed.isEmpty ? noneInstalled ?? nothingFound : nothingFound;
+  } catch (_) {
+    return nothingFound;
   }
 }
 

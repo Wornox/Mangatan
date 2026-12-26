@@ -2116,6 +2116,43 @@
   "no_dictionaries_title": "No dictionaries installed",
   "no_dictionaries_description": "Import a Yomitan dictionary to start looking up words.",
   "manage_dictionaries": "Set up dictionaries",
+  "ocr_copied": "Copied",
+  "ocr_copy_failed": "Could not copy: {error}",
+  "@ocr_copy_failed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "jitendex_download": "Download Jitendex",
+  "jitendex_description": "Free Japanese-English dictionary, about 40 MB. Downloads the latest version and sets it up.",
+  "jitendex_check_update": "Installed. Tap to check for a newer version.",
+  "jitendex_checking": "Checking for a newer version…",
+  "jitendex_downloading": "Downloading Jitendex…",
+  "jitendex_downloading_percent": "Downloading Jitendex… {percent}%",
+  "@jitendex_downloading_percent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "jitendex_importing": "Importing Jitendex… This can take a moment.",
+  "jitendex_installed": "Jitendex is ready",
+  "jitendex_up_to_date": "Jitendex is already up to date",
+  "jitendex_failed": "Jitendex could not be installed: {error}",
+  "@jitendex_failed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "jitendex_attribution": "Jitendex © Stephen Kraus, licensed CC BY-SA 4.0. Includes JMdict data from the Electronic Dictionary Research and Development Group, and example sentences from Tatoeba (CC BY 2.0 FR).",
+  "jitendex_website": "Website",
+  "jitendex_license": "License",
+  "dictionary_popup_none_installed": "No dictionaries installed. Download one in Settings, Dictionaries & audio.",
   "dictionary_empty_title": "Look up a word or phrase",
   "dictionary_empty_description": "Search a term, expression, sentence, or block of text.",
   "previous_lookup": "Previous lookup",

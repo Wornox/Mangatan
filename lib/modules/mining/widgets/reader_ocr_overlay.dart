@@ -7,11 +7,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/main.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/modules/mining/reader_lookup_trigger.dart';
 import 'package:mangayomi/modules/mining/widgets/dictionary_lookup_popup.dart';
+import 'package:mangayomi/modules/mining/widgets/hoshi_dictionary_popup.dart';
 import 'package:mangayomi/modules/mining/widgets/dictionary_popup_aim.dart';
 import 'package:mangayomi/services/mining/dictionary_profile.dart';
 import 'package:mangayomi/services/mining/dictionary_profile_resolver.dart';
@@ -22,6 +24,7 @@ import 'package:mangayomi/services/mining/mokuro_extension_ocr.dart';
 import 'package:mangayomi/services/mining/mokuro_parser.dart';
 import 'package:mangayomi/services/mining/mokuro_sidecar.dart';
 import 'package:mangayomi/services/mining/ocr_models.dart';
+import 'package:mangayomi/modules/mining/ocr_text_copy.dart';
 import 'package:mangayomi/services/mining/ocr_block_reading.dart';
 import 'package:mangayomi/services/mining/profile_ocr_language.dart';
 import 'package:mangayomi/utils/extensions/others.dart';
@@ -237,16 +240,38 @@ class ReaderOcrState {
     }
   }
 
-  static bool handlePointerUp(Offset globalPosition) {
+  /// Copies the recognised text under [globalPosition] to the clipboard.
+  /// Returns whether there was any.
+  static bool copyTextAt(Offset globalPosition) {
+    if (!enabled.value) return false;
+    final hit = _bestGlobalHit(globalPosition);
+    if (hit == null) return false;
+    unawaited(copyOcrBlock(hit.tapHit.block));
+    return true;
+  }
+
+  /// Looks up the word released on. With [copy], the text it is part of is
+  /// also copied, except by the tap that closes the word's own popup.
+  ///
+  /// A finger ([touch]) cannot hover, so it looks words up even while hovering
+  /// does that for the mouse.
+  static bool handlePointerUp(
+    Offset globalPosition, {
+    bool copy = false,
+    bool touch = false,
+  }) {
+    final hover = lookupOnHover.value && !touch;
     final popupWasVisible = _popupWasVisibleOnPointerDown;
     _popupWasVisibleOnPointerDown = false;
     if (!enabled.value) return false;
+    // Hovering already shows the popup, so a click on the text only copies.
+    if (copy && hover && copyTextAt(globalPosition)) return true;
     if (dismissActiveLookupAt(globalPosition)) return true;
-    if (!lookupOnHover.value && _heldLookupActive) {
+    if (!touch && !hover && _heldLookupActive) {
       unawaited(handleHover(globalPosition));
       return true;
     }
-    if (lookupOnHover.value) {
+    if (hover) {
       if (!popupWasVisible) return false;
       _dismissHoverPopup();
       clearActive();
@@ -261,6 +286,7 @@ class ReaderOcrState {
         dismissedPopup: dismissedPopup,
       );
     }
+    if (copy) unawaited(copyOcrBlock(hit.tapHit.block));
     _activateGlobalHit(hit);
     unawaited(hit.controller._activateHit(hit.context, hit.tapHit));
     return true;
@@ -985,6 +1011,13 @@ class ReaderOcrController extends ChangeNotifier {
     }
   }
 
+  /// Shows [blocks] as if the page had been read.
+  @visibleForTesting
+  void setBlocks(List<OcrTextBlock> blocks) {
+    _page = _ReaderOcrPage(blocks: blocks, boxScaleX: 1, boxScaleY: 1);
+    notifyListeners();
+  }
+
   void updateTheme(Color primary) {
     _highlightColor = primary;
     _outlineColor = primary;
@@ -1439,6 +1472,7 @@ class ReaderOcrController extends ChangeNotifier {
         _matchLength = math.max(0, length);
         if (!_disposed) notifyListeners();
       },
+      onNoResults: triggeredByHover ? null : _reportNoResults,
       dismissOnOutsideTap: !triggeredByHover,
       onHoverChanged: triggeredByHover
           ? ReaderOcrState._setHoveringPopup
@@ -1448,6 +1482,17 @@ class ReaderOcrController extends ChangeNotifier {
       ReaderOcrState._setHoverPopup(handle, hoverGeneration!, hoverKey!);
     }
     return true;
+  }
+
+  /// Without this, a tap that finds nothing looks like one that did nothing.
+  void _reportNoResults() {
+    final context = imageKey.currentContext;
+    if (_disposed || context == null) return;
+    unawaited(
+      dictionaryNoResultsMessage(context).then((message) {
+        if (!_disposed) botToast(message, second: 3);
+      }),
+    );
   }
 
   Rect _localRectToGlobal(RenderBox box, Rect rect) {
