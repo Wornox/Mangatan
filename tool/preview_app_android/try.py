@@ -6,6 +6,7 @@ Usage: try.py APK FOLDER_FOR_SCREENSHOTS
 """
 
 import base64
+import io
 import json
 import os
 import re
@@ -14,6 +15,8 @@ import sys
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
+
+from PIL import Image
 
 APP = "com.wornox.mangatan.builds"
 PREVIEW = "com.wornox.mangatan.preview"
@@ -34,9 +37,10 @@ def shot(name):
     with open(path, "wb") as f:
         f.write(adb("exec-out", "screencap", "-p", text=False))
     # Also in the log, for whoever can read that but not download the files.
-    small = subprocess.run(["convert", path, "-resize", "360", "-quality", "60", "jpg:-"],
-                           capture_output=True).stdout
-    print(f"::group::{name}.jpg\n{base64.b64encode(small).decode()}\n::endgroup::")
+    small = io.BytesIO()
+    with Image.open(path) as image:
+        image.convert("RGB").resize((360, 360 * image.height // image.width)).save(small, "JPEG", quality=60)
+    print(f"::group::{name}.jpg\n{base64.b64encode(small.getvalue()).decode()}\n::endgroup::")
     print(f"[{name}] {' | '.join(t for t, _ in texts())}", flush=True)
 
 
@@ -64,6 +68,7 @@ def wait(pattern, seconds=30):
                 return place
         time.sleep(1)
     shot("failed")
+    print(adb("logcat", "-d", "-t", "300", "*:W"))
     raise SystemExit(f"Nothing on the screen says {pattern!r}")
 
 
