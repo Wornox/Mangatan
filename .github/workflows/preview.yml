@@ -1,8 +1,9 @@
 name: Preview
 
 # An installable Android arm64 APK and a Windows x64 zip for every pull request
-# into the work branch. The newest of each is also on the public "preview"
-# pre-release, where tool/preview/Mangatan-Preview.cmd gets it from.
+# into the work branch. Both also go on the public "preview" pre-release, where
+# the Mangatan Builds app (tool/preview_app) lists them with the pull request's
+# "What to test" section.
 on:
   pull_request:
     branches:
@@ -11,6 +12,7 @@ on:
       - "**/*.md"
       - "docs/**"
       - "test/**"
+      - "tool/preview_app/**"
 
 permissions:
   contents: read
@@ -134,9 +136,7 @@ jobs:
     permissions:
       actions: read
       contents: write
-    concurrency:
-      group: preview-publish-android
-      cancel-in-progress: false
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -147,8 +147,7 @@ jobs:
       - uses: ./.github/actions/publish-preview
         with:
           artifact-id: ${{ needs.android.outputs.artifact }}
-          asset: Mangatan-android-arm64.apk
-          info: android.txt
+          platform: android
           token: ${{ github.token }}
 
   publish-windows:
@@ -159,9 +158,7 @@ jobs:
     permissions:
       actions: read
       contents: write
-    concurrency:
-      group: preview-publish-windows
-      cancel-in-progress: false
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -172,12 +169,5 @@ jobs:
       - uses: ./.github/actions/publish-preview
         with:
           artifact-id: ${{ needs.windows.outputs.artifact }}
-          asset: Mangatan-windows-x64.zip
-          info: windows.txt
+          platform: windows
           token: ${{ github.token }}
-      # From this checkout, which gives it the line endings Windows needs.
-      - name: Publish the launcher
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh release upload preview tool/preview/Mangatan-Preview.cmd --clobber

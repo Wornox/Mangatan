@@ -9,6 +9,9 @@ on:
   push:
     branches:
       - claude/wizardly-darwin-faf2xi
+    paths-ignore:
+      - "**/*.md"
+      - "tool/preview_app/**"
 
 permissions:
   contents: read
@@ -22,6 +25,8 @@ jobs:
   android:
     name: Android arm64 APK
     runs-on: ubuntu-24.04
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,16 +38,20 @@ jobs:
         with:
           keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          save-caches: true
 
       - uses: actions/upload-artifact@v7
+        id: upload
         with:
-          name: Mangatan-android-arm64-${{ steps.build.outputs.signing }}
           path: ${{ steps.build.outputs.apk }}
+          archive: false
           if-no-files-found: error
 
   windows:
     name: Windows x64 zip
     runs-on: windows-2022
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,9 +60,58 @@ jobs:
 
       - uses: ./.github/actions/build-windows
         id: build
+        with:
+          save-caches: true
 
       - uses: actions/upload-artifact@v7
+        id: upload
         with:
-          name: Mangatan-windows-x64
           path: ${{ steps.build.outputs.zip }}
+          archive: false
           if-no-files-found: error
+
+  publish-android:
+    name: Publish the Android build
+    needs: android
+    # Only what is merged, not a branch that was started by hand.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview
+      - uses: ./.github/actions/publish-preview
+        with:
+          artifact-id: ${{ needs.android.outputs.artifact }}
+          platform: android
+          token: ${{ github.token }}
+
+  publish-windows:
+    name: Publish the Windows build
+    needs: windows
+    # Only what is merged, not a branch that was started by hand.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview
+      - uses: ./.github/actions/publish-preview
+        with:
+          artifact-id: ${{ needs.windows.outputs.artifact }}
+          platform: windows
+          token: ${{ github.token }}
