@@ -203,6 +203,28 @@ void main() {
       }
     }
 
+    // The popup can switch to the whole sentence, word by word, and back.
+    // There is no network here, so the translation itself only offers a retry.
+    ReaderOcrState.lookupOnHover.value = false;
+    ReaderLookupTriggerState.trigger.value = DictionaryLookupTrigger.leftClick;
+    await tap(tester, _centerText);
+    // In this small window the "Copied" message covers the button at first.
+    BotToast.cleanAll();
+    await settle(tester);
+    await tester.runAsync(
+      () => tester.tap(find.text('Translate whole sentence')),
+    );
+    await settle(tester);
+    expect(find.text('Word by word', skipOffstage: false), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(DictionaryLookupPopup.isActive, isTrue);
+    await tester.runAsync(() => tester.tap(find.text('Back to the word')));
+    await settle(tester);
+    expect(find.text('Word by word'), findsNothing);
+    expect(DictionaryLookupPopup.isActive, isTrue);
+    await tap(tester, _centerText);
+    expect(DictionaryLookupPopup.isActive, isFalse);
+
     // With lookup on hover, a mouse click only copies.
     copies = 0;
     ReaderOcrState.lookupOnHover.value = true;

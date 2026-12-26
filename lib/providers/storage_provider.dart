@@ -23,6 +23,7 @@ import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_preference.dart';
 import 'package:mangayomi/models/tracker_library_cache.dart';
 import 'package:mangayomi/services/perf/benchmark_data_root.dart';
+import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -66,6 +67,8 @@ class StorageProvider {
   StorageProvider._internal() {
     // Compiles to nothing outside a benchmark harness build.
     applyBenchmarkDataRoot();
+    // Nothing either, except in a test build for Windows.
+    applyPreviewProfile();
   }
   factory StorageProvider() => _instance;
 

@@ -4920,6 +4920,25 @@ class AppLocalizationsAs extends AppLocalizations {
       'No dictionaries installed. Download one in Settings, Dictionaries & audio.';
 
   @override
+  String get sentence_translate => 'Translate whole sentence';
+
+  @override
+  String get sentence_back_to_word => 'Back to the word';
+
+  @override
+  String get sentence_word_by_word => 'Word by word';
+
+  @override
+  String get sentence_translated_by => 'Google Translate';
+
+  @override
+  String get sentence_translation_failed =>
+      'Could not translate the sentence. Check your internet connection.';
+
+  @override
+  String get sentence_no_words => 'The dictionary has none of these words.';
+
+  @override
   String get dictionary_empty_title => 'Look up a word or phrase';
 
   @override
