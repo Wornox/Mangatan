@@ -80,54 +80,72 @@ class _PlayerDecoderScreenState extends ConsumerState<PlayerDecoderScreen> {
               ShioriValueRow<String>(
                 title: l10n.hwdec,
                 value: hwdecMode,
-                options: const [
-                  ShioriChoice('no', 'no'),
-                  ShioriChoice('auto', 'auto'),
-                  ShioriChoice('d3d11va', 'd3d11va', subtitle: 'Windows 8+'),
+                options: [
+                  const ShioriChoice('no', 'no'),
                   ShioriChoice(
+                    'auto',
+                    'auto',
+                    subtitle: Platform.isWindows
+                        ? 'Software, which cannot crash the graphics driver'
+                        : null,
+                  ),
+                  const ShioriChoice(
+                    'd3d11va',
+                    'd3d11va',
+                    subtitle: 'Windows 8+',
+                  ),
+                  const ShioriChoice(
                     'd3d11va-copy',
                     'd3d11va-copy',
                     subtitle: 'Windows 8+',
                   ),
-                  ShioriChoice(
+                  const ShioriChoice(
                     'videotoolbox',
                     'videotoolbox',
                     subtitle: 'iOS, macOS',
                   ),
-                  ShioriChoice(
+                  const ShioriChoice(
                     'videotoolbox-copy',
                     'videotoolbox-copy',
                     subtitle: 'iOS, macOS',
                   ),
-                  ShioriChoice(
+                  const ShioriChoice(
                     'vaapi',
                     'vaapi',
                     subtitle: 'Linux (AMD, Intel)',
                   ),
-                  ShioriChoice(
+                  const ShioriChoice(
                     'vaapi-copy',
                     'vaapi-copy',
                     subtitle: 'Linux (AMD, Intel)',
                   ),
-                  ShioriChoice('vdpau', 'vdpau', subtitle: 'Linux (NVIDIA)'),
-                  ShioriChoice(
+                  const ShioriChoice(
+                    'vdpau',
+                    'vdpau',
+                    subtitle: 'Linux (NVIDIA)',
+                  ),
+                  const ShioriChoice(
                     'vdpau-copy',
                     'vdpau-copy',
                     subtitle: 'Linux (NVIDIA)',
                   ),
-                  ShioriChoice('nvdec', 'nvdec', subtitle: 'CUDA'),
-                  ShioriChoice('nvdec-copy', 'nvdec-copy', subtitle: 'CUDA'),
-                  ShioriChoice(
+                  const ShioriChoice('nvdec', 'nvdec', subtitle: 'CUDA'),
+                  const ShioriChoice(
+                    'nvdec-copy',
+                    'nvdec-copy',
+                    subtitle: 'CUDA',
+                  ),
+                  const ShioriChoice(
                     'mediacodec',
                     'mediacodec',
                     subtitle: 'HW (Android)',
                   ),
-                  ShioriChoice(
+                  const ShioriChoice(
                     'mediacodec-copy',
                     'mediacodec-copy',
                     subtitle: 'HW+ (Android)',
                   ),
-                  ShioriChoice('crystalhd', 'crystalhd'),
+                  const ShioriChoice('crystalhd', 'crystalhd'),
                 ],
                 onChanged: (v) => ref
                     .read(hwdecModeStateProvider(rawValue: true).notifier)

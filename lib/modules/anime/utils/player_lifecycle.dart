@@ -35,6 +35,24 @@ Future<void> retirePlaybackSurface({
   }
 }
 
+/// How often the position is saved during playback.
+const playbackSaveInterval = Duration(seconds: 5);
+
+/// Whether the position during playback is worth saving now.
+///
+/// A stream first reports the start of the video and only then jumps to
+/// [resumeFrom]. Until it gets there, or [sinceOpened] shows that the jump
+/// failed, the saved position is the better one.
+bool shouldSavePlaybackPosition({
+  required Duration position,
+  required Duration? lastSaved,
+  required Duration resumeFrom,
+  required Duration sinceOpened,
+}) {
+  if (position <= Duration.zero || position == lastSaved) return false;
+  return position >= resumeFrom || sinceOpened >= const Duration(seconds: 10);
+}
+
 /// Windows can invalidate ANGLE/D3D textures while a window is minimized or
 /// the machine enters Modern Standby. Remove the video surface before that
 /// texture is presented again, while keeping the player session alive.

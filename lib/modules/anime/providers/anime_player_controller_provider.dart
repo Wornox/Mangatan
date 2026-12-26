@@ -92,20 +92,52 @@ class AnimeStreamController extends _$AnimeStreamController
               ((totalDuration.inSeconds * markEpisodeAsSeenType) / 100).ceil()
         : false;
     if (isWatch || save) {
-      final ep = episode;
-      await chapterRepository.writeTransactionAsync(() async {
-        ep.isRead = isWatch;
-        ep.lastPageRead = (duration.inMilliseconds).toString();
-        if (totalDuration != null && totalDuration > Duration.zero) {
-          ep.duration = totalDuration.inMilliseconds.toString();
+      // The player closes this provider right after its final save. Tracking
+      // still needs the ref once the write is done.
+      final link = ref.keepAlive();
+      try {
+        final ep = episode;
+        await chapterRepository.writeTransactionAsync(() async {
+          ep.isRead = isWatch;
+          _setPosition(ep, duration, totalDuration);
+          await isar.chapters.put(ep);
+        });
+        if (isWatch) {
+          episode.updateTrackChapterRead(ref);
         }
-        ep.updatedAt = DateTime.now().millisecondsSinceEpoch;
-        await isar.chapters.put(ep);
-      });
-      if (isWatch) {
-        episode.updateTrackChapterRead(ref);
+      } finally {
+        link.close();
       }
     }
+  }
+
+  /// Records where playback is while it goes on, so that a crash or a power cut
+  /// costs seconds and not the whole session.
+  ///
+  /// Only the position is written: whether the episode counts as seen is
+  /// decided by [setCurrentPosition] when the player closes. The stored row is
+  /// read again first, because a sync may have changed it during playback.
+  Future<void> savePlaybackPosition(
+    Duration position,
+    Duration? totalDuration,
+  ) async {
+    if (incognitoMode || episode.isRead!) return;
+    final ep = episode;
+    await chapterRepository.writeTransactionAsync(() async {
+      final stored = await isar.chapters.get(ep.id!);
+      if (stored == null || (stored.isRead ?? false)) return;
+      _setPosition(stored, position, totalDuration);
+      await isar.chapters.put(stored);
+      _setPosition(ep, position, totalDuration);
+    });
+  }
+
+  static void _setPosition(Chapter row, Duration position, Duration? total) {
+    row.lastPageRead = position.inMilliseconds.toString();
+    if (total != null && total > Duration.zero) {
+      row.duration = total.inMilliseconds.toString();
+    }
+    row.updatedAt = DateTime.now().millisecondsSinceEpoch;
   }
 
   /// Persists the terminal playback state before the player route is replaced.

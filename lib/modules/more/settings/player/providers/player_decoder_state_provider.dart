@@ -25,6 +25,22 @@ final hwdecs = {
   "crystalhd": ["all"],
 };
 
+/// The decoder mpv is asked for when [mode] is chosen on [operatingSystem].
+///
+/// On Windows, automatic means software: mpv's own choice there is Direct3D 11
+/// decoding, and Intel's driver can crash in it, which closes the app in the
+/// middle of an episode. Choosing a hardware decoder by name still uses it.
+String resolveHwdecMode(String mode, {required String operatingSystem}) {
+  final support = hwdecs[mode] ?? const <String>[];
+  final supported =
+      support.contains("all") || support.contains(operatingSystem);
+  if (operatingSystem == "windows" && (mode == "auto" || !supported)) {
+    return "no";
+  }
+  if (supported) return mode;
+  return operatingSystem == "android" ? "auto-safe" : "auto";
+}
+
 @riverpod
 class HwdecModeState extends _$HwdecModeState {
   @override
@@ -33,12 +49,10 @@ class HwdecModeState extends _$HwdecModeState {
     if (rawValue) {
       return hwdecMode;
     }
-    final hwdecSupport = hwdecs[hwdecMode] ?? [];
-    if (!hwdecSupport.contains("all") &&
-        !hwdecSupport.contains(Platform.operatingSystem)) {
-      return Platform.isAndroid ? "auto-safe" : "auto";
-    }
-    return hwdecMode;
+    return resolveHwdecMode(
+      hwdecMode,
+      operatingSystem: Platform.operatingSystem,
+    );
   }
 
   void set(String value) {

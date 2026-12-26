@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' hide Size;
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 import 'dart:math';
 
 import 'package:bot_toast/bot_toast.dart';
@@ -306,6 +307,12 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
   bool _leavePaused = false;
   Duration _lastStablePosition = Duration.zero;
   Timer? _stall;
+  Timer? _positionSaveTimer;
+  Duration? _savedPosition;
+  Duration _resumeFrom = Duration.zero;
+  final Stopwatch _sinceOpened = Stopwatch();
+  bool _historyRecorded = false;
+  late final StreamSubscription<bool> _playingSub;
   late final StreamSubscription<bool> _bufferListener;
 
   void _watchBuffer(bool waiting) {
@@ -2041,6 +2048,13 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       _syncNativeSubtitlePaintSoon();
     });
     _bufferListener = _player.stream.buffering.listen(_watchBuffer);
+    _playingSub = _player.stream.playing.listen((playing) {
+      if (!playing) unawaited(_savePlaybackPosition());
+    });
+    _positionSaveTimer = Timer.periodic(
+      playbackSaveInterval,
+      (_) => unawaited(_savePlaybackPosition()),
+    );
     _playerErrorSub = _player.stream.error.listen(_reportPlaybackError);
     _mpvLogSub = _player.stream.log.listen(_logMpvVideoMessage);
     _videoWidthSub = _player.stream.width.listen(
@@ -2154,6 +2168,10 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     _stall?.cancel();
     final start = position ?? _currentPosition.value;
     _lastStablePosition = start;
+    _resumeFrom = start;
+    _sinceOpened
+      ..reset()
+      ..start();
     _resetAudioFallbackState(resetRequestedLanguage: true);
     try {
       await _secondarySubtitles?.resetForMedia();
@@ -2430,11 +2448,13 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     _fit.removeListener(_scheduleVideoOutputResize);
     _videoResizeTimer?.cancel();
     _nativeSubtitlePaintTimer?.cancel();
+    _positionSaveTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _setCurrentPosition(true, saveWatchTime: true);
     final playerCleanup = disposePlaybackSession(
       listenerCancellations: [
         _bufferListener.cancel(),
+        _playingSub.cancel(),
         _completed.cancel(),
         _currentPositionSub.cancel(),
         _subtitleTextSub.cancel(),
@@ -2486,19 +2506,77 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     super.dispose();
   }
 
-  void _setCurrentPosition(bool save, {bool saveWatchTime = false}) {
-    unawaited(
+  void _setCurrentPosition(bool save, {bool saveWatchTime = false}) =>
+      unawaited(_writeCurrentPosition(save, saveWatchTime: saveWatchTime));
+
+  Future<void> _writeCurrentPosition(bool save, {bool saveWatchTime = false}) {
+    // Zero until a video that was just opened jumps to where it resumes.
+    final position = _currentPosition.value > Duration.zero
+        ? _currentPosition.value
+        : _lastStablePosition;
+    return Future.wait([
       _streamController.setCurrentPosition(
-        _currentPosition.value,
+        position,
         _currentTotalDuration.value,
         save: save,
       ),
-    );
-    unawaited(
       _streamController.setHistoryUpdate(
         elapsedSeconds: saveWatchTime ? _watchStopwatch.elapsed.inSeconds : 0,
       ),
-    );
+    ]);
+  }
+
+  /// Saves the position while the video plays. Nothing else would be left of
+  /// it if the app died.
+  Future<void> _savePlaybackPosition() async {
+    if (!mounted || _switching || _mediaFailed || _routeExitInProgress) return;
+    final position = _currentPosition.value;
+    if (!shouldSavePlaybackPosition(
+      position: position,
+      lastSaved: _savedPosition,
+      resumeFrom: _resumeFrom,
+      sinceOpened: _sinceOpened.elapsed,
+    )) {
+      return;
+    }
+    _savedPosition = position;
+    try {
+      await _streamController.savePlaybackPosition(
+        position,
+        _currentTotalDuration.value,
+      );
+      if (_historyRecorded) return;
+      _historyRecorded = true;
+      await _streamController.setHistoryUpdate();
+    } catch (error) {
+      // Tried again at the next interval.
+      _savedPosition = null;
+      AppLogger.log(
+        'Could not save the playback position: $error',
+        logLevel: LogLevel.warning,
+      );
+    }
+  }
+
+  /// Closing the window does not dispose the player, and the app does not wait
+  /// for writes that are still going on once it may exit.
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    _positionSaveTimer?.cancel();
+    _watchStopwatch.stop();
+    try {
+      await _writeCurrentPosition(
+        true,
+        saveWatchTime: true,
+      ).timeout(const Duration(seconds: 3));
+      _watchStopwatch.reset();
+    } catch (error) {
+      AppLogger.log(
+        'Could not save the playback position on exit: $error',
+        logLevel: LogLevel.warning,
+      );
+    }
+    return AppExitResponse.exit;
   }
 
   void _setLandscapeMode(bool state) {
