@@ -15,6 +15,13 @@ inputs:
     description: Password of the keystore and of its key "mangatan".
     required: false
     default: ""
+  save-caches:
+    description: >-
+      Whether to store the caches. Only for the work branch: one set is about
+      7 GB of the repository's 10, so a pull request storing its own copy would
+      push out the set that every other build reads.
+    required: false
+    default: "false"
 
 outputs:
   apk:
@@ -44,7 +51,8 @@ runs:
         targets: aarch64-linux-android
 
     # Gradle itself, the Android dependencies and Gradle's build cache.
-    - uses: actions/cache@v5
+    - uses: actions/cache/restore@v5
+      id: gradle-cache
       with:
         path: |
           ~/.gradle/caches
@@ -52,7 +60,7 @@ runs:
         key: android-gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
         restore-keys: android-gradle-
 
-    - uses: actions/cache@v5
+    - uses: actions/cache/restore@v5
       id: rust-cache
       with:
         path: |
@@ -112,3 +120,20 @@ runs:
         tool/check_android_native_libs.sh \
           build/app/outputs/flutter-apk/app-release.apk \
           "$ANDROID_HOME/ndk/28.2.13676358"
+
+    - uses: actions/cache/save@v5
+      if: inputs.save-caches == 'true' && steps.gradle-cache.outputs.cache-hit != 'true'
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
+    - uses: actions/cache/save@v5
+      if: inputs.save-caches == 'true' && steps.rust-cache.outputs.cache-hit != 'true'
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          build/rust_lib_mangayomi/build
+        key: ${{ steps.rust-cache.outputs.cache-primary-key }}

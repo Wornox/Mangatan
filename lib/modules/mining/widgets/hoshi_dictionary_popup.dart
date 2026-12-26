@@ -920,6 +920,8 @@ class _HoshiDictionaryPopupState extends State<HoshiDictionaryPopup> {
 
   void _scrollPopupBy(Offset delta) {
     if (!_webReady || delta == Offset.zero) return;
+    // The Windows web view gets the wheel itself; this would scroll it twice.
+    if (defaultTargetPlatform == TargetPlatform.windows) return;
     if (widget.preferences.paginatedScrolling && delta.dy != 0) {
       unawaited(
         _evaluateJavascript(
@@ -1387,7 +1389,9 @@ String buildHoshiPopupHtml({
       min-height: 100%;
     }
     html { overflow-x: hidden; overflow-y: auto; }
-    body { min-height: 101%; }
+    /* The page scrolls, not the body. With "contain" on it as well, Chromium
+       stops the mouse wheel at the body and the page never moves. */
+    body { min-height: 101%; overscroll-behavior: auto; }
 	    .entry, .entry * { color: var(--text-color); }
 	    .dict-label, .deinflection-tag, .glossary-tag { color: var(--text-color-light1); }
 	    .kanji-tag, .kanji-info-title, .kanji-stat-list dt, .kanji-readings h4 { color: var(--text-color-light1); }

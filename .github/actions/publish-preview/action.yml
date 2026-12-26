@@ -1,17 +1,15 @@
-name: Publish a preview
+name: Publish a test build
 description: >-
-  Puts a build on the public "preview" pre-release under a fixed name, in place
-  of the one before it, so that it can be downloaded without a GitHub account.
+  Puts a build of this run on the public "preview" pre-release, where the
+  Mangatan Builds app and a phone get it without a GitHub account. Expects a
+  checkout with tool/preview.
 
 inputs:
+  platform:
+    description: windows or android.
+    required: true
   artifact-id:
     description: Artifact of this run, uploaded without zipping.
-    required: true
-  asset:
-    description: File name on the release page.
-    required: true
-  info:
-    description: Name of the small text file that says which build it is.
     required: true
   token:
     description: Token that may write releases.
@@ -25,38 +23,14 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
         GH_REPO: ${{ github.repository }}
         ARTIFACT: ${{ inputs.artifact-id }}
-        ASSET: ${{ inputs.asset }}
-        INFO: ${{ inputs.info }}
-        NUMBER: ${{ github.event.pull_request.number }}
-        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PLATFORM: ${{ inputs.platform }}
+        PR: ${{ github.event.pull_request.number }}
+        SHA: ${{ github.sha }}
+        RUN_ID: ${{ github.run_id }}
       run: |
         set -euo pipefail
-        cd "$RUNNER_TEMP"
-
-        # An older run that ends later must not replace a newer preview.
-        newest=$(gh release download preview -p "$INFO" -O - 2>/dev/null | sed -n 's/^run=//p' || true)
-        if [[ $newest =~ ^[0-9]+$ ]] && (( newest > GITHUB_RUN_ID )); then
-          echo "::notice::A newer preview is already published."
-          exit 0
-        fi
-
-        gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > "$ASSET"
-        build=$(gh api "repos/$GH_REPO/contents/pubspec.yaml?ref=$GITHUB_SHA" \
-          -H 'Accept: application/vnd.github.raw' | sed -n 's/^version: .*+\([0-9]*\).*/\1/p')
-        {
-          echo "run=$GITHUB_RUN_ID"
-          echo "build=$build"
-          echo "pr=$NUMBER"
-          echo "sha256=$(sha256sum "$ASSET" | cut -d' ' -f1)"
-        } > "$INFO"
-        cat "$INFO"
-
-        if ! gh release view preview >/dev/null 2>&1; then
-          # The other platform's job may create it at the same moment.
-          gh release create preview --prerelease --latest=false --target "$BASE_SHA" \
-            --title "Newest preview" \
-            --notes "Automatic test builds of this fork's open pull requests. The files are replaced by every new build. Not a release, and not an official Mangatan or Mangayomi build." \
-            || gh release view preview >/dev/null
-        fi
-        gh release upload preview "$ASSET" --clobber
-        gh release upload preview "$INFO" --clobber
+        script="$GITHUB_WORKSPACE/tool/preview/publish.py"
+        mkdir "$RUNNER_TEMP/publish"
+        cd "$RUNNER_TEMP/publish"
+        gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > build.file
+        python3 "$script" "$PLATFORM" build.file

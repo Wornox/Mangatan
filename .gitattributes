@@ -1,2 +1,0 @@
-# cmd.exe misreads batch files with Unix line endings.
-tool/preview/*.cmd text eol=crlf

@@ -1465,6 +1465,7 @@ class ReaderOcrController extends ChangeNotifier {
       anchor: anchor,
       text: lookup,
       miningContext: _miningContext(ordered),
+      sentence: ordered,
       placement: hit.vertical
           ? DictionaryPopupPlacement.leftOrRight
           : DictionaryPopupPlacement.aboveOrBelow,

@@ -5,10 +5,24 @@ description: >-
 
 # As with Android, pull requests read the caches the base branch's builds leave.
 
+inputs:
+  save-caches:
+    description: >-
+      Whether to store the caches. Only for the work branch: one set is about
+      7 GB of the repository's 10, so a pull request storing its own copy would
+      push out the set that every other build reads.
+    required: false
+    default: "false"
+
 outputs:
   zip:
     description: Path of the zip, in the workspace.
     value: Mangatan-windows-x64.zip
+  preview-zip:
+    description: >-
+      The same build as a test build, with a library of its own and no sync
+      (lib/services/preview_profile.dart).
+    value: Mangatan-windows-x64-preview.zip
 
 runs:
   using: composite
@@ -56,7 +70,7 @@ runs:
         if ($LASTEXITCODE -le 7) { exit 0 }
         exit $LASTEXITCODE
 
-    - uses: actions/cache@v5
+    - uses: actions/cache/restore@v5
       id: rust-cache
       with:
         path: C:\ck
@@ -66,7 +80,7 @@ runs:
     # The pub cache belongs with the objects: MSBuild compares the plugins'
     # file times with them. flutter_build and ephemeral keep Flutter from
     # writing its C++ headers again, which would rebuild every plugin.
-    - uses: actions/cache@v5
+    - uses: actions/cache/restore@v5
       id: native-cache
       with:
         path: |
@@ -151,5 +165,29 @@ runs:
         }
         Compress-Archive -Path 'build/windows/x64/runner/Release/*' `
           -DestinationPath "$env:GITHUB_WORKSPACE\Mangatan-windows-x64.zip"
+        # The file alone makes it a test build, so it is not in the zip above.
+        # The Mangatan Builds app looks for it too.
+        $marker = "$env:RUNNER_TEMP\own-profile.txt"
+        Set-Content $marker 'This test build has its own library and never syncs. Do not delete this file.'
+        Copy-Item "$env:GITHUB_WORKSPACE\Mangatan-windows-x64.zip" "$env:GITHUB_WORKSPACE\Mangatan-windows-x64-preview.zip"
+        Compress-Archive -Path $marker -Update `
+          -DestinationPath "$env:GITHUB_WORKSPACE\Mangatan-windows-x64-preview.zip"
         # Links into the pub cache; pub get makes them again.
         Remove-Item 'windows\flutter\ephemeral\.plugin_symlinks' -Recurse -Force -ErrorAction Ignore
+
+    - uses: actions/cache/save@v5
+      if: inputs.save-caches == 'true' && steps.native-cache.outputs.cache-hit != 'true'
+      with:
+        path: |
+          C:\pub-cache
+          C:\m\build\windows
+          C:\m\.dart_tool\flutter_build
+          C:\m\windows\flutter\ephemeral
+        key: ${{ steps.native-cache.outputs.cache-primary-key }}
+
+    - uses: actions/cache/save@v5
+      if: inputs.save-caches == 'true' && steps.rust-cache.outputs.cache-hit != 'true'
+      with:
+        path: |
+          C:\ck
+        key: ${{ steps.rust-cache.outputs.cache-primary-key }}
