@@ -8,6 +8,8 @@ import 'package:mangayomi/modules/updates/update_errors_screen.dart';
 import 'package:mangayomi/modules/more/widgets/incognito_mode_widget.dart';
 import 'package:mangayomi/modules/more/widgets/list_tile_widget.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
+import 'package:mangayomi/modules/more/preview/copy_library_dialog.dart';
+import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/utils/constant.dart';
 import 'package:mangayomi/models/manga.dart';
@@ -56,6 +58,15 @@ class MoreScreenState extends ConsumerState<MoreScreen> {
               ),
             ),
             const Divider(height: 1),
+            if (isPreviewBuild) ...[
+              ListTileWidget(
+                onTap: () => showCopyLibraryDialog(context),
+                icon: Symbols.content_copy_rounded,
+                title: copyLibraryTitle,
+                subtitle: 'Sync stays off, and your library is not changed',
+              ),
+              const Divider(height: 1),
+            ],
             const DownloadedOnlyWidget(),
             const IncognitoModeWidget(),
             const Divider(height: 1),

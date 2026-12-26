@@ -18,6 +18,11 @@ std::vector<std::string> GetCommandLineArguments();
 
 // Separate from app_links, which accepts only URIs and drops drive paths.
 constexpr unsigned long kOpenVideoMessage = 0x4D47564C;
+// Whether this is a test build with a profile of its own: own-profile.txt is
+// next to the executable. lib/services/preview_profile.dart looks for the same
+// file.
+bool IsPreviewBuild();
+
 bool IsShellFilePath(const std::string& path);
 bool ForwardFileToInstance(const std::string& path);
 

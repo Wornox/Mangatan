@@ -3,7 +3,8 @@
 Every pull request into the work branch, and every merge, builds the app for
 Windows and Android. The newest 15 builds of each are on the public
 [test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview).
-They are unfinished work, so make a backup in the app before you try one.
+They are unfinished work. On Android, make a backup in the app before you try
+one, because it replaces the installed app.
 
 ## Windows: Mangatan Builds
 
@@ -23,14 +24,14 @@ pick. It needs Windows 10 or 11 and nothing else.
 1. Pick a build on the left. The newest is at the top. **Merged** marks a build
    with everything merged so far; the others hold one pull request each.
 2. Read **What to test** on the right.
-3. Close Mangatan Sync if it is open, then press **Download and start**. A
-   download is about 110 MB and is checked before it runs.
+3. Press **Download and start**. A download is about 110 MB and is checked
+   before it runs.
 
 - **On this PC** marks builds you already downloaded. They start straight away,
   also when you are offline. **Remove download** frees about 270 MB.
-- Builds marked **Your real library** use the same library and settings as the
-  installed app. Make a backup before you start one that is older than the build
-  you used last.
+- Builds from 242 on have [a library of their own](preview-library.md) and never
+  sync. Older ones are marked **Your real library**: they use the same library
+  and settings as the installed app, so close it and make a backup first.
 - To remove everything, delete `MangatanBuilds.exe` and the folder
   `%LOCALAPPDATA%\MangatanPreview`.
 
