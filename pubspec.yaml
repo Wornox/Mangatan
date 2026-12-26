@@ -184,6 +184,8 @@ flutter:
   assets:
     - assets/
     - assets/hoshi_popup/
+    - path: assets/extension_server/
+      platforms: [windows]
     - assets/yomitan_transforms/
     - third_party/libarchive/COPYING
     - path: assets/fonts/
