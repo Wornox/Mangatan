@@ -1,0 +1,131 @@
+name: Build Android arm64 APK
+description: >-
+  Builds the signed arm64 release APK, reusing what earlier runs downloaded and
+  compiled. Expects a checkout with submodules.
+
+# A pull request can read the caches of its base branch but not those of other
+# pull requests, so the base branch's own builds are what keep previews fast.
+
+inputs:
+  keystore-base64:
+    description: Signing keystore; empty signs with a throwaway key.
+    required: false
+    default: ""
+  keystore-password:
+    description: Password of the keystore and of its key "mangatan".
+    required: false
+    default: ""
+
+outputs:
+  apk:
+    description: Path of the built APK.
+    value: build/app/outputs/flutter-apk/app-release.apk
+  signing:
+    description: stable-key, or temporary-key when no keystore was given.
+    value: ${{ steps.signing.outputs.kind }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4.9.1
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    - uses: subosito/flutter-action@v2.23.0
+      with:
+        flutter-version: "3.50.0"
+        cache: true
+
+    - uses: dtolnay/rust-toolchain@master
+      id: rust
+      with:
+        toolchain: stable
+        targets: aarch64-linux-android
+
+    # Gradle itself, the Android dependencies and Gradle's build cache.
+    - uses: actions/cache@v5
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: android-gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+        restore-keys: android-gradle-
+
+    - uses: actions/cache@v5
+      id: rust-cache
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          build/rust_lib_mangayomi/build
+        key: android-rust-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('rust/**', 'third_party/hoshidicts/**', 'third_party/libarchive/**', 'rust_builder/**', 'android/app/build.gradle') }}
+        restore-keys: android-rust-${{ steps.rust.outputs.cachekey }}-
+
+    # Cargo rebuilds a crate whose files are newer than its last build, and a
+    # checkout makes every file new. Only an exact hit proves they are the same;
+    # after a partial one cargo must see them as new and rebuild this crate.
+    - name: Mark unchanged Rust sources as already built
+      if: steps.rust-cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: find rust third_party/hoshidicts third_party/libarchive -exec touch -h -d 2020-01-01 {} +
+
+    - name: Install dependencies
+      shell: bash
+      run: flutter pub get
+
+    - name: Set up signing
+      id: signing
+      shell: bash
+      env:
+        KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
+        KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
+      run: |
+        set -euo pipefail
+        keystore="$RUNNER_TEMP/signing.keystore"
+        if [[ -n "$KEYSTORE_BASE64" ]]; then
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          password="$KEYSTORE_PASSWORD"
+          echo "kind=stable-key" >> "$GITHUB_OUTPUT"
+        else
+          password="$(openssl rand -hex 24)"
+          keytool -genkeypair -keystore "$keystore" -alias mangatan \
+            -keyalg RSA -keysize 3072 -validity 10000 \
+            -storepass "$password" -keypass "$password" -dname "CN=Mangatan"
+          echo "kind=temporary-key" >> "$GITHUB_OUTPUT"
+          echo "::warning::No signing secrets: this APK cannot update, or be updated by, another run's APK."
+        fi
+        {
+          echo "storeFile=$keystore"
+          echo "storePassword=$password"
+          echo "keyPassword=$password"
+          echo "keyAlias=mangatan"
+        } > android/key.properties
+
+    # TEMPORARY: task timings, removed before merge.
+    - name: Record Gradle task times
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle/init.d
+        cat > ~/.gradle/init.d/times.gradle <<'GRADLE'
+        def started = new java.util.concurrent.ConcurrentHashMap()
+        def t0 = System.currentTimeMillis()
+        gradle.taskGraph.whenReady { println "TIMING ready ${(System.currentTimeMillis()-t0)/1000}s" }
+        gradle.taskGraph.beforeTask { started[it.path] = System.currentTimeMillis() }
+        gradle.taskGraph.afterTask { t ->
+          def now = System.currentTimeMillis()
+          def d = now - started[t.path]
+          if (d > 3000) println "TIMING ${t.path} took ${d/1000}s, ended at ${(now-t0)/1000}s ${t.state.skipMessage ?: ''}"
+        }
+        GRADLE
+
+    - name: Build release APK
+      shell: bash
+      run: flutter build apk --release --target-platform android-arm64 --no-pub
+
+    - name: Check that the native library can load on a device
+      shell: bash
+      run: |
+        tool/check_android_native_libs.sh \
+          build/app/outputs/flutter-apk/app-release.apk \
+          "$ANDROID_HOME/ndk/28.2.13676358"

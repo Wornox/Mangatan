@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: device-builds-${{ github.ref }}
-  cancel-in-progress: true
+  # Merging again must not cancel a build that is running.
+  cancel-in-progress: false
 
 jobs:
   android:
@@ -27,63 +28,16 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
-      - uses: actions/setup-java@v4.9.1
+      - uses: ./.github/actions/build-android
+        id: build
         with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: subosito/flutter-action@v2.23.0
-        with:
-          flutter-version: "3.50.0"
-
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Set up signing
-        shell: bash
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          keystore="$RUNNER_TEMP/signing.keystore"
-          if [[ -n "$KEYSTORE_BASE64" ]]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
-            password="$KEYSTORE_PASSWORD"
-            echo "SIGNING=stable-key" >> "$GITHUB_ENV"
-          else
-            password="$(openssl rand -hex 24)"
-            keytool -genkeypair -keystore "$keystore" -alias mangatan \
-              -keyalg RSA -keysize 3072 -validity 10000 \
-              -storepass "$password" -keypass "$password" -dname "CN=Mangatan"
-            echo "SIGNING=temporary-key" >> "$GITHUB_ENV"
-            echo "::warning::No signing secrets: this APK cannot update, or be updated by, another run's APK."
-          fi
-          {
-            echo "storeFile=$keystore"
-            echo "storePassword=$password"
-            echo "keyPassword=$password"
-            echo "keyAlias=mangatan"
-          } > android/key.properties
-
-      - name: Build release APK
-        run: flutter build apk --release --target-platform android-arm64
-
-      - name: Check that the native library can load on a device
-        shell: bash
-        run: |
-          tool/check_android_native_libs.sh \
-            build/app/outputs/flutter-apk/app-release.apk \
-            "$ANDROID_HOME/ndk/28.2.13676358"
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Mangatan-android-arm64-${{ env.SIGNING }}
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: Mangatan-android-arm64-${{ steps.build.outputs.signing }}
+          path: ${{ steps.build.outputs.apk }}
           if-no-files-found: error
 
   windows:
