@@ -78,6 +78,20 @@ runs:
       shell: bash
       run: find rust third_party/hoshidicts third_party/libarchive -exec touch -h -d 2020-01-01 {} +
 
+    # After a partial hit cargo runs this crate's build script again, on top of
+    # the CMake folders it left. CMake finds them made with another compiler
+    # path, starts over without the options it was given, and fails. Only this
+    # crate's output goes; the compiled dependencies stay.
+    - name: Drop the old native build of this crate
+      if: steps.rust-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        if [[ -d build/rust_lib_mangayomi/build ]]; then
+          find build/rust_lib_mangayomi/build -mindepth 1 -type d \
+            \( -name 'rust_lib_mangayomi-*' -o -path '*/build/rust_lib_mangayomi' \) \
+            -prune -print -exec rm -rf {} +
+        fi
+
     - name: Install dependencies
       shell: bash
       run: flutter pub get
