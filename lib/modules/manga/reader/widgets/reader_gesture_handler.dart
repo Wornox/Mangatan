@@ -430,10 +430,27 @@ class _TwoFingerOcrToggleState extends State<_TwoFingerOcrToggle> {
   DateTime? _startedAt;
   bool _candidate = false;
 
+  /// Whether the touch so far is one finger or button held still, as opposed
+  /// to a swipe or a pinch.
+  bool _still = true;
+  Duration _downAt = Duration.zero;
+
+  /// Whether releasing [event] makes a plain tap. The zones ask from their
+  /// own pointer-up handlers, which run before this widget's.
+  bool isTap(PointerUpEvent event) {
+    final start = _starts[event.pointer];
+    return _still &&
+        start != null &&
+        (event.position - start).distance <= kTouchSlop &&
+        event.timeStamp - _downAt < kLongPressTimeout;
+  }
+
   void _down(PointerDownEvent event) {
-    if (isDesktop) return;
     _pointers.add(event.pointer);
     _starts[event.pointer] = event.position;
+    _downAt = event.timeStamp;
+    if (_pointers.length > 1) _still = false;
+    if (isDesktop) return;
     if (_pointers.length == 2) {
       _candidate = true;
       _startedAt = DateTime.now();
@@ -444,6 +461,9 @@ class _TwoFingerOcrToggleState extends State<_TwoFingerOcrToggle> {
 
   void _move(PointerMoveEvent event) {
     final start = _starts[event.pointer];
+    if (start != null && (event.position - start).distance > kTouchSlop) {
+      _still = false;
+    }
     if (_candidate && start != null && (event.position - start).distance > 24) {
       _candidate = false;
     }
@@ -474,6 +494,7 @@ class _TwoFingerOcrToggleState extends State<_TwoFingerOcrToggle> {
 
   void _reset() {
     _candidate = false;
+    _still = true;
     _startedAt = null;
   }
 
@@ -565,9 +586,18 @@ class _ZoneGestureDetectorState extends State<_ZoneGestureDetector> {
           if (_middleHoverPointer) {
             ReaderOcrState.handleMiddleLookupEnd();
           } else {
+            final copy =
+                _lookupPointerUsesPrimaryButton &&
+                (context
+                        .findAncestorStateOfType<_TwoFingerOcrToggleState>()
+                        ?.isTap(event) ??
+                    false);
+            // With lookup on another button or key, a click only copies.
             final handled = _lookupPointer
-                ? ReaderOcrState.handlePointerUp(event.position)
-                : _popupDismissPointer && ReaderOcrState.dismissActiveLookup();
+                ? ReaderOcrState.handlePointerUp(event.position, copy: copy)
+                : (_popupDismissPointer &&
+                          ReaderOcrState.dismissActiveLookup()) ||
+                      (copy && ReaderOcrState.copyTextAt(event.position));
             _pointerHandledByOcr = _lookupPointerUsesPrimaryButton && handled;
           }
           _lookupPointer = false;

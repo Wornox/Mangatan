@@ -8644,6 +8644,102 @@ abstract class AppLocalizations {
   /// **'Set up dictionaries'**
   String get manage_dictionaries;
 
+  /// No description provided for @ocr_copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get ocr_copied;
+
+  /// No description provided for @ocr_copy_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not copy: {error}'**
+  String ocr_copy_failed(String error);
+
+  /// No description provided for @jitendex_download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Jitendex'**
+  String get jitendex_download;
+
+  /// No description provided for @jitendex_description.
+  ///
+  /// In en, this message translates to:
+  /// **'Free Japanese-English dictionary, about 40 MB. Downloads the latest version and sets it up.'**
+  String get jitendex_description;
+
+  /// No description provided for @jitendex_check_update.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed. Tap to check for a newer version.'**
+  String get jitendex_check_update;
+
+  /// No description provided for @jitendex_checking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for a newer version…'**
+  String get jitendex_checking;
+
+  /// No description provided for @jitendex_downloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading Jitendex…'**
+  String get jitendex_downloading;
+
+  /// No description provided for @jitendex_downloading_percent.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading Jitendex… {percent}%'**
+  String jitendex_downloading_percent(int percent);
+
+  /// No description provided for @jitendex_importing.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing Jitendex… This can take a moment.'**
+  String get jitendex_importing;
+
+  /// No description provided for @jitendex_installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Jitendex is ready'**
+  String get jitendex_installed;
+
+  /// No description provided for @jitendex_up_to_date.
+  ///
+  /// In en, this message translates to:
+  /// **'Jitendex is already up to date'**
+  String get jitendex_up_to_date;
+
+  /// No description provided for @jitendex_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Jitendex could not be installed: {error}'**
+  String jitendex_failed(String error);
+
+  /// No description provided for @jitendex_attribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Jitendex © Stephen Kraus, licensed CC BY-SA 4.0. Includes JMdict data from the Electronic Dictionary Research and Development Group, and example sentences from Tatoeba (CC BY 2.0 FR).'**
+  String get jitendex_attribution;
+
+  /// No description provided for @jitendex_website.
+  ///
+  /// In en, this message translates to:
+  /// **'Website'**
+  String get jitendex_website;
+
+  /// No description provided for @jitendex_license.
+  ///
+  /// In en, this message translates to:
+  /// **'License'**
+  String get jitendex_license;
+
+  /// No description provided for @dictionary_popup_none_installed.
+  ///
+  /// In en, this message translates to:
+  /// **'No dictionaries installed. Download one in Settings, Dictionaries & audio.'**
+  String get dictionary_popup_none_installed;
+
   /// No description provided for @dictionary_empty_title.
   ///
   /// In en, this message translates to:

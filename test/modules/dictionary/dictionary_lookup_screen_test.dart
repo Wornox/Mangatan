@@ -109,6 +109,8 @@ void main() {
     expect(find.text('Dictionary'), findsOneWidget);
     expect(find.text('No dictionaries installed'), findsOneWidget);
     expect(find.text('Set up dictionaries'), findsOneWidget);
+    expect(find.text('Download Jitendex'), findsOneWidget);
+    expect(find.textContaining('CC BY-SA 4.0'), findsOneWidget);
     expect(
       tester.widget<TextField>(find.byType(TextField)).focusNode?.hasFocus,
       isTrue,

@@ -22,6 +22,7 @@ import 'package:mangayomi/services/mining/mokuro_extension_ocr.dart';
 import 'package:mangayomi/services/mining/mokuro_parser.dart';
 import 'package:mangayomi/services/mining/mokuro_sidecar.dart';
 import 'package:mangayomi/services/mining/ocr_models.dart';
+import 'package:mangayomi/modules/mining/ocr_text_copy.dart';
 import 'package:mangayomi/services/mining/ocr_block_reading.dart';
 import 'package:mangayomi/services/mining/profile_ocr_language.dart';
 import 'package:mangayomi/utils/extensions/others.dart';
@@ -237,10 +238,24 @@ class ReaderOcrState {
     }
   }
 
-  static bool handlePointerUp(Offset globalPosition) {
+  /// Copies the recognised text under [globalPosition] to the clipboard.
+  /// Returns whether there was any.
+  static bool copyTextAt(Offset globalPosition) {
+    if (!enabled.value) return false;
+    final hit = _bestGlobalHit(globalPosition);
+    if (hit == null) return false;
+    unawaited(copyOcrBlock(hit.tapHit.block));
+    return true;
+  }
+
+  /// Looks up the word released on. With [copy], the text it is part of is
+  /// also copied, except by the tap that closes the word's own popup.
+  static bool handlePointerUp(Offset globalPosition, {bool copy = false}) {
     final popupWasVisible = _popupWasVisibleOnPointerDown;
     _popupWasVisibleOnPointerDown = false;
     if (!enabled.value) return false;
+    // Hovering already shows the popup, so a click on the text only copies.
+    if (copy && lookupOnHover.value && copyTextAt(globalPosition)) return true;
     if (dismissActiveLookupAt(globalPosition)) return true;
     if (!lookupOnHover.value && _heldLookupActive) {
       unawaited(handleHover(globalPosition));
@@ -261,6 +276,7 @@ class ReaderOcrState {
         dismissedPopup: dismissedPopup,
       );
     }
+    if (copy) unawaited(copyOcrBlock(hit.tapHit.block));
     _activateGlobalHit(hit);
     unawaited(hit.controller._activateHit(hit.context, hit.tapHit));
     return true;
@@ -983,6 +999,13 @@ class ReaderOcrController extends ChangeNotifier {
       notifyListeners();
       unawaited(load());
     }
+  }
+
+  /// Shows [blocks] as if the page had been read.
+  @visibleForTesting
+  void setBlocks(List<OcrTextBlock> blocks) {
+    _page = _ReaderOcrPage(blocks: blocks, boxScaleX: 1, boxScaleY: 1);
+    notifyListeners();
   }
 
   void updateTheme(Color primary) {

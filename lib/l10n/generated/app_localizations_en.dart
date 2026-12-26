@@ -4867,6 +4867,65 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manage_dictionaries => 'Set up dictionaries';
 
   @override
+  String get ocr_copied => 'Copied';
+
+  @override
+  String ocr_copy_failed(String error) {
+    return 'Could not copy: $error';
+  }
+
+  @override
+  String get jitendex_download => 'Download Jitendex';
+
+  @override
+  String get jitendex_description =>
+      'Free Japanese-English dictionary, about 40 MB. Downloads the latest version and sets it up.';
+
+  @override
+  String get jitendex_check_update =>
+      'Installed. Tap to check for a newer version.';
+
+  @override
+  String get jitendex_checking => 'Checking for a newer version…';
+
+  @override
+  String get jitendex_downloading => 'Downloading Jitendex…';
+
+  @override
+  String jitendex_downloading_percent(int percent) {
+    return 'Downloading Jitendex… $percent%';
+  }
+
+  @override
+  String get jitendex_importing =>
+      'Importing Jitendex… This can take a moment.';
+
+  @override
+  String get jitendex_installed => 'Jitendex is ready';
+
+  @override
+  String get jitendex_up_to_date => 'Jitendex is already up to date';
+
+  @override
+  String jitendex_failed(String error) {
+    return 'Jitendex could not be installed: $error';
+  }
+
+  @override
+  String get jitendex_attribution =>
+      'Jitendex © Stephen Kraus, licensed CC BY-SA 4.0. Includes JMdict data from the Electronic Dictionary Research and Development Group, and example sentences from Tatoeba (CC BY 2.0 FR).';
+
+  @override
+  String get jitendex_website => 'Website';
+
+  @override
+  String get jitendex_license => 'License';
+
+  @override
+  String get dictionary_popup_none_installed =>
+      'No dictionaries installed. Download one in Settings, Dictionaries & audio.';
+
+  @override
   String get dictionary_empty_title => 'Look up a word or phrase';
 
   @override

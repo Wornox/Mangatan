@@ -10,6 +10,7 @@ import 'package:mangayomi/modules/more/settings/dictionary/dictionary_categories
 import 'package:mangayomi/modules/more/settings/dictionary/hachidori_link_section.dart';
 import 'package:mangayomi/services/dictionary/dictionary_read_facade.dart';
 import 'package:mangayomi/modules/more/settings/dictionary/widgets/edit_text_dialog.dart';
+import 'package:mangayomi/modules/more/settings/dictionary/widgets/jitendex_install_tile.dart';
 import 'package:mangayomi/modules/mining/reader_lookup_trigger.dart';
 import 'package:mangayomi/modules/mining/widgets/dictionary_lookup_history_sheet.dart';
 import 'package:mangayomi/modules/mining/widgets/mining_lookup_sheet.dart';
@@ -24,6 +25,7 @@ import 'package:mangayomi/services/mining/anki_connect_service.dart';
 import 'package:mangayomi/services/mining/anki_mobile_service.dart';
 import 'package:mangayomi/services/mining/anki_markers.dart';
 import 'package:mangayomi/services/mining/dictionary_update_service.dart';
+import 'package:mangayomi/services/mining/jitendex_installer.dart';
 import 'package:mangayomi/services/mining/dictionary_profile.dart';
 import 'package:mangayomi/services/mining/mining_models.dart';
 import 'package:mangayomi/services/mining/ocr_processing_queue.dart';
@@ -1379,6 +1381,11 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                     onTap: _checkingDictionaryUpdates
                         ? null
                         : _checkDictionaryUpdates,
+                  ),
+                  JitendexInstallTile(
+                    installed: JitendexInstaller.find(_dictionaries) != null,
+                    enabled: !_importing,
+                    onInstalled: () => unawaited(_load()),
                   ),
                   DictionaryZipDropTarget(
                     enabled: !_importing,
