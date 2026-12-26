@@ -1,0 +1,49 @@
+# Manga reader
+
+Set defaults in **Settings > Reader**. The settings button inside the reader
+changes them while you read.
+
+## Reading modes
+
+Left to right, right to left, vertical, vertical continuous, horizontal
+continuous and webtoon. The reading mode button in the reader can set a mode
+for one series or make it your default. **Detect reading layout** (series
+controls) picks a mode from the genre and page size.
+
+## Page layout
+
+Single or double page, scale type (fit screen, width, height, original,
+stretch, smart fit), zoom start position, webtoon side padding, crop borders,
+background color, fullscreen.
+
+## Controls
+
+- **Tap zones:** previous, menu, next. Choose a layout (L-shaped,
+  Kindle-ish, edge, right and left, disabled), invert it, or set your own
+  zones in series controls.
+- **Long press** opens the page menu (look up, OCR, save, share). With **Hold
+  to magnify** on, it magnifies instead.
+- **Double tap** zooms. **Double-tap a panel to fit it** zooms to a panel.
+- **Keyboard:** see [keyboard shortcuts](app-settings.md#keyboard-shortcuts).
+
+## Bottom bar
+
+Previous and next chapter, chapter list, reading mode, crop borders, double
+page, page previews, auto scroll (with speed) and settings.
+
+## Picture settings
+
+Brightness, contrast, saturation, grayscale, invert, a custom color filter
+with a blend mode, high-quality upscaling and line sharpening (both need the
+Impeller renderer), E-Ink mode and page flash for E-Ink screens.
+
+## Panel-by-panel navigation
+
+**Settings > OCR & panel navigation > Panel-by-panel navigation.** In paged
+modes each step moves to the next panel or speech bubble. The detector model
+downloads once and then runs on the device.
+
+## Looking up words
+
+See [dictionary and translation](dictionary-and-translation.md) and
+[OCR](ocr.md).

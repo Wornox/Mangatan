@@ -1,0 +1,20 @@
+# Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| "Source is not installed!" | Press **Add source**, see [getting started](getting-started.md#a-synced-title-says-source-is-not-installed) |
+| An extension fails on Windows but works on Android | Check the [extension server](getting-started.md#extension-server-mihon-extensions-on-desktop) is running and up to date |
+| Sync fails | Read the dialog. Check the host is open and reachable, and pair again if the device was removed |
+| A site blocks requests | Open the title in **Webview** once, or set a Cloudflare bypass proxy in General |
+| Lookup does nothing | See [dictionary](dictionary-and-translation.md#if-it-does-not-work) |
+| The app closes during video on Windows | Turn off **GPU video output** in the player's decoder settings |
+| APK will not install over the old one | It has a lower build number or another signing key |
+
+## Reporting a problem
+
+- **About > Error reports** keeps errors the app caught, with a likely cause.
+  Copy one.
+- **About > Share logs** sends recent activity, version and device details.
+  Turn on **Save logs across restarts** first for a crash.
+- Note the build number, the device and the steps that lead to the problem.
+  Check logs for private information before posting them anywhere public.
