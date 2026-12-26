@@ -7,6 +7,16 @@ public static class M {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d);
+  [DllImport("user32.dll")] static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  // Flutter only describes its widgets once a screen reader asks for them.
+  public static void ReadScreen(IntPtr top) {
+    SystemParametersInfo(0x47, 1, IntPtr.Zero, 2);
+    IntPtr view = FindWindowEx(top, IntPtr.Zero, null, null);
+    SendMessage(view, 0x3D, IntPtr.Zero, new IntPtr(-4));
+    SendMessage(view, 0x3D, IntPtr.Zero, new IntPtr(-25));
+  }
 }
 '@
 [M]::SetProcessDPIAware() | Out-Null
@@ -18,7 +28,11 @@ function Shot([string] $Name) {
   $image = [System.Drawing.Bitmap]::new($size.Width, $size.Height)
   $draw = [System.Drawing.Graphics]::FromImage($image)
   $draw.CopyFromScreen(0, 0, 0, 0, $image.Size)
-  $image.Save("$Shots\$Name.png"); $draw.Dispose(); $image.Dispose()
+  $image.Save("$Shots\$Name.png")
+  $small = [System.Drawing.Bitmap]::new($image, 800, [int](800 * $size.Height / $size.Width))
+  $stream = [System.IO.MemoryStream]::new(); $small.Save($stream, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+  Write-Host "SHOT $Name $([Convert]::ToBase64String($stream.ToArray()))"
+  $draw.Dispose(); $image.Dispose()
 }
 function Check([string] $What, $Ok) { if (-not $Ok) { Shot 'failed'; throw "Wrong: $What" }; Write-Host "ok: $What" }
 function Wait-For([string] $What, [int] $Seconds, [scriptblock] $Test) {
@@ -31,7 +45,12 @@ function Wait-For([string] $What, [int] $Seconds, [scriptblock] $Test) {
 function Window($Process) {
   Wait-For 'window' 60 {
     $Process.Refresh()
-    if ($Process.MainWindowHandle -ne 0) { $ui::FromHandle($Process.MainWindowHandle) }
+    if ($Process.MainWindowHandle -ne 0) {
+      Start-Sleep 5
+      [M]::ReadScreen($Process.MainWindowHandle)
+      Start-Sleep 2
+      $ui::FromHandle($Process.MainWindowHandle)
+    }
   }
 }
 function Named([string] $Name) {

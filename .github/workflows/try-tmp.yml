@@ -1,0 +1,34 @@
+name: TEMPORARY try on Windows
+on:
+  push:
+    branches: [claude/project-thread-2psx1e]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $list = (Invoke-RestMethod https://github.com/Wornox/Mangatan/releases/download/preview/builds.json).builds
+          $build = $list | Where-Object { $_.pr -eq 9 -and $_.windows } | Select-Object -First 1
+          $build | ConvertTo-Json -Depth 5
+          curl.exe -fsSL -o app.zip $build.windows.url
+          Expand-Archive app.zip C:\app
+          .github/tmp/try.ps1 -App C:\app\mangayomi.exe
+  test:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - run: choco install unzip --yes --no-progress
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: "3.50.0"
+      - run: flutter pub get
+      - run: flutter test --no-pub test/services/preview test/modules/more/copy_library_dialog_test.dart

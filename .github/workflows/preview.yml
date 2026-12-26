@@ -16,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   android:
@@ -128,44 +127,6 @@ jobs:
             echo
             echo "Unpack it into a new folder and run mangayomi.exe. It has its own library and does not sync."
           } >> "$GITHUB_STEP_SUMMARY"
-
-  # TEMPORARY, removed before the merge.
-  try-windows:
-    needs: windows
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          sparse-checkout: .github/tmp
-      - shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ID: ${{ needs.windows.outputs.artifact }}
-        run: |
-          curl.exe -fsSL -H "Authorization: Bearer $env:GH_TOKEN" -o app.zip "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:ID/zip"
-          Expand-Archive app.zip C:\app
-          .github/tmp/try.ps1 -App C:\app\mangayomi.exe
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shots
-          path: ${{ runner.temp }}/shots
-
-  # TEMPORARY, removed before the merge.
-  test-windows:
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          submodules: recursive
-      - run: choco install unzip --yes --no-progress
-      - uses: subosito/flutter-action@v2.23.0
-        with:
-          flutter-version: "3.50.0"
-      - run: flutter pub get
-      - run: flutter test --no-pub test/services/preview test/modules/more/copy_library_dialog_test.dart
 
   publish-android:
     name: Publish the Android preview
