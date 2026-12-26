@@ -1,0 +1,76 @@
+# Library and title pages
+
+## Library
+
+There is a library for manga, anime and novels. **Settings > Appearance >
+Customize navigation** can group them behind one Library tab.
+
+- **Add a title:** find it through Browse and add it to the library.
+- **Filter:** Downloaded, Unread or Unwatched, Started, Bookmarked,
+  Completed, Tracked.
+- **Sort:** alphabetically, last read or watched, last update check, unread
+  count, total chapters, latest chapter, date added.
+- **Display:** display mode, grid size, badges, category tabs, the Continue
+  row, continue buttons, genre rows.
+- **Menu:** Update library, Open random entry, Import, Torrent stream.
+- **Select several:** set categories, mark as read or unread, migrate or
+  delete.
+- **Remove:** choose whether to remove from the library, delete the
+  downloads, or both.
+
+## Categories
+
+**More > Categories**, or **Set categories** on a title. Add, rename, hide,
+reorder and delete categories. A category can be left out of library updates.
+
+## Updating the library
+
+- **Update library** checks for new chapters and episodes now.
+- **Settings > General > Automatic library updates** sets a schedule, with
+  **Only on Wi-Fi** and rules for skipping completed, unread or unstarted
+  series. **Check every entry when the app starts** is there too.
+- **Updates** lists what was found. **Update errors** lists titles that could
+  not be checked.
+- **Calendar** guesses the next release from earlier ones.
+
+## Title page
+
+- **Resume / Read / Watch** opens where you left off.
+- **Current chapter** (or **Current episode**) scrolls the list to where you
+  are and highlights it. It is hidden until you have progress, for titles
+  split into seasons, and on the Android TV anime page.
+- **Chapter order** is first to last for titles whose sort you never picked.
+  The **Filter / Sort / Display** sheet changes it, filters chapters and
+  picks scanlator groups.
+- **Download** offers the next 1, 5, 10 or 25, all unread, or all.
+- **Menu:** Refresh, Set categories, Set dictionary profile, Share, Migrate,
+  Extension settings, Export metadata.
+- **Explore:** recommendations, related titles, watch order and sequels.
+- **Webview** opens the title on its source's site.
+- **Swiping a chapter** marks it read, bookmarks or downloads it. Set each
+  direction in **Settings > Reader > Chapter swipe actions**.
+- A "Missing chapters" note means the source's numbering has gaps.
+
+Anime with seasons shows a season list with its own sort and filter options.
+See [anime seasons](../docs/anime-seasons.md).
+
+## Tracking button
+
+**Tracking** links the title to a tracker: status, score, progress and dates.
+See [trackers](trackers-and-statistics.md).
+
+> **Not merged yet ([#4](https://github.com/Wornox/Mangatan/pull/4)):**
+> without it, the button only appears once a tracker is set up on that
+> device.
+
+## History
+
+**History** lists what you read and watched. Tap to continue, filter it,
+remove single entries or everything. Incognito mode records nothing.
+
+## Moving to another source
+
+- **Migrate** on a title searches other sources and moves your progress to
+  the match you pick.
+- **More > Mass migration** does the same for many titles, with a review step
+  before anything changes.

@@ -16,6 +16,13 @@ is inherently iOS-specific.
   stale generated output.
 - Bump the build number in `pubspec.yaml` for every device-testable IPA.
 
+## Feature guides
+
+`guides/` explains every user-facing function and how to set it up. A change
+that adds, removes or changes a feature updates its guide in the same pull
+request. A new feature with no fitting guide gets a new file, linked from
+`guides/README.md`.
+
 ## On-device Mihon architecture
 
 The iOS Mihon path is:
