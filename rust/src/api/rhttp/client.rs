@@ -91,6 +91,10 @@ impl Default for ClientSettings {
 #[derive(Clone)]
 pub struct RequestClient {
     pub(crate) client: reqwest::Client,
+
+    /// Same settings, but opens a new connection for every request. Used to
+    /// repeat a request whose reused connection the server had dropped.
+    pub(crate) fresh_client: reqwest::Client,
     pub(crate) throw_on_status_code: bool,
 
     /// A token that can be used to cancel all requests made by this client.
@@ -156,176 +160,178 @@ fn wants_custom_tls(settings: &Option<TlsSettings>) -> bool {
     }
 }
 
-fn create_client(settings: ClientSettings) -> Result<RequestClient, RhttpError> {
+fn client_builder(settings: &ClientSettings) -> Result<reqwest::ClientBuilder, RhttpError> {
     let custom_tls = wants_custom_tls(&settings.tls_settings);
-    let client: reqwest::Client = {
-        let mut client = reqwest::Client::builder();
-        if !custom_tls {
-            client = client.use_preconfigured_tls(webpki_tls_config()?);
-        }
-        if let Some(proxy_settings) = settings.proxy_settings {
-            match proxy_settings {
-                ProxySettings::NoProxy => client = client.no_proxy(),
-                ProxySettings::CustomProxyList(proxies) => {
-                    for proxy in proxies {
-                        let proxy = match proxy.condition {
-                            ProxyCondition::Http => reqwest::Proxy::http(&proxy.url),
-                            ProxyCondition::Https => reqwest::Proxy::https(&proxy.url),
-                            ProxyCondition::All => reqwest::Proxy::all(&proxy.url),
-                        }
-                        .map_err(|e| {
-                            RhttpError::RhttpUnknownError(format!("Error creating proxy: {e:?}"))
-                        })?;
-                        client = client.proxy(proxy);
+    let mut client = reqwest::Client::builder();
+    if !custom_tls {
+        client = client.use_preconfigured_tls(webpki_tls_config()?);
+    }
+    if let Some(proxy_settings) = &settings.proxy_settings {
+        match proxy_settings {
+            ProxySettings::NoProxy => client = client.no_proxy(),
+            ProxySettings::CustomProxyList(proxies) => {
+                for proxy in proxies {
+                    let proxy = match proxy.condition {
+                        ProxyCondition::Http => reqwest::Proxy::http(&proxy.url),
+                        ProxyCondition::Https => reqwest::Proxy::https(&proxy.url),
+                        ProxyCondition::All => reqwest::Proxy::all(&proxy.url),
                     }
+                    .map_err(|e| {
+                        RhttpError::RhttpUnknownError(format!("Error creating proxy: {e:?}"))
+                    })?;
+                    client = client.proxy(proxy);
                 }
             }
         }
+    }
 
-        if let Some(redirect_settings) = settings.redirect_settings {
-            client = match redirect_settings {
-                RedirectSettings::NoRedirect => client.redirect(reqwest::redirect::Policy::none()),
-                RedirectSettings::LimitedRedirects(max_redirects) => {
-                    client.redirect(reqwest::redirect::Policy::limited(max_redirects as usize))
-                }
-            };
-        }
-
-        if let Some(timeout_settings) = settings.timeout_settings {
-            if let Some(timeout) = timeout_settings.timeout {
-                client = client.timeout(
-                    timeout
-                        .to_std()
-                        .map_err(|e| RhttpError::RhttpUnknownError(e.to_string()))?,
-                );
+    if let Some(redirect_settings) = &settings.redirect_settings {
+        client = match redirect_settings {
+            RedirectSettings::NoRedirect => client.redirect(reqwest::redirect::Policy::none()),
+            RedirectSettings::LimitedRedirects(max_redirects) => {
+                client.redirect(reqwest::redirect::Policy::limited(*max_redirects as usize))
             }
-            if let Some(timeout) = timeout_settings.connect_timeout {
-                client = client.connect_timeout(
-                    timeout
-                        .to_std()
-                        .map_err(|e| RhttpError::RhttpUnknownError(e.to_string()))?,
-                );
-            }
+        };
+    }
 
-            if let Some(keep_alive_timeout) = timeout_settings.keep_alive_timeout {
-                let timeout = keep_alive_timeout
+    if let Some(timeout_settings) = &settings.timeout_settings {
+        if let Some(timeout) = timeout_settings.timeout {
+            client = client.timeout(
+                timeout
                     .to_std()
-                    .map_err(|e| RhttpError::RhttpUnknownError(e.to_string()))?;
-                if timeout.as_millis() > 0 {
-                    client = client.tcp_keepalive(timeout);
-                    client = client.http2_keep_alive_while_idle(true);
-                    client = client.http2_keep_alive_timeout(timeout);
-                }
-            }
+                    .map_err(|e| RhttpError::RhttpUnknownError(e.to_string()))?,
+            );
+        }
+        if let Some(timeout) = timeout_settings.connect_timeout {
+            client = client.connect_timeout(
+                timeout
+                    .to_std()
+                    .map_err(|e| RhttpError::RhttpUnknownError(e.to_string()))?,
+            );
+        }
 
-            if let Some(keep_alive_ping) = timeout_settings.keep_alive_ping {
-                client = client.http2_keep_alive_interval(
-                    keep_alive_ping
-                        .to_std()
-                        .map_err(|e| RhttpError::RhttpUnknownError(e.to_string()))?,
-                );
+        if let Some(keep_alive_timeout) = timeout_settings.keep_alive_timeout {
+            let timeout = keep_alive_timeout
+                .to_std()
+                .map_err(|e| RhttpError::RhttpUnknownError(e.to_string()))?;
+            if timeout.as_millis() > 0 {
+                client = client.tcp_keepalive(timeout);
+                client = client.http2_keep_alive_while_idle(true);
+                client = client.http2_keep_alive_timeout(timeout);
             }
         }
 
-        if let Some(tls_settings) = settings.tls_settings {
-            // In reqwest 0.13.2, tls_built_in_root_certs is not available.
-            // If trust_root_certificates is false, custom certs must be provided instead.
-            if !tls_settings.trust_root_certificates
-                && tls_settings.trusted_root_certificates.is_empty()
-            {
-                // Cannot disable built-in certs without custom certs in this version
-                // Log warning or handle appropriately
-            }
-
-            for cert in tls_settings.trusted_root_certificates {
-                client =
-                    client.add_root_certificate(Certificate::from_pem(&cert).map_err(|e| {
-                        RhttpError::RhttpUnknownError(format!(
-                            "Error adding trusted certificate: {e:?}"
-                        ))
-                    })?);
-            }
-
-            if !tls_settings.verify_certificates {
-                client = client.danger_accept_invalid_certs(true);
-            }
-
-            if let Some(client_certificate) = tls_settings.client_certificate {
-                let identity = &[
-                    client_certificate.certificate.as_slice(),
-                    "\n".as_bytes(),
-                    client_certificate.private_key.as_slice(),
-                ]
-                .concat();
-
-                client = client.identity(
-                    reqwest::Identity::from_pem(identity)
-                        .map_err(|e| RhttpError::RhttpUnknownError(format!("{e:?}")))?,
-                );
-            }
-
-            if let Some(min_tls_version) = tls_settings.min_tls_version {
-                client = client.min_tls_version(match min_tls_version {
-                    TlsVersion::Tls1_2 => tls::Version::TLS_1_2,
-                    TlsVersion::Tls1_3 => tls::Version::TLS_1_3,
-                });
-            }
-
-            if let Some(max_tls_version) = tls_settings.max_tls_version {
-                client = client.max_tls_version(match max_tls_version {
-                    TlsVersion::Tls1_2 => tls::Version::TLS_1_2,
-                    TlsVersion::Tls1_3 => tls::Version::TLS_1_3,
-                });
-            }
+        if let Some(keep_alive_ping) = timeout_settings.keep_alive_ping {
+            client = client.http2_keep_alive_interval(
+                keep_alive_ping
+                    .to_std()
+                    .map_err(|e| RhttpError::RhttpUnknownError(e.to_string()))?,
+            );
         }
-        if let Some(dns_settings) = settings.dns_settings {
-            match dns_settings {
-                DnsSettings::StaticDns(settings) => {
-                    if let Some(fallback) = settings.fallback {
-                        client = client.dns_resolver(Arc::new(StaticResolver {
-                            address: SocketAddr::from_str(fallback.digest_ip().as_str())
-                                .map_err(|e| RhttpError::RhttpUnknownError(format!("{e:?}")))?,
-                        }));
-                    }
+    }
 
-                    for dns_override in settings.overrides {
-                        let (hostname, ip) = dns_override;
-                        let hostname = hostname.as_str();
-                        let mut err: Option<String> = None;
-                        let ip = ip
-                            .into_iter()
-                            .map(|ip| {
-                                let ip_digested = ip.digest_ip();
-                                SocketAddr::from_str(ip_digested.as_str()).map_err(|e| {
-                                    err = Some(format!("Invalid IP address: {ip_digested}. {e:?}"));
-                                    RhttpError::RhttpUnknownError(e.to_string())
-                                })
-                            })
-                            .filter_map(Result::ok)
-                            .collect::<Vec<SocketAddr>>();
+    if let Some(tls_settings) = &settings.tls_settings {
+        // In reqwest 0.13.2, tls_built_in_root_certs is not available.
+        // If trust_root_certificates is false, custom certs must be provided instead.
+        if !tls_settings.trust_root_certificates
+            && tls_settings.trusted_root_certificates.is_empty()
+        {
+            // Cannot disable built-in certs without custom certs in this version
+            // Log warning or handle appropriately
+        }
 
-                        if let Some(error) = err {
-                            return Err(RhttpError::RhttpUnknownError(error));
-                        }
+        for cert in &tls_settings.trusted_root_certificates {
+            client = client.add_root_certificate(Certificate::from_pem(cert).map_err(|e| {
+                RhttpError::RhttpUnknownError(format!("Error adding trusted certificate: {e:?}"))
+            })?);
+        }
 
-                        client = client.resolve_to_addrs(hostname, ip.as_slice());
-                    }
-                }
-                DnsSettings::DynamicDns(settings) => {
-                    client = client.dns_resolver(Arc::new(DynamicResolver {
-                        resolver: settings.resolver,
+        if !tls_settings.verify_certificates {
+            client = client.danger_accept_invalid_certs(true);
+        }
+
+        if let Some(client_certificate) = &tls_settings.client_certificate {
+            let identity = &[
+                client_certificate.certificate.as_slice(),
+                "\n".as_bytes(),
+                client_certificate.private_key.as_slice(),
+            ]
+            .concat();
+
+            client = client.identity(
+                reqwest::Identity::from_pem(identity)
+                    .map_err(|e| RhttpError::RhttpUnknownError(format!("{e:?}")))?,
+            );
+        }
+
+        if let Some(min_tls_version) = &tls_settings.min_tls_version {
+            client = client.min_tls_version(match min_tls_version {
+                TlsVersion::Tls1_2 => tls::Version::TLS_1_2,
+                TlsVersion::Tls1_3 => tls::Version::TLS_1_3,
+            });
+        }
+
+        if let Some(max_tls_version) = &tls_settings.max_tls_version {
+            client = client.max_tls_version(match max_tls_version {
+                TlsVersion::Tls1_2 => tls::Version::TLS_1_2,
+                TlsVersion::Tls1_3 => tls::Version::TLS_1_3,
+            });
+        }
+    }
+    if let Some(dns_settings) = &settings.dns_settings {
+        match dns_settings {
+            DnsSettings::StaticDns(settings) => {
+                if let Some(fallback) = &settings.fallback {
+                    client = client.dns_resolver(Arc::new(StaticResolver {
+                        address: SocketAddr::from_str(fallback.clone().digest_ip().as_str())
+                            .map_err(|e| RhttpError::RhttpUnknownError(format!("{e:?}")))?,
                     }));
                 }
+
+                for dns_override in &settings.overrides {
+                    let (hostname, ip) = dns_override;
+                    let hostname = hostname.as_str();
+                    let mut err: Option<String> = None;
+                    let ip = ip
+                        .iter()
+                        .map(|ip| {
+                            let ip_digested = ip.clone().digest_ip();
+                            SocketAddr::from_str(ip_digested.as_str()).map_err(|e| {
+                                err = Some(format!("Invalid IP address: {ip_digested}. {e:?}"));
+                                RhttpError::RhttpUnknownError(e.to_string())
+                            })
+                        })
+                        .filter_map(Result::ok)
+                        .collect::<Vec<SocketAddr>>();
+
+                    if let Some(error) = err {
+                        return Err(RhttpError::RhttpUnknownError(error));
+                    }
+
+                    client = client.resolve_to_addrs(hostname, ip.as_slice());
+                }
+            }
+            DnsSettings::DynamicDns(settings) => {
+                client = client.dns_resolver(Arc::new(DynamicResolver {
+                    resolver: settings.resolver.clone(),
+                }));
             }
         }
+    }
 
-        client
+    Ok(client)
+}
+
+fn create_client(settings: ClientSettings) -> Result<RequestClient, RhttpError> {
+    let build = |builder: reqwest::ClientBuilder| {
+        builder
             .build()
-            .map_err(|e| RhttpError::RhttpUnknownError(format!("{e:?}")))?
+            .map_err(|e| RhttpError::RhttpUnknownError(format!("{e:?}")))
     };
 
     Ok(RequestClient {
-        client,
+        client: build(client_builder(&settings)?)?,
+        fresh_client: build(client_builder(&settings)?.pool_max_idle_per_host(0))?,
         throw_on_status_code: settings.throw_on_status_code,
         cancel_token: CancellationToken::new(),
     })
