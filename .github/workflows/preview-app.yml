@@ -1,0 +1,75 @@
+name: Mangatan Builds app
+
+# The Windows app that lists the test builds and starts them, tool/preview_app.
+# Tried on a real Windows desktop, then put on the public "preview" page.
+on:
+  pull_request:
+    branches:
+      - claude/wizardly-darwin-faf2xi
+    paths:
+      - "tool/preview_app/**"
+      - "!**/*.md"
+      - ".github/workflows/preview-app.yml"
+  push:
+    branches:
+      - claude/wizardly-darwin-faf2xi
+    paths:
+      - "tool/preview_app/**"
+      - "!**/*.md"
+      - ".github/workflows/preview-app.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and try the app
+    runs-on: windows-2022
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tool
+            windows/runner/resources
+
+      - name: Build
+        shell: pwsh
+        run: dotnet build tool/preview_app/MangatanBuilds.csproj -c Release -o out
+
+      - name: Try it with real builds
+        shell: pwsh
+        run: tool/preview_app/try.ps1 -App out\MangatanBuilds.exe
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+
+      - uses: actions/upload-artifact@v7
+        id: upload
+        with:
+          path: out/MangatanBuilds.exe
+          archive: false
+          if-no-files-found: error
+
+  publish:
+    name: Publish the app
+    needs: build
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    # Only this job may write, and it runs no code of the repository.
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+        run: |
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > MangatanBuilds.exe
+          gh release upload preview MangatanBuilds.exe --clobber
