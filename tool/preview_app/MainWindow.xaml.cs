@@ -77,8 +77,8 @@ namespace MangatanBuilds
             List.ScrollIntoView(b);
             Heading.Text = b.title;
             Facts.Text = $"{b.Name}  ·  {b.Source}  ·  {b.When}\n" + (b.ownProfile
-                ? "Has its own library, apart from your installed app."
-                : "Uses the same library as your installed app.");
+                ? "Has its own library, apart from every other Mangatan or Mangayomi."
+                : "Uses the library in Documents, the one the original Mangatan and Mangayomi use.");
             Test.Text = string.IsNullOrWhiteSpace(b.test) ? "No test notes were written for this build." : b.test;
             Changes.Text = b.changes;
             Changes.Visibility = ChangesHeading.Visibility =
@@ -143,7 +143,7 @@ namespace MangatanBuilds
                 if (Store.LibraryInUse(b))
                     problem = b.ownProfile
                         ? "Another test build is open. Close it, then press Start. Two at once would use the same library."
-                        : "Mangatan or Mangayomi is open. Close it, then press Start. This build uses the same library.";
+                        : "Mangatan or Mangayomi is open. Close it, then press Start. This build may use the same library.";
                 else
                     _store.Start(b);
             }

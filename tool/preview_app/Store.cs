@@ -26,7 +26,7 @@ namespace MangatanBuilds
         public string changes { get; set; }
         public Download windows { get; set; }
 
-        /// <summary>Keeps its data apart from the installed app's library.</summary>
+        /// <summary>Keeps its data apart from any installed app's library.</summary>
         public bool ownProfile { get; set; }
 
         // For the list on the left; set by the window.
@@ -225,8 +225,8 @@ namespace MangatanBuilds
 
         /// <summary>
         /// Whether an app that uses the same library as this build is open. Builds
-        /// with a profile of their own share it with each other, all the rest use
-        /// the library of the installed app.
+        /// with a profile of their own share it with each other, all the rest may use
+        /// the library of an installed app.
         /// </summary>
         public static bool LibraryInUse(Build b)
         {
