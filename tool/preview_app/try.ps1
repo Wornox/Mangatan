@@ -92,10 +92,25 @@ Check 'a second start is refused while the app is open' (@(Get-Process mangayomi
 $game | Stop-Process -Force # Started by this script.
 Close-App
 
+# While a build is published the list is missing for a moment: first both files
+# are, then only the copy is there.
+$web = "$env:RUNNER_TEMP\web"
+New-Item -ItemType Directory -Force $web | Out-Null
+$server = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '-d', "`"$web`"" -PassThru -WindowStyle Hidden
+Open-App 'http://127.0.0.1:8123/builds.json'
+Start-Sleep 8
+Check 'it says that it is still looking' ((Text 'ListNote') -like 'Still looking*')
+Copy-Item $list "$web\builds-copy.json"
+Wait-For 'the list after the gap' 20 { (Items).Count -ge 3 } | Out-Null
+Check 'a list that is missing for a moment still loads' $true
+Close-App
+$server | Stop-Process -Force
+
 # Without a connection, the downloaded build is still there.
 Open-App 'https://127.0.0.1:9/builds.json'
 Wait-For 'the offline list' 90 { (Items).Count -eq 1 } | Out-Null
 Check 'offline shows the build on this PC' ((Text 'StartButton') -eq 'Start')
+Check 'it names the reason' ((Text 'ListNote') -like '*Reason: *')
 Save-Shot '4-offline'
 Press 'RemoveButton'
 Wait-For 'the removal' 20 { (Text 'Status') -like 'Removed*' } | Out-Null
