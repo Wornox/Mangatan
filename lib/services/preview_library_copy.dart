@@ -206,7 +206,9 @@ Future<void> copyLibraryToPreview({
 
 /// Makes the library of a test build unable to reach what the real one syncs
 /// with. Has to finish before anything else reads [isar].
-Future<void> cleanPreviewLibrary(Isar isar, Directory root) async {
+///
+/// [root] is the library's folder in the profile, or null without a profile.
+Future<void> cleanPreviewLibrary(Isar isar, Directory? root) async {
   await isar.writeTxn(() async {
     // On every start, so that a restored backup cannot bring it back either.
     final synced = await isar.syncPreferences.where().findAll();
@@ -217,6 +219,7 @@ Future<void> cleanPreviewLibrary(Isar isar, Directory root) async {
     ]);
   });
 
+  if (root == null) return;
   final note = File(p.join(root.path, _copiedName));
   if (!await note.exists()) return;
   final copied = jsonDecode(await note.readAsString()) as Map<String, dynamic>;

@@ -2,11 +2,12 @@
 """Adds a build to the public "preview" pre-release.
 
 The page keeps the newest builds of each platform. builds.json lists them for
-the Mangatan Builds app (tool/preview_app), and the page's own text lists them
-for the phone. Titles and test notes come from the pull request.
+the Mangatan Builds apps (tool/preview_app and tool/preview_app_android), and
+the page's own text lists them too. Titles and test notes come from the pull request.
 
 Usage: publish.py PLATFORM FILE, with GH_TOKEN, GH_REPO and SHA set, RUN_ID,
-and PR for a pull request's build.
+and PR for a pull request's build. PLATFORM is windows, android for the APK that
+updates the real app, or androidPreview for the one that installs next to it.
 """
 
 import datetime
@@ -28,6 +29,12 @@ COPY = "builds-copy.json"
 NAMES = {
     "windows": "Mangatan-windows-build{build}-{source}-{run}.zip",
     "android": "Mangatan-android-build{build}-{source}-{run}.apk",
+    "androidPreview": "Mangatan-preview-android-build{build}-{source}-{run}.apk",
+}
+LINKS = {
+    "windows": "Windows",
+    "android": "Android, updates your real app",
+    "androidPreview": "Android preview, installs next to your real app",
 }
 INTRO = (
     "Automatic test builds of this fork, newest first. Not a release, and not an "
@@ -35,8 +42,11 @@ INTRO = (
     "**Windows:** [download Mangatan Builds]"
     "(https://github.com/{repo}/releases/download/preview/MangatanBuilds.exe), "
     "which lists these builds and starts the one you pick.\n"
-    "**Android:** tap a build below. The phone refuses a build with a lower number "
-    "than the one installed.\n"
+    "**Android:** [download Mangatan Builds]"
+    "(https://github.com/{repo}/releases/download/preview/MangatanBuilds.apk), "
+    "which does the same for the Android previews. They install next to the real app. "
+    "The other Android builds below update the real app, and the phone refuses one "
+    "with a lower number than the one installed.\n"
 )
 
 
@@ -93,7 +103,7 @@ def page_text(builds, repo):
     for b in builds:
         source = f"#{b['pr']}" if b["pr"] else "merged"
         links = " · ".join(
-            f"[{p.capitalize()}]({b[p]['url']})" for p in ("android", "windows") if p in b
+            f"[{text}]({b[p]['url']})" for p, text in LINKS.items() if p in b
         )
         parts.append(f"### Build {b['build']}: {b['title']} ({source})\n{links}\n")
         if b["test"]:
@@ -113,7 +123,7 @@ def read_list():
         text = gh("release", "download", TAG, "-p", LIST, "-O", "-", check=False)
         if text:
             return json.loads(text)["builds"]
-        if not any(n.startswith("Mangatan-windows-build") or n.startswith("Mangatan-android-build")
+        if not any(n.startswith(tuple(name.split("{")[0] for name in NAMES.values()))
                    for n in assets() - {os.environ.get("NEW_FILE")}):
             return []
         time.sleep(3)

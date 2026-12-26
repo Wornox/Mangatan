@@ -1,10 +1,10 @@
 # Try a test build
 
-Every pull request into the work branch builds the app for Windows. Every merge
-builds it for Windows and Android. The newest 15 builds of each are on the public
+Every pull request into the work branch builds a preview for Windows, and one for
+Android when somebody asks for it. Every merge builds the real app for both. The
+newest 15 builds of each are on the public
 [test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview).
-They are unfinished work. On Android, make a backup in the app before you try
-one, because it replaces the installed app.
+They are unfinished work.
 
 ## Windows: Mangatan Builds
 
@@ -38,20 +38,56 @@ pick. It needs Windows 10 or 11 and nothing else.
 - To remove everything, delete `MangatanBuilds.exe` and the folder
   `%LOCALAPPDATA%\MangatanPreview`.
 
-## Android
+## Android: Mangatan Builds
 
-Android builds hold merged work only, not single pull requests.
+The Android app of the same name lists the Android previews and installs the one
+you pick. A preview is an app of its own, with a blue icon and the name
+**Preview** and its number. It sits next to your real Mangatan Sync, with
+[its own library](preview-library.md#android), and never syncs. The phone needs
+Android 8 or later and a 64-bit ARM processor.
 
-1. On the phone, open the
-   [test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview)
-   and tap **Android** under the build you want.
-2. Open the file and allow the browser to install apps if Android asks.
+Android previews are not made by themselves. Ask for one when you want to check a
+change on the phone, for example in the thread where the change was made.
 
-It updates the installed app and keeps your data. Android refuses a build with a
-lower number than the one on the phone, so you cannot go back to an older one.
+### Set up
+
+1. On the phone, download
+   [MangatanBuilds.apk](https://github.com/Wornox/Mangatan/releases/download/preview/MangatanBuilds.apk)
+   and open it. Allow the browser to install apps if Android asks.
+2. Open **Mangatan Builds**. It has a grey icon.
+
+### Use it
+
+1. Tap a build. The newest is at the top, and **Installed** marks the one on the
+   phone.
+2. Read **What to test**.
+3. Tap **Download and install**. A download is about 115 MB and is checked before
+   Android asks whether to install it. The first time, Android also asks to allow
+   Mangatan Builds to install apps.
+4. Tap **Open**, or the blue icon on the home screen.
+
+- One preview is on the phone at a time. Installing another replaces it and keeps
+  the preview's library. You can also go back to an older build.
+- The file is deleted after it is installed, so an older build is downloaded
+  again.
+- To remove the preview, uninstall it like any app and delete the folder
+  `MangatanPreview` on the phone. Your real app is not affected.
+
+### Update the real app
+
+Every merge also builds the real app. On the
+[test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview), tap
+**Android, updates your real app** under the build you want. It keeps your data,
+but make a backup first. Android refuses a build with a lower number than the one
+on the phone, so you cannot go back to an older one.
 
 ## For whoever opens the pull request
 
 Give the pull request text a section `## What to test` with short numbered steps,
 before the build starts. The app and the page show it, together with the section
 `## What this changes`.
+
+For an Android preview, give the pull request the label `android preview`. To
+build it again after more changes, remove the label and add it again. For
+everything merged so far, start the workflow **Android preview** on the work
+branch.

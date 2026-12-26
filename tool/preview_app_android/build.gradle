@@ -1,0 +1,44 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace = "com.wornox.mangatan.builds"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.wornox.mangatan.builds"
+        minSdk = 26
+        targetSdk = 34
+        // Raise this with every change, or a phone keeps the old one.
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        release {
+            // Without a keystore the APK stays unsigned.
+            if (System.getenv("KEYSTORE")) {
+                storeFile = file(System.getenv("KEYSTORE"))
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "mangatan"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv("KEYSTORE")) signingConfig = signingConfigs.release
+        }
+    }
+}
+
+dependencies {
+    // Only for FileProvider, which hands the download to Android's installer.
+    implementation "androidx.core:core:1.13.1"
+}

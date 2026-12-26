@@ -8,8 +8,9 @@ with no GitHub account needed.
 
 - **Windows:** use the small Mangatan Builds app, which lists the builds and
   starts the one you pick.
-- **Android** (64-bit ARM): download the APK. It replaces the installed app,
-  so back up first.
+- **Android** (64-bit ARM): download a build marked **Android, updates your real
+  app**. It replaces the installed Mangatan Sync, so back up first. Previews are
+  apps of their own and leave it alone.
 
 See [try a test build](try-a-test-build.md) for the steps.
 

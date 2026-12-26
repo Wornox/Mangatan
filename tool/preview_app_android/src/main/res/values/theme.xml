@@ -1,0 +1,7 @@
+<resources>
+    <color name="accent">#1A5FD0</color>
+    <color name="on_accent">#FFFFFF</color>
+    <style name="App" parent="@android:style/Theme.DeviceDefault.Light">
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+</resources>

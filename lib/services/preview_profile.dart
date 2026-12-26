@@ -13,6 +13,19 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 /// Windows runner looks for the same file, to name the window.
 const previewMarkerName = 'own-profile.txt';
 
+/// Set by `--dart-define=MANGATAN_PREVIEW=true`, which makes an Android build a
+/// test build. android/app/build.gradle reads the same flag to give it an
+/// application id of its own, so that it installs next to the real app.
+///
+/// Android keeps the database and settings of each app apart by that id. Only
+/// the folders in shared storage need names of their own, see
+/// `StorageProvider`.
+const _isAndroidPreview = bool.fromEnvironment('MANGATAN_PREVIEW');
+
+/// The folder of a test build in Android's shared storage, for downloads,
+/// backups and local titles.
+const androidPreviewFolder = '/storage/emulated/0/MangatanPreview/';
+
 /// Told to the runner when the app starts itself again, so that it does not
 /// hand over to the window that is just closing.
 const restartedArgument = '--restarted';
@@ -32,17 +45,23 @@ bool get isPreviewBuild => debugIsPreviewBuild ?? _hasMarker;
 bool? debugIsPreviewBuild;
 
 final bool _hasMarker =
+    (Platform.isAndroid && _isAndroidPreview) ||
     Platform.isWindows &&
-    File(p.join(p.dirname(Platform.resolvedExecutable), previewMarkerName))
-        .existsSync();
+        File(p.join(p.dirname(Platform.resolvedExecutable), previewMarkerName))
+            .existsSync();
 
-/// In a test build, points every path_provider directory of the current
+/// Whether this test build keeps its data in a [PreviewProfile]. On Android the
+/// system keeps the data of two apps apart, and also keeps this one from
+/// reading, and so from copying, the other's library.
+bool get hasPreviewProfile => isPreviewBuild && !Platform.isAndroid;
+
+/// In a test build for Windows, points every path_provider directory of the current
 /// isolate at the test profile.
 ///
 /// Like [applyBenchmarkDataRoot], this runs wherever the app first asks for
 /// storage, because each isolate has its own path_provider.
 void applyPreviewProfile() {
-  if (!isPreviewBuild) return;
+  if (!hasPreviewProfile) return;
   if (PathProviderPlatform.instance is BenchmarkPathProvider) return;
   PathProviderPlatform.instance = BenchmarkPathProvider(
     PreviewProfile.ofThisUser().library.path,
@@ -148,4 +167,9 @@ class PreviewProfile {
 /// which a test build may open but not delete.
 bool mayDeleteUserFile(String path) =>
     !isPreviewBuild ||
-    p.isWithin(PreviewProfile.ofThisUser().library.path, path);
+    p.isWithin(
+      hasPreviewProfile
+          ? PreviewProfile.ofThisUser().library.path
+          : androidPreviewFolder,
+      path,
+    );
