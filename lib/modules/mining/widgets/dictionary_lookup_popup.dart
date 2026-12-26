@@ -267,6 +267,7 @@ class _DictionaryPopupHostController {
     bool dismissOnOutsideTap = true,
     ValueChanged<int>? onMatchChanged,
     ValueChanged<bool>? onHoverChanged,
+    VoidCallback? onNoResults,
   }) async {
     final generation = _presentationGate.begin();
     final compatiblePrefetch = prefetch?.text == text.trim() ? prefetch : null;
@@ -352,6 +353,9 @@ class _DictionaryPopupHostController {
       // Nothing replaces the popup kept on screen: close it now, as hiding
       // it up front used to.
       if (replacing) key.currentState?.dismiss();
+      if (decision == DictionaryPopupPresentationDecision.empty) {
+        onNoResults?.call();
+      }
       return null;
     }
 
@@ -1004,6 +1008,8 @@ class DictionaryLookupPopup extends StatelessWidget {
   final VoidCallback onClose;
   final DictionaryPopupPreferences preferences;
 
+  /// Shows the popup once the lookup has results. Finding none shows nothing
+  /// and calls [onNoResults].
   static Future<DictionaryPopupHandle?> show({
     required BuildContext context,
     required Rect anchor,
@@ -1014,6 +1020,7 @@ class DictionaryLookupPopup extends StatelessWidget {
     bool dismissOnOutsideTap = true,
     ValueChanged<int>? onMatchChanged,
     ValueChanged<bool>? onHoverChanged,
+    VoidCallback? onNoResults,
   }) async {
     final lookupText = text.trim();
     if (lookupText.isEmpty) return null;
@@ -1028,6 +1035,7 @@ class DictionaryLookupPopup extends StatelessWidget {
       dismissOnOutsideTap: dismissOnOutsideTap,
       onMatchChanged: onMatchChanged,
       onHoverChanged: onHoverChanged,
+      onNoResults: onNoResults,
     );
   }
 
