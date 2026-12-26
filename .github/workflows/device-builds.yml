@@ -51,7 +51,7 @@ jobs:
     name: Windows x64 zip
     runs-on: windows-2022
     outputs:
-      artifact: ${{ steps.upload.outputs.artifact-id }}
+      preview: ${{ steps.upload-preview.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,6 +67,14 @@ jobs:
         id: upload
         with:
           path: ${{ steps.build.outputs.zip }}
+          archive: false
+          if-no-files-found: error
+
+      # The same build for the list of test builds, with a library of its own.
+      - uses: actions/upload-artifact@v7
+        id: upload-preview
+        with:
+          path: ${{ steps.build.outputs.preview-zip }}
           archive: false
           if-no-files-found: error
 
@@ -112,6 +120,6 @@ jobs:
             tool/preview
       - uses: ./.github/actions/publish-preview
         with:
-          artifact-id: ${{ needs.windows.outputs.artifact }}
+          artifact-id: ${{ needs.windows.outputs.preview }}
           platform: windows
           token: ${{ github.token }}
