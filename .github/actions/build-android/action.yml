@@ -102,23 +102,6 @@ runs:
           echo "keyAlias=mangatan"
         } > android/key.properties
 
-    # TEMPORARY: task timings, removed before merge.
-    - name: Record Gradle task times
-      shell: bash
-      run: |
-        mkdir -p ~/.gradle/init.d
-        cat > ~/.gradle/init.d/times.gradle <<'GRADLE'
-        def started = new java.util.concurrent.ConcurrentHashMap()
-        def t0 = System.currentTimeMillis()
-        gradle.taskGraph.whenReady { println "TIMING ready ${(System.currentTimeMillis()-t0)/1000}s" }
-        gradle.taskGraph.beforeTask { started[it.path] = System.currentTimeMillis() }
-        gradle.taskGraph.afterTask { t ->
-          def now = System.currentTimeMillis()
-          def d = now - started[t.path]
-          if (d > 1500) println "TIMING ${t.path} took ${d/1000}s, ended at ${(now-t0)/1000}s ${t.state.skipMessage ?: ''}"
-        }
-        GRADLE
-
     - name: Build release APK
       shell: bash
       run: flutter build apk --release --target-platform android-arm64 --no-pub
