@@ -115,7 +115,7 @@ runs:
         gradle.taskGraph.afterTask { t ->
           def now = System.currentTimeMillis()
           def d = now - started[t.path]
-          if (d > 3000) println "TIMING ${t.path} took ${d/1000}s, ended at ${(now-t0)/1000}s ${t.state.skipMessage ?: ''}"
+          if (d > 1500) println "TIMING ${t.path} took ${d/1000}s, ended at ${(now-t0)/1000}s ${t.state.skipMessage ?: ''}"
         }
         GRADLE
 
