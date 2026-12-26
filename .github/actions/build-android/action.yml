@@ -104,7 +104,27 @@ runs:
 
     # TEMPORARY: find what a new build number changes for R8.
     - shell: bash
-      run: mkdir -p ~/.gradle && echo 'org.gradle.caching.debug=true' >> ~/.gradle/gradle.properties
+      run: |
+        mkdir -p ~/.gradle/init.d
+        cat > ~/.gradle/init.d/inputs.gradle <<'GRADLE'
+        gradle.taskGraph.beforeTask { t ->
+          if (t.path == ':app:minifyReleaseWithR8') {
+            try { t.inputs.properties.toSorted { it.key }.each { k, v -> println "R8IN prop ${k}=${String.valueOf(v).take(300).replace('\n', ' ')}" } }
+            catch (e) { println "R8IN props failed: $e" }
+            try {
+              t.inputs.files.files.toSorted().each { f ->
+                def md = java.security.MessageDigest.getInstance('SHA-1')
+                if (f.isFile()) md.update(f.bytes)
+                else if (f.isDirectory()) { def l = []; f.eachFileRecurse(groovy.io.FileType.FILES) { l << it }; l.sort().each { md.update(it.path.bytes); md.update(it.bytes) } }
+                println "R8IN file ${md.digest().encodeHex()} ${f}"
+              }
+            } catch (e) { println "R8IN files failed: $e" }
+          }
+        }
+        gradle.taskGraph.afterTask { t ->
+          if (t.path == ':app:minifyReleaseWithR8') println "R8IN done ${t.state.skipMessage}"
+        }
+        GRADLE
 
     - name: Build release APK
       shell: bash
