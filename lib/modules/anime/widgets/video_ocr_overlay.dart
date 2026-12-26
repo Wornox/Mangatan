@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mangayomi/modules/mining/ocr_text_copy.dart';
 import 'package:mangayomi/modules/mining/widgets/reader_ocr_overlay.dart';
 import 'package:flutter/rendering.dart';
 import 'package:mangayomi/modules/mining/widgets/dictionary_lookup_popup.dart';
@@ -607,6 +608,7 @@ mixin _VideoOcrLookup<T extends StatefulWidget> on State<T> {
     Offset position,
     int textOffset,
   ) async {
+    unawaited(copyOcrBlock(block));
     final renderBox = context.findRenderObject();
     final anchorOrigin = renderBox is RenderBox
         ? renderBox.localToGlobal(rect.topLeft)
@@ -633,6 +635,7 @@ mixin _VideoOcrLookup<T extends StatefulWidget> on State<T> {
       text: selection.text,
       miningContext: miningContext,
       prefetch: prefetch,
+      sentence: block.sentence,
       onMatchChanged: (count) {
         if (!mounted || count <= 0) return;
         setState(() {

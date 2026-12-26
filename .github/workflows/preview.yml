@@ -1,0 +1,93 @@
+name: Preview
+
+# A Windows x64 zip for every pull request into the work branch. It also goes on
+# the public "preview" pre-release, where the Mangatan Builds app
+# (tool/preview_app) lists it with the pull request's "What to test" section.
+#
+# Android is built when something is merged, by "Device builds". A pull request
+# that needs an APK before that can start "Device builds" on its branch.
+on:
+  pull_request:
+    branches:
+      - claude/wizardly-darwin-faf2xi
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "test/**"
+      - "tool/preview_app/**"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows preview zip
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2022
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    concurrency:
+      # A running build is never cancelled; a newer push waits for it.
+      group: preview-windows-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: ./.github/actions/build-windows
+        id: build
+
+      - name: Name the zip after the pull request
+        id: zip
+        shell: bash
+        env:
+          ZIP: ${{ steps.build.outputs.preview-zip }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          build=$(sed -n 's/^version: .*+\([0-9]*\).*/\1/p' pubspec.yaml)
+          file="Mangatan-windows-pr$NUMBER-build$build-run$GITHUB_RUN_NUMBER.zip"
+          mv "$ZIP" "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        id: upload
+        with:
+          path: ${{ steps.zip.outputs.file }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Link the zip
+        shell: bash
+        env:
+          FILE: ${{ steps.zip.outputs.file }}
+          URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          {
+            echo "### [Download $FILE]($URL)"
+            echo
+            echo "Unpack it into a new folder and run mangayomi.exe. It has its own library and does not sync."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-windows:
+    name: Publish the Windows preview
+    needs: windows
+    runs-on: ubuntu-24.04
+    # Only this job may write, and it runs no code of the app.
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview
+      - uses: ./.github/actions/publish-preview
+        with:
+          artifact-id: ${{ needs.windows.outputs.artifact }}
+          platform: windows
+          token: ${{ github.token }}

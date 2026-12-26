@@ -23,7 +23,7 @@ final mangatanSettingsIndex = <SettingsEntry>[
     ('Detect text boxes before OCR', null),
     ('Show box outlines', null),
     ('Use Mokuro website OCR', 'Prefer saved OCR when available'),
-    ('Lookup text on hover', 'Available on desktop pointer devices'),
+    ('Lookup text on hover', 'For a mouse. A finger tap always looks up'),
     (
       'Panel-by-panel navigation',
       'Use on-device LiteRT panel and speech-bubble detection in paged '

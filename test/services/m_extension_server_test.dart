@@ -7,6 +7,27 @@ String _readNormalized(String path) =>
     File(path).readAsStringSync().replaceAll('\r\n', '\n');
 
 void main() {
+  test('the extension server agent is written once and repaired', () async {
+    final directory = await Directory.systemTemp.createTemp('agent test ő');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/agent.jar');
+
+    expect(
+      await writeExtensionServerAgent(directory.path, 'agent.jar', [1, 2]),
+      'agent.jar',
+    );
+    expect(await file.readAsBytes(), [1, 2]);
+
+    // A running server keeps the file open, so it is not rewritten in vain.
+    final written = DateTime(2020);
+    await file.setLastModified(written);
+    await writeExtensionServerAgent(directory.path, 'agent.jar', [1, 2]);
+    expect(await file.lastModified(), written);
+
+    await writeExtensionServerAgent(directory.path, 'agent.jar', [3]);
+    expect(await file.readAsBytes(), [3]);
+  });
+
   group('embedded iOS Mihon bridge response', () {
     test('accepts a valid loopback port', () {
       expect(

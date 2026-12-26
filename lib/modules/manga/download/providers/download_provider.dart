@@ -32,6 +32,7 @@ import 'package:mangayomi/router/router.dart';
 import 'package:mangayomi/services/download_manager/download_isolate_pool.dart';
 import 'package:mangayomi/services/download_manager/download_queue_order.dart';
 import 'package:mangayomi/services/download_manager/m_downloader.dart';
+import 'package:mangayomi/services/download_manager/page_download_failure.dart';
 import 'package:mangayomi/services/download_manager/downloaded_manga_artifact.dart';
 import 'package:mangayomi/services/get_video_list.dart';
 import 'package:mangayomi/services/get_chapter_pages.dart';
@@ -541,11 +542,9 @@ Future<void> downloadChapter(
       bool htmlFileExist = await File(
         p.join(mangaMainDirectory.path, "$chapterName.html"),
       ).exists();
-      if (!cbzFileExist && itemType == ItemType.manga ||
-          !mp4FileExist && itemType == ItemType.anime ||
-          !htmlFileExist && itemType == ItemType.novel) {
-        final mainDirectory = (await storageProvider.getDirectory())!;
-        await storageProvider.createDirectorySafely(mainDirectory.path);
+      // The pages still to fetch, from [pageUrls] and what is on disk.
+      Future<void> collectMissingPages(Directory mainDirectory) async {
+        pages = [];
         for (var index = 0; index < pageUrls.length; index++) {
           if (Platform.isAndroid) {
             if (!(await File(p.join(mainDirectory.path, ".nomedia"))
@@ -620,22 +619,66 @@ Future<void> downloadChapter(
         }
       }
 
+      if (!cbzFileExist && itemType == ItemType.manga ||
+          !mp4FileExist && itemType == ItemType.anime ||
+          !htmlFileExist && itemType == ItemType.novel) {
+        final mainDirectory = (await storageProvider.getDirectory())!;
+        await storageProvider.createDirectorySafely(mainDirectory.path);
+        await collectMissingPages(mainDirectory);
+      }
+
       if (pages.isEmpty && pageUrls.isNotEmpty) {
         await finalizeDownload();
       } else {
-        await MDownloader(
-          chapter: chapter,
-          pageUrls: pages,
-          subtitles: subtitles,
-          subDownloadDir: chapterDirectory.path,
-        ).download((progress) {
-          if (!progress.isCompleted) {
-            progressWrites = progressWrites.then((_) => setProgress(progress));
-          }
-        });
-        // Worker callbacks are synchronous, but progress writes are not.
-        await progressWrites;
+        Future<void> fetchPages() async {
+          await MDownloader(
+            chapter: chapter,
+            pageUrls: pages,
+            subtitles: subtitles,
+            subDownloadDir: chapterDirectory.path,
+          ).download((progress) {
+            if (!progress.isCompleted) {
+              progressWrites = progressWrites.then(
+                (_) => setProgress(progress),
+              );
+            }
+          });
+          // Worker callbacks are synchronous, but progress writes are not.
+          await progressWrites;
+        }
+
+        final withoutLastPage = await downloadPagesWithRefresh(
+          download: fetchPages,
+          refresh: () async {
+            if (isDownloadCancelled(chapter) || downloadsPaused.value) {
+              return false;
+            }
+            final fresh = await PerfMetrics.untraced(
+              () => ref.read(
+                getChapterPagesProvider(
+                  chapter: chapter,
+                  forceRefresh: true,
+                ).future,
+              ),
+            ).timeout(const Duration(seconds: 45));
+            if (fresh.pageUrls.isEmpty ||
+                isDownloadCancelled(chapter) ||
+                downloadsPaused.value) {
+              return false;
+            }
+            pageUrls = fresh.pageUrls;
+            await collectMissingPages((await storageProvider.getDirectory())!);
+            return true;
+          },
+          pageCount: () => pageUrls.length,
+        );
         await finalizeDownload();
+        if (withoutLastPage && !isDownloadCancelled(chapter)) {
+          botToast(
+            '${chapter.name}: saved without page ${pageUrls.length}, the '
+            'last one listed. The site does not provide it.',
+          );
+        }
       }
     } else if (itemType == ItemType.novel) {
       final file = File(p.join(chapterDirectory.path, "$chapterName.html"));

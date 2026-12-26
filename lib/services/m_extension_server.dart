@@ -61,6 +61,21 @@ int? parseJreMajorVersion(String output) {
   return int.tryParse(match.group(2) ?? '');
 }
 
+/// Writes [bytes] to [name] in [directory] unless the file already holds them,
+/// and returns [name].
+@visibleForTesting
+Future<String> writeExtensionServerAgent(
+  String directory,
+  String name,
+  List<int> bytes,
+) async {
+  final file = File(path.join(directory, name));
+  if (!await file.exists() || !listEquals(await file.readAsBytes(), bytes)) {
+    await file.writeAsBytes(bytes, flush: true);
+  }
+  return name;
+}
+
 class MExtensionServerPlatform {
   static const _unavailableBaseUrl = 'http://127.0.0.1:0';
 
@@ -70,6 +85,11 @@ class MExtensionServerPlatform {
   static const _embeddedIosChannel = MethodChannel(
     'com.selxo.mangatan.embedded_mihon',
   );
+
+  /// Lets the server load extensions built with Kotlin 2.4 or newer. See
+  /// tool/extension_server_agent.
+  static const _interfaceCallAgentAsset =
+      'assets/extension_server/mangatan-interface-call-agent.jar';
   static const _launchAttempts = 3;
   static const _embeddedIosLaunchAttempts = 2;
   static Future<void>? _pendingStart;
@@ -535,7 +555,14 @@ class MExtensionServerPlatform {
           : await _allocatePort();
       final baseUrl = 'http://127.0.0.1:$port';
       try {
-        await _launchServer(port, jrePath, serverJarPath);
+        await _launchServer(
+          port,
+          jrePath,
+          serverJarPath,
+          // A custom JRE may lack java.instrument and refuse to start with an
+          // agent. The last attempt goes without.
+          useAgent: attempt < _launchAttempts,
+        );
         final isReady =
             !isDesktop ||
             await _waitForMangatanMihonBridge(baseUrl, generation);
@@ -719,10 +746,16 @@ class MExtensionServerPlatform {
   Future<void> _launchServer(
     int port,
     String jrePath,
-    String serverJarPath,
-  ) async {
+    String serverJarPath, {
+    required bool useAgent,
+  }) async {
     if (Platform.isWindows) {
-      await _startWindowsProcess(port, jrePath, serverJarPath);
+      await _startWindowsProcess(
+        port,
+        jrePath,
+        serverJarPath,
+        useAgent: useAgent,
+      );
     } else if (isDesktop) {
       await MExtensionServer().startServer(
         port,
@@ -734,20 +767,47 @@ class MExtensionServerPlatform {
     }
   }
 
+  /// Puts the agent next to the server JAR and returns its file name, or null
+  /// when that fails: a server without the agent still runs most extensions.
+  ///
+  /// The name is relative to the server's working directory, so that no
+  /// character of the full path can upset the `-javaagent` option.
+  Future<String?> _installInterfaceCallAgent(String serverDirectory) async {
+    try {
+      final asset = await rootBundle.load(_interfaceCallAgentAsset);
+      return await writeExtensionServerAgent(
+        serverDirectory,
+        path.url.basename(_interfaceCallAgentAsset),
+        asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes),
+      );
+    } catch (error) {
+      _log(
+        'Could not install the extension server agent: $error',
+        level: LogLevel.warning,
+      );
+      return null;
+    }
+  }
+
   Future<void> _startWindowsProcess(
     int port,
     String jrePath,
-    String serverJarPath,
-  ) async {
+    String serverJarPath, {
+    required bool useAgent,
+  }) async {
     await _stopWindowsProcess();
+    final serverDirectory = path.dirname(serverJarPath);
+    final agent = useAgent
+        ? await _installInterfaceCallAgent(serverDirectory)
+        : null;
 
     // The upstream plugin currently launches through CreateProcessA. That
     // corrupts non-ASCII paths (for example, a localized OneDrive Documents
     // folder). Dart's Process API uses Windows' Unicode process APIs.
     final process = await Process.start(
       jrePath,
-      ['-jar', serverJarPath, '$port'],
-      workingDirectory: path.dirname(serverJarPath),
+      [if (agent != null) '-javaagent:$agent', '-jar', serverJarPath, '$port'],
+      workingDirectory: serverDirectory,
       runInShell: false,
     );
     _windowsProcess = process;

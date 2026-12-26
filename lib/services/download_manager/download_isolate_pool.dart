@@ -3,14 +3,17 @@ import 'dart:isolate';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart';
+import 'package:http/io_client.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/page.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/http/rhttp/src/model/settings.dart';
 import 'package:mangayomi/services/download_manager/download_retry.dart';
+import 'package:mangayomi/services/download_manager/page_download_failure.dart';
 import 'package:mangayomi/services/download_manager/m3u8/models/download.dart';
 import 'package:mangayomi/services/download_manager/m3u8/models/ts_info.dart';
 import 'package:mangayomi/src/rust/frb_generated.dart';
@@ -477,14 +480,22 @@ void _workerEntryPoint(SendPort mainPort) async {
     ),
   );
 
-  await _runWorker(mainPort, httpClient);
+  await _runWorker(
+    mainPort,
+    httpClient,
+    fallbackClient: IOClient(HttpClient()),
+  );
 }
 
 void _dartHttpWorkerEntryPoint(SendPort mainPort) async {
   await _runWorker(mainPort, Client());
 }
 
-Future<void> _runWorker(SendPort mainPort, Client httpClient) async {
+Future<void> _runWorker(
+  SendPort mainPort,
+  Client httpClient, {
+  Client? fallbackClient,
+}) async {
   // Create the receive port for this worker
   final receivePort = ReceivePort();
 
@@ -500,11 +511,17 @@ Future<void> _runWorker(SendPort mainPort, Client httpClient) async {
     if (message is _WorkerTask) {
       try {
         if (message.type == _TaskType.fileDownload) {
-          await _processFileDownload(
-            message.params as FileDownloadParams,
-            message.replyPort,
-            httpClient,
-          );
+          final params = message.params as FileDownloadParams;
+          if (params.itemType == ItemType.anime) {
+            await _processFileDownload(params, message.replyPort, httpClient);
+          } else {
+            await processPageDownloads(
+              params,
+              message.replyPort,
+              httpClient,
+              fallbackClient: fallbackClient,
+            );
+          }
         } else if (message.type == _TaskType.m3u8Download) {
           await processM3u8Download(
             message.params as M3u8DownloadParams,
@@ -519,14 +536,132 @@ Future<void> _runWorker(SendPort mainPort, Client httpClient) async {
   }
 }
 
-/// Process a file download
+/// Failures in a row after which a chapter's remaining pages are not tried:
+/// by then it is the connection or the site, not a page.
+const _maxFailuresInARow = 3;
+
+/// Download a chapter's pages.
+///
+/// A page that fails does not stop the ones after it, so what is left to
+/// retry is only what is really missing. The failures are reported together
+/// as one [PagesFailedException].
+@visibleForTesting
+Future<void> processPageDownloads(
+  FileDownloadParams params,
+  SendPort replyPort,
+  Client client, {
+  Client? fallbackClient,
+}) async {
+  final total = params.pageUrls.length;
+  final queue = Queue<PageUrl>.from(params.pageUrls);
+  final failures = <PageFailure>[];
+  var completed = 0;
+  var failuresInARow = 0;
+  var gaveUp = false;
+
+  Future<void> worker() async {
+    while (queue.isNotEmpty && !gaveUp) {
+      final pageUrl = queue.removeFirst();
+      try {
+        await downloadPage(pageUrl, client, fallbackClient: fallbackClient);
+        completed++;
+        failuresInARow = 0;
+        replyPort.send(
+          DownloadProgress(pageUrl: pageUrl, completed, total, params.itemType),
+        );
+      } catch (error) {
+        // Only the errors acted on travel as they are: others may hold
+        // something that cannot be sent to another isolate.
+        failures.add(
+          PageFailure.forFile(
+            pageUrl.fileName,
+            error is PageStatusException || error is RateLimitedException
+                ? error
+                : '$error',
+          ),
+        );
+        failuresInARow++;
+        // A site still asking to slow down after all that waiting is not
+        // going to like the next page better.
+        if (queue.isNotEmpty &&
+            (error is RateLimitedException ||
+                failuresInARow >= _maxFailuresInARow)) {
+          gaveUp = true;
+        }
+      }
+    }
+  }
+
+  await Future.wait(
+    List.generate(max(1, params.concurrentDownloads), (_) => worker()),
+  );
+  replyPort.send(
+    failures.isEmpty
+        ? DownloadComplete()
+        : PagesFailedException(failures, gaveUp: gaveUp),
+  );
+}
+
+/// Download one page to its file, adding the extension its bytes call for.
+///
+/// Asks the way the reader does, so that a page that can be read can be
+/// saved: it says it wants an image, a refusal is checked with
+/// [fallbackClient], and a slow transfer may take its time as long as data
+/// keeps coming.
+@visibleForTesting
+Future<void> downloadPage(
+  PageUrl pageUrl,
+  Client client, {
+  Client? fallbackClient,
+}) async {
+  const patience = Duration(seconds: 30);
+  var attempt = 0;
+  final bytes = await _withRetry(
+    () async {
+      attempt++;
+      final request = Request('GET', Uri.parse(pageUrl.url));
+      request.headers['Accept'] =
+          'image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8';
+      request.headers.addAll(pageUrl.headers ?? {});
+      final sender = attempt.isEven ? fallbackClient ?? client : client;
+      final response = await sender.send(request).timeout(patience);
+      if (response.statusCode != 200) {
+        await response.stream.listen((_) {}).cancel();
+        throw RateLimitedException.fromResponse(
+              response.statusCode,
+              response.headers['retry-after'],
+            ) ??
+            PageStatusException(response.statusCode);
+      }
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in response.stream.timeout(patience)) {
+        builder.add(chunk);
+      }
+      if (builder.isEmpty) {
+        throw DownloadPoolException('the site sent an empty page');
+      }
+      return builder.takeBytes();
+    },
+    3,
+    // Once both clients have been told so.
+    giveUp: (error) =>
+        error is PageStatusException && error.isGone && attempt >= 2,
+    unwrap: true,
+  );
+  // fileName has no extension at this point (see download_provider.dart)
+  // - the real one is only knowable now that the bytes are in hand.
+  final targetFile = File(
+    path.setExtension(pageUrl.fileName!, detectImageExtension(bytes)),
+  );
+  await targetFile.writeAsBytes(bytes);
+}
+
+/// Process a video file download
 Future<void> _processFileDownload(
   FileDownloadParams params,
   SendPort replyPort,
   Client client,
 ) async {
-  int completed = 0;
-  final total = params.pageUrls.length;
   final queue = Queue<PageUrl>.from(params.pageUrls);
   final List<Future<void>> activeTasks = [];
 
@@ -536,19 +671,6 @@ Future<void> _processFileDownload(
           activeTasks.length < params.concurrentDownloads) {
         final pageUrl = queue.removeFirst();
         final task = downloadFile(pageUrl, client, params.itemType, replyPort)
-            .then((_) {
-              if (params.itemType != ItemType.anime) {
-                completed++;
-                replyPort.send(
-                  DownloadProgress(
-                    pageUrl: pageUrl,
-                    completed,
-                    total,
-                    params.itemType,
-                  ),
-                );
-              }
-            })
             .catchError((error) {
               replyPort.send(
                 DownloadPoolException(
@@ -584,29 +706,7 @@ Future<void> downloadFile(
 ) async {
   try {
     if (itemType != ItemType.anime) {
-      final response = await _withRetry(() async {
-        final response = await client
-            .get(Uri.parse(pageUrl.url), headers: pageUrl.headers)
-            .timeout(const Duration(seconds: 30));
-        final limited = RateLimitedException.fromResponse(
-          response.statusCode,
-          response.headers['retry-after'],
-        );
-        if (limited != null) throw limited;
-        return response;
-      }, 3);
-      if (response.statusCode != 200) {
-        throw DownloadPoolException(
-          'Failed to download file: ${pageUrl.fileName!}',
-        );
-      }
-
-      final bytes = response.bodyBytes;
-      final realExt = detectImageExtension(bytes);
-      // fileName has no extension at this point (see download_provider.dart)
-      // - the real one is only knowable now that the bytes are in hand.
-      final targetFile = File(path.setExtension(pageUrl.fileName!, realExt));
-      await targetFile.writeAsBytes(bytes);
+      await downloadPage(pageUrl, client);
     } else {
       // Retain bytes between attempts only when the server supplies a validator.
       // If it ignores Range/If-Range, restart instead of appending a full body.
@@ -971,7 +1071,15 @@ Uint8List _aesDecrypt(
 /// 429 got all three within a second and the download failed (#1087). A
 /// server asking to slow down gets [rateLimitedAttempts] and the wait it
 /// asked for.
-Future<T> _withRetry<T>(Future<T> Function() operation, int maxRetries) async {
+///
+/// [giveUp] ends it early for a failure that another attempt cannot fix.
+/// With [unwrap] the last failure is thrown as it is.
+Future<T> _withRetry<T>(
+  Future<T> Function() operation,
+  int maxRetries, {
+  bool Function(Object error)? giveUp,
+  bool unwrap = false,
+}) async {
   int attempts = 0;
   while (true) {
     try {
@@ -982,7 +1090,8 @@ Future<T> _withRetry<T>(Future<T> Function() operation, int maxRetries) async {
       final allowed = limited != null
           ? max(maxRetries, rateLimitedAttempts)
           : maxRetries;
-      if (attempts >= allowed) {
+      if (attempts >= allowed || (giveUp?.call(e) ?? false)) {
+        if (unwrap) rethrow;
         throw DownloadPoolException(
           'Operation failed after $attempts attempts',
           e,

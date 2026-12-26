@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:mangayomi/services/hoshidicts/dictionary_storage.dart';
 import 'package:mangayomi/services/hoshidicts/hoshidicts_backend.dart';
+import 'package:mangayomi/services/hoshidicts/yomitan_kanji_dictionary.dart';
 import 'package:mangayomi/services/mining/mining_preferences.dart';
 import 'package:path/path.dart' as p;
 
@@ -47,6 +48,9 @@ bool hasNewerDictionaryRevision(String? current, String? latest) {
   }
   return false;
 }
+
+/// Bytes received so far, and the full size when the server gives one.
+typedef DictionaryDownloadProgress = void Function(int received, int? total);
 
 class DictionaryUpdateService {
   DictionaryUpdateService({
@@ -115,7 +119,94 @@ class DictionaryUpdateService {
     }
   }
 
-  Future<InstalledDictionary> apply(DictionaryUpdateInfo update) async {
+  /// Downloads the dictionary at [url] and imports it as a new one.
+  ///
+  /// The files are prepared in [stagingName] beside the installed
+  /// dictionaries and moved into place when complete, so an install cut short
+  /// leaves no half-imported dictionary, and the next one clears its remains.
+  Future<InstalledDictionary> installNew(
+    Uri url, {
+    required String stagingName,
+    bool lowRam = false,
+    DictionaryDownloadProgress? onProgress,
+    void Function()? onDownloaded,
+  }) async {
+    final root = await _storage.rootDirectory;
+    final stagingRoot = Directory(p.join(root.path, stagingName));
+    if (await stagingRoot.exists()) await stagingRoot.delete(recursive: true);
+    try {
+      final (imported, importedDirectory) = await _downloadAndImport(
+        url,
+        stagingRoot,
+        lowRam: lowRam,
+        onProgress: onProgress,
+        onDownloaded: onDownloaded,
+      );
+      final name = imported.title;
+      final target = Directory(p.join(root.path, name));
+      final installedBefore = [
+        for (final dictionary in await _storage.installed(root: root))
+          dictionary.name,
+      ];
+      if (installedBefore.contains(name)) {
+        throw StateError('$name is already installed.');
+      }
+      // Only the remains of an import that never finished can be here.
+      if (await target.exists()) await target.delete(recursive: true);
+      await importedDirectory.rename(target.path);
+      await _storage.recordImport(
+        name: name,
+        termCount: imported.termCount,
+        frequencyCount: imported.freqCount,
+        pitchCount: imported.pitchCount,
+        kanjiCount: imported.kanjiCount,
+        root: root,
+      );
+      final profile = await MiningPreferences.getActiveDictionaryProfile();
+      await MiningPreferences.updateDictionaryProfile(
+        profile.withInstalledDictionary(name, installedBefore: installedBefore),
+      );
+      await _backend.reloadFromStorage();
+      return (await _storage.installed(root: root))
+          .firstWhere((dictionary) => dictionary.name == name);
+    } finally {
+      if (await stagingRoot.exists()) {
+        await stagingRoot.delete(recursive: true);
+      }
+    }
+  }
+
+  Future<(DictionaryImportResult, Directory)> _downloadAndImport(
+    Uri url,
+    Directory stagingRoot, {
+    bool lowRam = false,
+    DictionaryDownloadProgress? onProgress,
+    void Function()? onDownloaded,
+  }) async {
+    final importRoot = Directory(p.join(stagingRoot.path, 'import'));
+    final archive = File(p.join(stagingRoot.path, 'dictionary.zip'));
+    await importRoot.create(recursive: true);
+    await _download(url, archive, onProgress: onProgress);
+    onDownloaded?.call();
+    final imported = await _backend.importDictionary(
+      zipPath: archive.path,
+      outputDir: importRoot.path,
+      lowRam: lowRam,
+    );
+    if (!imported.success) throw StateError(imported.errors.join('\n'));
+    final directory = Directory(p.join(importRoot.path, imported.title));
+    if (!await directory.exists()) {
+      throw StateError('The downloaded dictionary did not produce data files.');
+    }
+    return (imported, directory);
+  }
+
+  Future<InstalledDictionary> apply(
+    DictionaryUpdateInfo update, {
+    bool lowRam = false,
+    DictionaryDownloadProgress? onProgress,
+    void Function()? onDownloaded,
+  }) async {
     final downloadUrl =
         update.latestDownloadUrl ?? update.dictionary.downloadUrl;
     if (downloadUrl == null || downloadUrl.trim().isEmpty) {
@@ -130,28 +221,21 @@ class DictionaryUpdateService {
         '.dictionary-update-${DateTime.now().microsecondsSinceEpoch}',
       ),
     );
-    final importRoot = Directory(p.join(stagingRoot.path, 'import'));
-    final archive = File(p.join(stagingRoot.path, 'dictionary.zip'));
     final backup = Directory(p.join(stagingRoot.path, 'backup'));
     final target = Directory(p.join(root.path, update.dictionary.name));
-    await importRoot.create(recursive: true);
     try {
-      await _download(Uri.parse(downloadUrl), archive);
-      final imported = await _backend.importDictionary(
-        zipPath: archive.path,
-        outputDir: importRoot.path,
+      final (imported, importedDirectory) = await _downloadAndImport(
+        Uri.parse(downloadUrl),
+        stagingRoot,
+        lowRam: lowRam,
+        onProgress: onProgress,
+        onDownloaded: onDownloaded,
       );
-      if (!imported.success) {
-        throw StateError(imported.errors.join('\n'));
-      }
-      final importedDirectory = Directory(
-        p.join(importRoot.path, imported.title),
-      );
-      if (!await importedDirectory.exists()) {
-        throw StateError('The updated dictionary did not produce data files.');
-      }
-      if (await target.exists()) await target.rename(backup.path);
+      // Windows cannot move files that are mapped for lookup. Both outcomes
+      // below load the dictionaries again.
+      await _backend.rebuildQuery(termPaths: const []);
       try {
+        if (await target.exists()) await target.rename(backup.path);
         await importedDirectory.rename(target.path);
         await _storage.recordImport(
           name: update.dictionary.name,
@@ -166,8 +250,10 @@ class DictionaryUpdateService {
           (dictionary) => dictionary.name == update.dictionary.name,
         );
       } catch (_) {
-        if (await target.exists()) await target.delete(recursive: true);
-        if (await backup.exists()) await backup.rename(target.path);
+        if (await backup.exists()) {
+          if (await target.exists()) await target.delete(recursive: true);
+          await backup.rename(target.path);
+        }
         await _storage.recordImport(
           name: update.dictionary.name,
           termCount: update.dictionary.hasTerms ? BigInt.one : BigInt.zero,
@@ -228,7 +314,11 @@ class DictionaryUpdateService {
     return results;
   }
 
-  Future<void> _download(Uri uri, File destination) async {
+  Future<void> _download(
+    Uri uri,
+    File destination, {
+    DictionaryDownloadProgress? onProgress,
+  }) async {
     final request = http.Request('GET', uri);
     final response = await _client
         .send(request)
@@ -242,7 +332,15 @@ class DictionaryUpdateService {
     }
     final sink = destination.openWrite();
     try {
-      await sink.addStream(response.stream);
+      var received = 0;
+      // A transfer that stalls would otherwise hang the import for good.
+      await sink.addStream(
+        response.stream.timeout(const Duration(minutes: 1)).map((chunk) {
+          received += chunk.length;
+          onProgress?.call(received, response.contentLength);
+          return chunk;
+        }),
+      );
     } finally {
       await sink.close();
     }

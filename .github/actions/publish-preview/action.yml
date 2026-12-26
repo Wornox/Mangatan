@@ -1,0 +1,36 @@
+name: Publish a test build
+description: >-
+  Puts a build of this run on the public "preview" pre-release, where the
+  Mangatan Builds app and a phone get it without a GitHub account. Expects a
+  checkout with tool/preview.
+
+inputs:
+  platform:
+    description: windows or android.
+    required: true
+  artifact-id:
+    description: Artifact of this run, uploaded without zipping.
+    required: true
+  token:
+    description: Token that may write releases.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+        ARTIFACT: ${{ inputs.artifact-id }}
+        PLATFORM: ${{ inputs.platform }}
+        PR: ${{ github.event.pull_request.number }}
+        SHA: ${{ github.sha }}
+        RUN_ID: ${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        script="$GITHUB_WORKSPACE/tool/preview/publish.py"
+        mkdir "$RUNNER_TEMP/publish"
+        cd "$RUNNER_TEMP/publish"
+        gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > build.file
+        python3 "$script" "$PLATFORM" build.file
