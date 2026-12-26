@@ -1,7 +1,8 @@
 name: Preview
 
 # An installable Android arm64 APK and a Windows x64 zip for every pull request
-# into the work branch.
+# into the work branch. The newest of each is also on the public "preview"
+# pre-release, where tool/preview/Mangatan-Preview.cmd gets it from.
 on:
   pull_request:
     branches:
@@ -20,6 +21,8 @@ jobs:
     # Pull requests from other repositories get no signing key.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     # A running build is never cancelled; a newer push waits for it. Per job, so
     # that Android does not wait for the slower Windows build.
     concurrency:
@@ -78,6 +81,8 @@ jobs:
     name: Windows preview zip
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2022
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     concurrency:
       group: preview-windows-${{ github.event.pull_request.number }}
       cancel-in-progress: false
@@ -120,3 +125,59 @@ jobs:
             echo
             echo "Unpack it into a new folder and run mangayomi.exe. It uses the same library as the Mangatan Sync on this PC."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-android:
+    name: Publish the Android preview
+    needs: android
+    runs-on: ubuntu-24.04
+    # Only these jobs may write, and they run no code of the app.
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: preview-publish-android
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview
+      - uses: ./.github/actions/publish-preview
+        with:
+          artifact-id: ${{ needs.android.outputs.artifact }}
+          asset: Mangatan-android-arm64.apk
+          info: android.txt
+          token: ${{ github.token }}
+
+  publish-windows:
+    name: Publish the Windows preview
+    needs: windows
+    runs-on: ubuntu-24.04
+    # Only these jobs may write, and they run no code of the app.
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: preview-publish-windows
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview
+      - uses: ./.github/actions/publish-preview
+        with:
+          artifact-id: ${{ needs.windows.outputs.artifact }}
+          asset: Mangatan-windows-x64.zip
+          info: windows.txt
+          token: ${{ github.token }}
+      # From this checkout, which gives it the line endings Windows needs.
+      - name: Publish the launcher
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload preview tool/preview/Mangatan-Preview.cmd --clobber
