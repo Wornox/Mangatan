@@ -3141,6 +3141,9 @@ class AppLocalizationsTh extends AppLocalizations {
       'เกิดข้อผิดพลาด: ไม่มีหน้าที่พร้อมใช้งาน';
 
   @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
+
+  @override
   String get app_ui_scale => 'สเกลอินเทอร์เฟซ';
 
   @override
