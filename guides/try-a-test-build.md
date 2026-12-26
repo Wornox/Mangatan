@@ -1,7 +1,7 @@
 # Try a test build
 
-Every pull request into the work branch, and every merge, builds the app for
-Windows and Android. The newest 15 builds of each are on the public
+Every pull request into the work branch builds the app for Windows. Every merge
+builds it for Windows and Android. The newest 15 builds of each are on the public
 [test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview).
 They are unfinished work. On Android, make a backup in the app before you try
 one, because it replaces the installed app.
@@ -37,6 +37,8 @@ pick. It needs Windows 10 or 11 and nothing else.
   `%LOCALAPPDATA%\MangatanPreview`.
 
 ## Android
+
+Android builds hold merged work only, not single pull requests.
 
 1. On the phone, open the
    [test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview)
