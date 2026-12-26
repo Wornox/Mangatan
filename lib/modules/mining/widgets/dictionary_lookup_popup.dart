@@ -694,8 +694,7 @@ class _DictionaryPopupOverlayHostState
         profile: profile,
         onMatchChanged: onMatchChanged,
         onHoverChanged: onHoverChanged,
-        // The panel translates into English.
-        sentence: profile.languageCode == 'en' ? null : sentence?.trim(),
+        sentence: sentence?.trim(),
       );
       _dismissed = completer;
       _visible = true;
@@ -830,7 +829,10 @@ class _DictionaryPopupOverlayHostState
   ) {
     final sentence = request.sentence ?? '';
     final profile = request.profile;
-    final translating = _translating && profile != null;
+    final language = sentence.isEmpty || profile == null
+        ? null
+        : sentenceSourceLanguage(sentence, profile.languageCode);
+    final translating = _translating && language != null;
     final l10n = l10nLocalizations(context);
     return Column(
       children: [
@@ -844,7 +846,7 @@ class _DictionaryPopupOverlayHostState
                 SentenceTranslationPanel(
                   key: ValueKey(sentence),
                   sentence: sentence,
-                  language: profile.languageCode,
+                  language: language,
                   lookup: (text) => DictionaryReadFacade.instance.lookup(
                     text,
                     maxResults: sentenceLookupMaxResults,
@@ -866,7 +868,7 @@ class _DictionaryPopupOverlayHostState
             ],
           ),
         ),
-        if (sentence.isNotEmpty && profile != null && l10n != null)
+        if (language != null && l10n != null)
           SizedBox(
             width: double.infinity,
             child: TextButton.icon(

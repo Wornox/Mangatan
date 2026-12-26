@@ -62,6 +62,23 @@ class SentenceTranslator {
   }
 }
 
+final _kana = RegExp(r'[ぁ-ゖァ-ヺ]');
+final _nonLatinLetter = RegExp(r'(?!\p{Script=Latin})\p{L}', unicode: true);
+
+/// The language to translate [sentence] from, or null when it is English
+/// already.
+///
+/// The text decides before [profileLanguage]: a Japanese book from a source
+/// marked as English is read with an English profile.
+String? sentenceSourceLanguage(String sentence, String profileLanguage) {
+  if (_kana.hasMatch(sentence)) return 'ja';
+  final profile = profileLanguage.trim().toLowerCase();
+  final base = profile.split(RegExp('[-_]')).first;
+  if (base.isEmpty) return 'auto';
+  if (base != 'en') return profile;
+  return _nonLatinLetter.hasMatch(sentence) ? 'auto' : null;
+}
+
 /// One word of a sentence, as the dictionary explains it.
 class SentenceWord {
   const SentenceWord({

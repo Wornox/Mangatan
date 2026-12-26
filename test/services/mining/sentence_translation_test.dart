@@ -76,6 +76,18 @@ HoshiLookupResult _result(
 );
 
 void main() {
+  test('the text decides its language before the profile does', () {
+    expect(sentenceSourceLanguage('あ、山井ちゃん!', 'en'), 'ja');
+    expect(sentenceSourceLanguage('あ、山井ちゃん!', 'ja'), 'ja');
+    expect(sentenceSourceLanguage('無駄', 'ja'), 'ja');
+    expect(sentenceSourceLanguage('無駄', 'en'), 'auto');
+    expect(sentenceSourceLanguage('你好', 'zh'), 'zh');
+    expect(sentenceSourceLanguage('Hola', 'es'), 'es');
+    expect(sentenceSourceLanguage('Hola', ''), 'auto');
+    expect(sentenceSourceLanguage('Good morning!', 'en'), isNull);
+    expect(sentenceSourceLanguage('Good morning!', 'en-US'), isNull);
+  });
+
   final dictionary = [
     _result('昨日', [
       ('★', _glossary('noun', ['yesterday'])),

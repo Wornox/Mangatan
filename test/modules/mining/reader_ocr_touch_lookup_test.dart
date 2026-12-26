@@ -225,6 +225,15 @@ void main() {
     await tap(tester, _centerText);
     expect(DictionaryLookupPopup.isActive, isFalse);
 
+    // Japanese text can be translated under an English profile too: a source
+    // marked as English needs one before its pages are read at all.
+    await tester.runAsync(() => MiningPreferences.setDictionaryLanguage('en'));
+    await tap(tester, _centerText);
+    expect(DictionaryLookupPopup.isActive, isTrue);
+    expect(find.text('Translate whole sentence'), findsOneWidget);
+    await tap(tester, _centerText);
+    await tester.runAsync(() => MiningPreferences.setDictionaryLanguage('ja'));
+
     // With lookup on hover, a mouse click only copies.
     copies = 0;
     ReaderOcrState.lookupOnHover.value = true;

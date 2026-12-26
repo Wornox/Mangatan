@@ -49,7 +49,8 @@ come from your installed dictionary and also work offline.
 - Names are usually not in the dictionary, so they can be split into single
   characters or left out.
 - The word list shows a word's usual meanings, not the one meant here.
-- The button is there for manga pages and recognized video text.
+- The button is there for manga pages and recognized video text. Text that is
+  already English has none.
 
 ## If it does not work
 
