@@ -43,87 +43,17 @@ jobs:
   windows:
     name: Windows x64 zip
     runs-on: windows-2022
-    env:
-      CARGO_BUILD_JOBS: 2
-      CARGOKIT_CACHE_ROOT: 'C:\ck'
-      CMAKE_BUILD_PARALLEL_LEVEL: 2
-      CMAKE_TOOLCHAIN_FILE: 'C:\ck\libarchive-windows.cmake'
-      PUB_CACHE: 'C:\pub-cache'
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           submodules: recursive
 
-      # flutter-action extracts the Windows SDK with unzip in Git Bash.
-      - name: Ensure unzip is available for Flutter
-        shell: bash
-        run: |
-          if ! command -v unzip >/dev/null 2>&1; then
-            choco install unzip --yes --no-progress
-          fi
-
-      - uses: subosito/flutter-action@v2.23.0
-        with:
-          flutter-version: "3.50.0"
-
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
-
-      - name: Copy workspace to short path
-        shell: pwsh
-        run: |
-          robocopy "$env:GITHUB_WORKSPACE" 'C:\m' /MIR /XD .git .dart_tool | Out-Host
-          if ($LASTEXITCODE -le 7) { exit 0 }
-          exit $LASTEXITCODE
-
-      - name: Install dependencies
-        working-directory: C:\m
-        run: flutter pub get
-
-      - name: Prebuild Windows Rust library
-        working-directory: C:\m
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path $env:CARGOKIT_CACHE_ROOT | Out-Null
-          Set-Content `
-            -LiteralPath $env:CMAKE_TOOLCHAIN_FILE `
-            -Value 'set(POSIX_REGEX_LIB LIBC CACHE STRING "" FORCE)'
-
-          $sourceDir = (Resolve-Path '.').Path.Replace('\', '/')
-          $sourceBytes = [Text.Encoding]::UTF8.GetBytes($sourceDir)
-          $hashBytes = [Security.Cryptography.MD5]::HashData($sourceBytes)
-          $projectHash = [Convert]::ToHexString($hashBytes).ToLowerInvariant()
-          $targetDir = Join-Path $env:CARGOKIT_CACHE_ROOT $projectHash.Substring(0, 8)
-
-          rustup run stable cargo build `
-            --manifest-path rust/Cargo.toml `
-            --package rust_lib_mangayomi `
-            --release `
-            --target x86_64-pc-windows-msvc `
-            --target-dir $targetDir
-
-      - name: Build Windows app
-        working-directory: C:\m
-        run: dart run inno_bundle:build --release --no-installer
-
-      - name: Zip
-        working-directory: C:\m
-        shell: pwsh
-        run: |
-          # The Visual C++ runtime, so the zip runs on a PC without it.
-          # Named one by one: System32 also holds debug builds of these.
-          foreach ($dll in 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
-              'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll',
-              'vcruntime140.dll', 'vcruntime140_1.dll') {
-            Copy-Item "$env:SystemRoot\System32\$dll" 'build/windows/x64/runner/Release/'
-          }
-          Compress-Archive -Path 'build/windows/x64/runner/Release/*' `
-            -DestinationPath "$env:GITHUB_WORKSPACE\Mangatan-windows-x64.zip"
+      - uses: ./.github/actions/build-windows
+        id: build
 
       - uses: actions/upload-artifact@v7
         with:
           name: Mangatan-windows-x64
-          path: Mangatan-windows-x64.zip
+          path: ${{ steps.build.outputs.zip }}
           if-no-files-found: error

@@ -1,7 +1,7 @@
-name: Android preview
+name: Preview
 
-# An installable Android arm64 APK for every pull request into the work branch.
-# The Windows build runs in "Device builds", after the merge.
+# An installable Android arm64 APK and a Windows x64 zip for every pull request
+# into the work branch.
 on:
   pull_request:
     branches:
@@ -14,17 +14,17 @@ on:
 permissions:
   contents: read
 
-# A running build is never cancelled; a newer push waits for it.
-concurrency:
-  group: android-preview-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
   android:
     name: Android preview APK
     # Pull requests from other repositories get no signing key.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
+    # A running build is never cancelled; a newer push waits for it. Per job, so
+    # that Android does not wait for the slower Windows build.
+    concurrency:
+      group: preview-android-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,4 +72,51 @@ jobs:
             else
               echo "Signed with a throwaway key: it cannot update the installed app."
             fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    name: Windows preview zip
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2022
+    concurrency:
+      group: preview-windows-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: ./.github/actions/build-windows
+        id: build
+
+      - name: Name the zip after the pull request
+        id: zip
+        shell: bash
+        env:
+          ZIP: ${{ steps.build.outputs.zip }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          build=$(sed -n 's/^version: .*+\([0-9]*\).*/\1/p' pubspec.yaml)
+          file="Mangatan-windows-pr$NUMBER-build$build-run$GITHUB_RUN_NUMBER.zip"
+          mv "$ZIP" "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        id: upload
+        with:
+          path: ${{ steps.zip.outputs.file }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Link the zip
+        shell: bash
+        env:
+          FILE: ${{ steps.zip.outputs.file }}
+          URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          {
+            echo "### [Download $FILE]($URL)"
+            echo
+            echo "Unpack it into a new folder and run mangayomi.exe. It uses the same library as the Mangatan Sync on this PC."
           } >> "$GITHUB_STEP_SUMMARY"
