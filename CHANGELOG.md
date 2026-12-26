@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed chapter downloads that failed on a single page although the chapter
+  could be read online. The other pages are now saved, expired page addresses
+  are renewed, and a last page the site does not have no longer blocks the
+  chapter. The error message names the page and the reason.
+
 ## 1.3.5+227 - 2026-12-21
 
 - Added a second subtitle track at the top of the video with an optional
