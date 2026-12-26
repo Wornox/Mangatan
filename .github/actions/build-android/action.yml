@@ -102,6 +102,10 @@ runs:
           echo "keyAlias=mangatan"
         } > android/key.properties
 
+    # TEMPORARY: find what a new build number changes for R8.
+    - shell: bash
+      run: mkdir -p ~/.gradle && echo 'org.gradle.caching.debug=true' >> ~/.gradle/gradle.properties
+
     - name: Build release APK
       shell: bash
       run: flutter build apk --release --target-platform android-arm64 --no-pub
