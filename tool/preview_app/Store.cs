@@ -106,9 +106,9 @@ namespace MangatanBuilds
         }
 
         /// <summary>The published list, plus builds still on this PC that left it.</summary>
-        public async Task<List<Build>> Fetch()
+        public async Task<List<Build>> Fetch(Action<string> waiting)
         {
-            var text = File.Exists(_source) ? File.ReadAllText(_source) : await FetchText();
+            var text = File.Exists(_source) ? File.ReadAllText(_source) : await FetchText(waiting);
             var builds = Parse(text);
             var known = new HashSet<long>(builds.Select(b => b.run));
             builds.AddRange(Saved().Where(b => !known.Contains(b.run) && Has(b)));
@@ -117,22 +117,33 @@ namespace MangatanBuilds
             return Sort(builds);
         }
 
-        private async Task<string> FetchText()
+        private async Task<string> FetchText(Action<string> waiting)
         {
-            // The file is missing for a moment while a new build is published.
+            // Publishing a build replaces the file, and until that is done the page
+            // answers 404. The copy is replaced at another time, so one of the two
+            // is there. Several builds can be published in a row, so keep asking.
+            var addresses = new[] { _source, _source.Replace("builds.json", "builds-copy.json") };
+            var end = DateTime.UtcNow.AddSeconds(40);
             for (var attempt = 1; ; attempt++)
             {
                 try
                 {
-                    using (var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
-                    using (var answer = await Http.GetAsync(_source, stop.Token))
+                    using (var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
+                    using (var answer = await Http.GetAsync(addresses[(attempt + 1) % 2], stop.Token))
                     {
-                        answer.EnsureSuccessStatusCode();
-                        return await answer.Content.ReadAsStringAsync();
+                        if (answer.IsSuccessStatusCode) return await answer.Content.ReadAsStringAsync();
+                        if (DateTime.UtcNow >= end)
+                            throw new IOException($"GitHub answered {(int)answer.StatusCode} {answer.ReasonPhrase}.");
                     }
                 }
-                catch (HttpRequestException) when (attempt < 3) { }
-                await Task.Delay(1500);
+                // Without a connection there is nothing to wait for.
+                catch (HttpRequestException) when (attempt < 4) { }
+                catch (OperationCanceledException)
+                {
+                    if (attempt >= 3) throw new IOException("GitHub did not answer in time.");
+                }
+                if (attempt == 2) waiting("Still looking. A new build may be on its way to the page...");
+                await Task.Delay(attempt < 2 ? 300 : 2000);
             }
         }
 

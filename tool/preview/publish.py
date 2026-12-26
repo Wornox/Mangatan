@@ -22,6 +22,9 @@ import zipfile
 TAG = "preview"
 KEEP = 15
 LIST = "builds.json"
+# The page has no file for a moment while it is replaced. The app then reads this
+# one, which is replaced later.
+COPY = "builds-copy.json"
 NAMES = {
     "windows": "Mangatan-windows-build{build}-{source}-{run}.zip",
     "android": "Mangatan-android-build{build}-{source}-{run}.apk",
@@ -169,6 +172,10 @@ def publish(platform, path, repo, sha, run, pr, build, words, date):
             time.sleep(6 + 5 * attempt % 7)
             now = read_list()
             if any(b["run"] == run and platform in b for b in now):
+                with open(COPY, "w", encoding="utf-8") as f:
+                    json.dump({"builds": now}, f, ensure_ascii=False, indent=1)
+                # Failing here only means that another job is writing a newer one.
+                gh("release", "upload", TAG, COPY, "--clobber", check=False)
                 with open("page.md", "w", encoding="utf-8") as f:
                     f.write(page_text(now, repo))
                 gh("release", "edit", TAG, "--title", "Test builds", "--notes-file", "page.md")

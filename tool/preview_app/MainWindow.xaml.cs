@@ -35,7 +35,7 @@ namespace MangatanBuilds
             ListNote.Text = "Looking for builds...";
             try
             {
-                _builds = await _store.Fetch();
+                _builds = await _store.Fetch(text => ListNote.Text = text);
                 _online = true;
                 ListNote.Text = _builds.Count == 0 ? "No builds have been published yet." : "Newest first.";
             }
@@ -43,9 +43,11 @@ namespace MangatanBuilds
             {
                 _builds = _store.Offline();
                 _online = false;
-                ListNote.Text = _builds.Count == 0
+                // The innermost message is the one that names the cause.
+                ListNote.Text = (_builds.Count == 0
                     ? "Could not get the list. Check the connection, then press Refresh."
-                    : "Could not get the list. These builds are on this PC and still start.";
+                    : "Could not get the list. These builds are on this PC and still start.")
+                    + "\n\nReason: " + e.GetBaseException().Message;
             }
             RefreshButton.IsEnabled = true;
             ShowList(Selected?.run ?? _builds.FirstOrDefault()?.run ?? 0);
