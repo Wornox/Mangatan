@@ -2,6 +2,8 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <string>
+
 #include "flutter_window.h"
 #include "utils.h"
 #include "app_links/app_links_plugin_c_api.h"
@@ -11,10 +13,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   auto command_line_arguments = GetCommandLineArguments();
   // app_links reports success even for an unrecognized path when another
   // window exists. If forwarding a file fails, launch it with its own argv.
+  const bool preview = IsPreviewBuild();
+  // A test build that starts itself again must not hand over to the window
+  // that is still closing.
+  const bool restarted = preview && command_line_arguments.size() == 1 &&
+                         command_line_arguments.front() == "--restarted";
   const bool file = command_line_arguments.size() == 1 &&
                     IsShellFilePath(command_line_arguments.front());
-  if (file ? ForwardFileToInstance(command_line_arguments.front())
-           : SendAppLinkToInstance()) {
+  if (restarted) {
+    command_line_arguments.clear();
+  } else if (file ? ForwardFileToInstance(command_line_arguments.front())
+                  : SendAppLinkToInstance()) {
     return EXIT_SUCCESS;
   }
 
@@ -35,7 +44,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"Mangatan Sync", origin, size)) {
+  std::wstring title = L"Mangatan Sync";
+  if (preview) {
+    title += L" Preview " + std::to_wstring(FLUTTER_VERSION_BUILD);
+  }
+  if (!window.Create(title, origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

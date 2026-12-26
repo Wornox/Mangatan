@@ -103,6 +103,8 @@ import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/utils/startup_error_hint.dart';
 export 'package:mangayomi/services/discord_rpc.dart' show discordRpc;
 import 'package:mangayomi/services/perf/startup_trace.dart';
+import 'package:mangayomi/services/preview_library_copy.dart';
+import 'package:mangayomi/services/preview_profile.dart';
 
 bool _didMountApplication = false;
 final _playerStorageReady = Completer<void>();
@@ -138,6 +140,11 @@ void main(List<String> args) async {
     WidgetsFlutterBinding.ensureInitialized();
     StartupTrace.mark('bindings');
     _registerBundledLibraryLicenses();
+    if (isPreviewBuild) {
+      // Before anything looks for a folder of the app.
+      await PreviewProfile.ofThisUser().open();
+      applyPreviewProfile();
+    }
 
     // Cap the decoded image cache so a large library grid can't fill the
     // default 100 MB ceiling with full-resolution covers and OOM constrained
@@ -188,7 +195,8 @@ void main(List<String> args) async {
       await WindowGeometryStore.restore();
     }
     StartupTrace.mark('window');
-    if (Platform.isWindows || Platform.isLinux) {
+    // Links keep opening in the installed app, not in a test build.
+    if ((Platform.isWindows || Platform.isLinux) && !isPreviewBuild) {
       try {
         registerPersistentProtocolHandler("mangayomi");
       } catch (error, stackTrace) {
@@ -225,6 +233,9 @@ void main(List<String> args) async {
     Object? startupError;
     try {
       isar = await storage.initDB(null, inspector: kDebugMode);
+      if (isPreviewBuild) {
+        await cleanPreviewLibrary(isar, PreviewProfile.ofThisUser().library);
+      }
     } catch (e, st) {
       AppLogger.log('DB init failed: $e\n$st', logLevel: LogLevel.error);
       startupError = e;
@@ -355,7 +366,7 @@ Future<void> _postLaunchInit(StorageProvider storage) async {
   // each open the database. Warming them before runApp can consume the iOS
   // launch-watchdog window without presenting a frame.
   StartupTrace.mark('post_launch');
-  if (Platform.isWindows && kReleaseMode) {
+  if (Platform.isWindows && kReleaseMode && !isPreviewBuild) {
     try {
       WindowsProtocolHandler().registerVideoPlayer();
     } catch (error) {

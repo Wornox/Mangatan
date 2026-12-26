@@ -7,6 +7,7 @@ import 'package:mangayomi/models/sync_preference.dart';
 import 'package:mangayomi/providers/sync_progress_provider.dart';
 import 'package:mangayomi/providers/sync_providers.dart';
 import 'package:mangayomi_sync/mangayomi_sync.dart';
+import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/services/sync_server.dart';
 import 'package:mangayomi/services/sync_host/sync_host_providers.dart';
 import 'package:mangayomi/services/sync_host/sync_host_service.dart';
@@ -92,7 +93,7 @@ class SyncHostController extends Notifier<SyncHostState> {
   }
 
   Future<void> start() async {
-    if (_service != null || state.busy) return;
+    if (_service != null || state.busy || isPreviewBuild) return;
     state = state.copyWith(busy: true, clearError: true);
     try {
       final engine = await ref.read(syncHostEngineProvider.future);

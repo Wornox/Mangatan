@@ -13,6 +13,7 @@ import 'package:mangayomi/modules/browse/browse_screen.dart';
 import 'package:mangayomi/modules/browse/providers/browse_initial_tab_provider.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/more/data_and_storage/widgets/unified_restore.dart';
+import 'package:mangayomi/modules/more/preview/copy_library_dialog.dart';
 import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/modules/onboarding/providers/onboarding_state_provider.dart';
@@ -21,6 +22,7 @@ import 'package:mangayomi/modules/widgets/tv_pill.dart';
 import 'package:mangayomi/utils/local_directory_access.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
+import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/router/router.dart';
 import 'package:mangayomi/utils/extensions/build_context_extensions.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
@@ -696,6 +698,14 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
         icon: const Icon(Icons.settings_backup_restore, size: 20),
         label: Text(l10n.onboarding_restore),
       ),
+      if (isPreviewBuild) ...[
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => showCopyLibraryDialog(context),
+          icon: const Icon(Icons.copy, size: 20),
+          label: const Text(copyLibraryTitle),
+        ),
+      ],
     ],
     _Step.navigation => [
       _ChoiceRow<bool>(
