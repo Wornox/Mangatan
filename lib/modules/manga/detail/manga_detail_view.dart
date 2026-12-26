@@ -2145,13 +2145,12 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
   }
 
   Widget _action() {
-    return StreamBuilder(
-      stream: trackRepository.watchAllWithSyncId(),
-      builder: (context, snapshot) {
-        final entries = snapshot.data ?? const <TrackPreference>[];
-        if (entries.isEmpty) return const SizedBox.shrink();
-        return Expanded(
-          child: StreamBuilder(
+    return Expanded(
+      child: StreamBuilder(
+        stream: trackRepository.watchAllWithSyncId(),
+        builder: (context, snapshot) {
+          final entries = snapshot.data ?? const <TrackPreference>[];
+          return StreamBuilder(
             stream: trackRepository.watchByMangaId(widget.manga!.id!),
             builder: (context, snapshot) {
               final count = snapshot.data?.length ?? 0;
@@ -2167,9 +2166,9 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                 onPressed: () => _trackingDraggableMenu(entries),
               );
             },
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 

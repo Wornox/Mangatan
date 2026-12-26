@@ -465,17 +465,15 @@ class _MangaInfoHeaderState extends ConsumerState<MangaInfoHeader> {
     );
   }
 
-  /// Tracker button
+  /// Tracker button. Shown even with no tracker set up on this device, so it
+  /// can be found; tapping it then opens the tracking settings.
   Widget _action() {
-    return StreamBuilder(
-      stream: trackRepository.watchAllWithSyncId(),
-      builder: (context, snapshot) {
-        List<TrackPreference>? entries = snapshot.hasData ? snapshot.data! : [];
-        if (entries.isEmpty) {
-          return SizedBox.shrink();
-        }
-        return Expanded(
-          child: StreamBuilder(
+    return Expanded(
+      child: StreamBuilder(
+        stream: trackRepository.watchAllWithSyncId(),
+        builder: (context, snapshot) {
+          final entries = snapshot.data ?? const <TrackPreference>[];
+          return StreamBuilder(
             stream: trackRepository.watchByMangaId(widget.manga.id!),
             builder: (context, snapshot) {
               final l10n = l10nLocalizations(context)!;
@@ -494,9 +492,9 @@ class _MangaInfoHeaderState extends ConsumerState<MangaInfoHeader> {
                 },
               );
             },
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 

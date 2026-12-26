@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
@@ -17,11 +18,16 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 /// ([TrackerWidget]) or an "add tracker" tile that runs a search, or, for the
 /// local tracker, adds the series as it is. Shared by the
 /// classic manga detail and the TV anime detail so both behave identically.
+/// With no tracker set up, it opens the tracking settings instead.
 void openTrackingMenu({
   required BuildContext context,
   required Manga manga,
   required List<TrackPreference> entries,
 }) {
+  if (entries.isEmpty) {
+    context.push('/track');
+    return;
+  }
   showShioriSheet<void>(
     context,
     title: context.l10n.tracking,
