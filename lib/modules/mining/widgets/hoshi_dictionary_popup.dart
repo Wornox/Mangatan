@@ -308,7 +308,7 @@ class _HoshiDictionaryPopupState extends State<HoshiDictionaryPopup> {
       _setResults(results);
       _resultQuery = query;
       _emptyMessage = results.isEmpty && query.isNotEmpty
-          ? await _noResultsMessage()
+          ? await dictionaryNoResultsMessage(context)
           : 'No dictionary results found.';
       if (!mounted || generation != _lookupGeneration) return;
       if (!unchanged) await _replaceRender();
@@ -334,20 +334,6 @@ class _HoshiDictionaryPopupState extends State<HoshiDictionaryPopup> {
       if (mounted && generation == _lookupGeneration) {
         _notifyLoadingChanged(false);
       }
-    }
-  }
-
-  /// Nothing found reads differently when there is nothing to search yet.
-  Future<String> _noResultsMessage() async {
-    const nothingFound = 'No dictionary results found.';
-    final noneInstalled = l10nLocalizations(context)
-        ?.dictionary_popup_none_installed;
-    if (DictionaryReadFacade.instance.remoteEnabled) return nothingFound;
-    try {
-      final installed = await DictionaryStorage.instance.installedReadOnly();
-      return installed.isEmpty ? noneInstalled ?? nothingFound : nothingFound;
-    } catch (_) {
-      return nothingFound;
     }
   }
 
@@ -1103,6 +1089,20 @@ class _HoshiDictionaryPopupState extends State<HoshiDictionaryPopup> {
         );
       },
     );
+  }
+}
+
+/// Nothing found reads differently when there is nothing to search yet.
+Future<String> dictionaryNoResultsMessage(BuildContext context) async {
+  const nothingFound = 'No dictionary results found.';
+  final noneInstalled = l10nLocalizations(context)
+      ?.dictionary_popup_none_installed;
+  if (DictionaryReadFacade.instance.remoteEnabled) return nothingFound;
+  try {
+    final installed = await DictionaryStorage.instance.installedReadOnly();
+    return installed.isEmpty ? noneInstalled ?? nothingFound : nothingFound;
+  } catch (_) {
+    return nothingFound;
   }
 }
 

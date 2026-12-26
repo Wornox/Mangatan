@@ -402,7 +402,9 @@ class _OcrSettingsScreenState extends State<OcrSettingsScreen> {
                 SwitchListTile(
                   secondary: const Icon(Icons.mouse_outlined),
                   title: const Text('Lookup text on hover'),
-                  subtitle: const Text('Available on desktop pointer devices'),
+                  subtitle: const Text(
+                    'For a mouse. A finger tap always looks up',
+                  ),
                   value: _hover,
                   onChanged: (value) {
                     setState(() => _hover = value);

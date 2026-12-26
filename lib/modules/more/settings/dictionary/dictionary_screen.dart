@@ -1709,7 +1709,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                     initialValue: _lookupTrigger,
                     decoration: const InputDecoration(
                       labelText: 'Lookup trigger',
-                      helperText: 'Used in manga and novel readers when hover lookup is off',
+                      helperText: 'For mouse and keyboard when hover lookup is off. A finger tap on manga text always looks up',
                       prefixIcon: Icon(Icons.mouse_outlined),
                     ),
                     items: const [
@@ -1969,7 +1969,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                   secondary: const Icon(Icons.mouse),
                   title: const Text('Look up words on hover'),
                   subtitle: const Text(
-                    'Open dictionary popups by hovering OCR text instead of tapping it',
+                    'Open dictionary popups by moving the mouse over OCR text. A finger tap always opens them',
                   ),
                   value: _lookupOnHover,
                   onChanged: (value) {
