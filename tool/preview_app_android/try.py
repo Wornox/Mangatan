@@ -5,6 +5,7 @@ Installs the newest preview the way a person would, and opens it.
 Usage: try.py APK FOLDER_FOR_SCREENSHOTS
 """
 
+import base64
 import json
 import os
 import re
@@ -32,6 +33,10 @@ def shot(name):
     path = os.path.join(shots, f"{name}.png")
     with open(path, "wb") as f:
         f.write(adb("exec-out", "screencap", "-p", text=False))
+    # Also in the log, for whoever can read that but not download the files.
+    small = subprocess.run(["convert", path, "-resize", "360", "-quality", "60", "jpg:-"],
+                           capture_output=True).stdout
+    print(f"::group::{name}.jpg\n{base64.b64encode(small).decode()}\n::endgroup::")
     print(f"[{name}] {' | '.join(t for t, _ in texts())}", flush=True)
 
 
