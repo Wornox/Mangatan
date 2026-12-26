@@ -21,19 +21,20 @@ function and how to set it up. Start with
   sync after reading, and an auto sync option of 1 minute.
 - **Add source** button for synced titles whose extension is missing.
 - Chapters listed first to last by default, and a **Current chapter** button.
-- Images load from sites that require a Referer.
+- One-tap Jitendex, tap to look up and copy, and whole-sentence translation in
+  the dictionary popup.
+- Images load from sites that require a Referer, dropped connections are
+  retried, and one failing page no longer loses a chapter download.
+- Extensions such as Kavita load on Windows.
 - A phone-like layout in narrow desktop windows.
 - Its own Android app ID, so it installs next to Mangayomi.
 
-Changes still in open pull requests are listed in the
-[guide index](guides/README.md#not-merged-yet).
-
 ## Builds
 
-There are no releases. GitHub Actions builds Windows (x64) and Android
-(arm64) from the `claude/wizardly-darwin-faf2xi` branch. See
-[how to get a build](guides/getting-started.md#get-a-build). Other platforms
-are not built or tested here.
+These are unfinished test builds for Windows (x64) and Android (arm64), on the
+[test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview).
+See [how to get a build](guides/getting-started.md#get-a-build). Other platforms are not built
+or tested here.
 
 ## Building it yourself
 

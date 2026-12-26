@@ -1,5 +1,8 @@
 # Sync
 
+Windows preview builds never sync, see
+[the preview's library](preview-library.md).
+
 Settings are under **Settings > Sync**. The fork's work is on **Mangayomi
 native** sync with device pairing.
 

@@ -2,31 +2,32 @@
 
 ## Get a build
 
-This fork publishes no releases. Builds are made by GitHub Actions, and you
-need to be signed in to GitHub to download them.
+Builds are unfinished test builds. The newest ones are on the public
+[test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview),
+with no GitHub account needed.
 
-1. Open the repository's **Actions** tab and pick **Device builds**.
-2. Open the latest successful run.
-3. Under **Artifacts**, download:
-   - `Mangatan-windows-x64`: a zip for Windows. Extract it to a folder of its
-     own and run `mangayomi.exe`.
-   - `Mangatan-android-arm64-stable-key`: the APK for 64-bit ARM phones.
+- **Windows:** use the small Mangatan Builds app, which lists the builds and
+  starts the one you pick.
+- **Android** (64-bit ARM): download the APK. It replaces the installed app,
+  so back up first.
 
-A build whose Android artifact ends in `temporary-key` cannot update an
-installed app.
+See [try a test build](try-a-test-build.md) for the steps.
 
-> **Not merged yet ([#1](https://github.com/Wornox/Mangatan/pull/1)):** every
-> pull request also gets its own preview APK and Windows zip, linked from the
-> run summary.
+**Windows for everyday use:** builds from the test builds page keep their own
+library and never sync. For a build that uses your own library and syncs, sign
+in to GitHub, open **Actions > Device builds**, pick the latest successful run
+and download `Mangatan-windows-x64.zip` (not the one ending in `-preview`).
+Extract it to a folder of its own and run `mangayomi.exe`.
 
-Other platforms the code supports (macOS, Linux, iOS) are not built or tested
-by this fork.
+Other platforms
+the code supports (macOS, Linux, iOS) are not built or tested by this fork.
 
 ## Updating
 
 - Install the new APK over the old one. Android refuses a build number lower
   than the installed one.
-- On Windows, replace the program folder. Your data is stored elsewhere.
+- On Windows, replace the program folder of your everyday build. Your data is
+  stored elsewhere.
 - Turn off **About > Check for app updates on startup**. The in-app updater
   still looks at the upstream project's releases, not at this fork.
 
@@ -70,10 +71,6 @@ are. On Windows and other desktops they need the proxy server bundle:
 2. Press **Download** and wait for "Files installed".
 3. The server starts with the app. **Start** and **Stop** are on the same
    screen.
-
-> **Not merged yet ([#3](https://github.com/Wornox/Mangatan/pull/3)):**
-> extensions built with Kotlin 2.4, such as Kavita 1.6.31, fail on Windows
-> with "must be InterfaceMethodref constant".
 
 ## A synced title says "Source is not installed!"
 

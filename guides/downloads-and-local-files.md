@@ -17,10 +17,11 @@ cancel.
 
 ## A download fails on one page
 
-> **Not merged yet ([#5](https://github.com/Wornox/Mangatan/pull/5)):** the
-> other pages are still saved, page addresses are fetched again once, a last
-> page that the site refuses is skipped with a notice, and the error names the
-> page and the reason. Without it, one bad page stops the chapter.
+The other pages are still saved, and the app asks the source for new page
+addresses and tries the missing ones again. If only the last page is missing
+and the site refuses it, the chapter is saved without it and a notice says so.
+A page missing further in fails the download, and the message names the page
+and the reason.
 
 ## Local files
 

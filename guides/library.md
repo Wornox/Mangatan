@@ -59,9 +59,8 @@ See [anime seasons](../docs/anime-seasons.md).
 **Tracking** links the title to a tracker: status, score, progress and dates.
 See [trackers](trackers-and-statistics.md).
 
-> **Not merged yet ([#4](https://github.com/Wornox/Mangatan/pull/4)):**
-> without it, the button only appears once a tracker is set up on that
-> device.
+The button appears once at least one tracker, or **Track on this device**, is
+set up on this device.
 
 ## History
 
