@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed chapter downloads that failed on a single page although the chapter
+  could be read online. The other pages are now saved, expired page addresses
+  are renewed, and a last page the site does not have no longer blocks the
+  chapter. The error message names the page and the reason.
 - Fixed extensions built with Kotlin 2.4, such as Kavita 1.6.31, failing on
   Windows with "must be InterfaceMethodref constant".
 
