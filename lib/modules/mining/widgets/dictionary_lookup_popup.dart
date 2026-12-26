@@ -6,8 +6,10 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
+import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/modules/mining/widgets/dictionary_glossary.dart';
 import 'package:mangayomi/modules/mining/widgets/hoshi_dictionary_popup.dart';
+import 'package:mangayomi/modules/mining/widgets/sentence_translation_panel.dart';
 import 'package:mangayomi/services/dictionary/dictionary_read_facade.dart';
 import 'package:mangayomi/services/mining/anki_card_builder.dart';
 import 'package:mangayomi/services/mining/anki_connect_service.dart';
@@ -16,6 +18,7 @@ import 'package:mangayomi/services/mining/dictionary_profile.dart';
 import 'package:mangayomi/services/mining/dictionary_profile_resolver.dart';
 import 'package:mangayomi/services/mining/mining_models.dart';
 import 'package:mangayomi/services/mining/mining_preferences.dart';
+import 'package:mangayomi/services/mining/sentence_translation.dart';
 import 'package:mangayomi/services/statistics/anki_stats_recorder.dart';
 import 'package:mangayomi/src/rust/api/hoshidicts.dart';
 
@@ -268,6 +271,7 @@ class _DictionaryPopupHostController {
     ValueChanged<int>? onMatchChanged,
     ValueChanged<bool>? onHoverChanged,
     VoidCallback? onNoResults,
+    String? sentence,
   }) async {
     final generation = _presentationGate.begin();
     final compatiblePrefetch = prefetch?.text == text.trim() ? prefetch : null;
@@ -372,6 +376,7 @@ class _DictionaryPopupHostController {
         dismissOnOutsideTap: dismissOnOutsideTap,
         onMatchChanged: onMatchChanged,
         onHoverChanged: onHoverChanged,
+        sentence: sentence,
       );
     }
 
@@ -393,9 +398,13 @@ class _DictionaryPopupRequest {
     required this.profile,
     required this.onMatchChanged,
     required this.onHoverChanged,
+    this.sentence,
   });
 
   final String text;
+
+  /// The whole sentence [text] is from, when it can be translated.
+  final String? sentence;
   final Future<MiningContext?> miningContext;
   final Future<List<HoshiLookupResult>> initialResults;
   final DictionaryProfile? profile;
@@ -491,6 +500,9 @@ class _DictionaryPopupOverlayHostState
   late DictionaryPopupPreferences _preferences = widget.preferences;
   Completer<void>? _dismissed;
   bool _visible = false;
+
+  /// Whether the sentence's translation covers the word's definitions.
+  bool _translating = false;
   late double _left;
   double _top = 0;
   late double _width;
@@ -660,6 +672,7 @@ class _DictionaryPopupOverlayHostState
     required bool dismissOnOutsideTap,
     ValueChanged<int>? onMatchChanged,
     ValueChanged<bool>? onHoverChanged,
+    String? sentence,
   }) {
     _clearPendingOutsideDismissal();
     final generation = ++_presentationGeneration;
@@ -681,9 +694,12 @@ class _DictionaryPopupOverlayHostState
         profile: profile,
         onMatchChanged: onMatchChanged,
         onHoverChanged: onHoverChanged,
+        // The panel translates into English.
+        sentence: profile.languageCode == 'en' ? null : sentence?.trim(),
       );
       _dismissed = completer;
       _visible = true;
+      _translating = false;
       _reportedHovered = false;
       _dismissOnOutsideTap = dismissOnOutsideTap;
       _left = popupRect.left;
@@ -738,6 +754,7 @@ class _DictionaryPopupOverlayHostState
     // lookup state survive dismissal and can be reused across reader bubbles.
     setState(() {
       _visible = false;
+      _translating = false;
       _reportedHovered = false;
       _children.closeAfter(-1);
       _dismissOnOutsideTap = true;
@@ -796,6 +813,77 @@ class _DictionaryPopupOverlayHostState
     );
     setState(() => _children.replaceAfter(parentIndex, child));
     return matched;
+  }
+
+  void _setTranslating(bool translating) {
+    setState(() {
+      _children.closeAfter(-1);
+      _translating = translating;
+    });
+  }
+
+  /// The word's definitions, or its sentence's translation over them, and the
+  /// button that switches between the two.
+  Widget _buildSentenceSwitch(
+    _DictionaryPopupRequest request,
+    Widget definitions,
+  ) {
+    final sentence = request.sentence ?? '';
+    final profile = request.profile;
+    final translating = _translating && profile != null;
+    final l10n = l10nLocalizations(context);
+    return Column(
+      children: [
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Kept mounted: its web view is slow to start.
+              Offstage(offstage: translating, child: definitions),
+              if (translating)
+                SentenceTranslationPanel(
+                  key: ValueKey(sentence),
+                  sentence: sentence,
+                  language: profile.languageCode,
+                  lookup: (text) => DictionaryReadFacade.instance.lookup(
+                    text,
+                    maxResults: sentenceLookupMaxResults,
+                    scanLength: hoshiPopupScanLength,
+                    profile: profile,
+                  ),
+                  onWordTap: (word, rect) => unawaited(
+                    _openChild(
+                      parentIndex: -1,
+                      parentRect: _popupBounds,
+                      selection: HoshiDictionaryTextSelection(
+                        text: word,
+                        sentence: sentence,
+                        rect: rect.shift(-_popupBounds.topLeft),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (sentence.isNotEmpty && profile != null && l10n != null)
+          SizedBox(
+            width: double.infinity,
+            child: TextButton.icon(
+              onPressed: () => _setTranslating(!translating),
+              icon: Icon(
+                translating ? Icons.arrow_back : Icons.translate,
+                size: 18,
+              ),
+              label: Text(
+                translating
+                    ? l10n.sentence_back_to_word
+                    : l10n.sentence_translate,
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   void _closeChildrenAfter(int parentIndex) {
@@ -866,38 +954,44 @@ class _DictionaryPopupOverlayHostState
                       _preferences.eInkMode ? 0 : 8,
                     ),
                     color: popupTheme.colorScheme.surface,
-                    child: _dictionaryPopupRenderer(
-                      controller: _rootController,
-                      text: request.text,
-                      profile: request.profile,
-                      miningContext: request.miningContext,
-                      initialResults: request.initialResults,
-                      preferences: _preferences,
-                      onMatchChanged: (count) {
-                        if (_visible &&
-                            presentationGeneration == _presentationGeneration &&
-                            identical(request, _request)) {
-                          request.onMatchChanged?.call(count);
-                        }
-                      },
-                      onDismiss: () =>
-                          dismiss(expectedGeneration: presentationGeneration),
-                      onTextSelected: (selection) {
-                        if (presentationGeneration != _presentationGeneration ||
-                            !identical(request, _request)) {
-                          return 0;
-                        }
-                        return _openChild(
-                          parentIndex: -1,
-                          parentRect: _popupBounds,
-                          selection: selection,
-                        );
-                      },
-                      onTapOutside: () {
-                        if (presentationGeneration == _presentationGeneration) {
-                          _closeChildrenAfter(-1);
-                        }
-                      },
+                    child: _buildSentenceSwitch(
+                      request,
+                      _dictionaryPopupRenderer(
+                        controller: _rootController,
+                        text: request.text,
+                        profile: request.profile,
+                        miningContext: request.miningContext,
+                        initialResults: request.initialResults,
+                        preferences: _preferences,
+                        onMatchChanged: (count) {
+                          if (_visible &&
+                              presentationGeneration ==
+                                  _presentationGeneration &&
+                              identical(request, _request)) {
+                            request.onMatchChanged?.call(count);
+                          }
+                        },
+                        onDismiss: () =>
+                            dismiss(expectedGeneration: presentationGeneration),
+                        onTextSelected: (selection) {
+                          if (presentationGeneration !=
+                                  _presentationGeneration ||
+                              !identical(request, _request)) {
+                            return 0;
+                          }
+                          return _openChild(
+                            parentIndex: -1,
+                            parentRect: _popupBounds,
+                            selection: selection,
+                          );
+                        },
+                        onTapOutside: () {
+                          if (presentationGeneration ==
+                              _presentationGeneration) {
+                            _closeChildrenAfter(-1);
+                          }
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -1009,7 +1103,8 @@ class DictionaryLookupPopup extends StatelessWidget {
   final DictionaryPopupPreferences preferences;
 
   /// Shows the popup once the lookup has results. Finding none shows nothing
-  /// and calls [onNoResults].
+  /// and calls [onNoResults]. With the [sentence] the word is from, the popup
+  /// offers to translate all of it.
   static Future<DictionaryPopupHandle?> show({
     required BuildContext context,
     required Rect anchor,
@@ -1021,6 +1116,7 @@ class DictionaryLookupPopup extends StatelessWidget {
     ValueChanged<int>? onMatchChanged,
     ValueChanged<bool>? onHoverChanged,
     VoidCallback? onNoResults,
+    String? sentence,
   }) async {
     final lookupText = text.trim();
     if (lookupText.isEmpty) return null;
@@ -1036,6 +1132,7 @@ class DictionaryLookupPopup extends StatelessWidget {
       onMatchChanged: onMatchChanged,
       onHoverChanged: onHoverChanged,
       onNoResults: onNoResults,
+      sentence: sentence,
     );
   }
 

@@ -1,6 +1,7 @@
 # Tap to look up and copy
 
-Tap Japanese text on a manga page to see what a word means and to copy the
+Tap Japanese text on a manga page to see what a word means, to translate the
+whole sentence, and to copy the
 whole speech bubble.
 
 ## Set up
@@ -31,8 +32,25 @@ Open a chapter and wait for the OCR counter in the top right to disappear.
 | Click with the trigger on Shift or middle click | Copies only. Hold Shift or the middle button to look up |
 | Hold a finger on the page | Opens the page menu, on text too |
 
-The popup translates single words. For a whole sentence, paste the copied
-text into a translator.
+## Translate the whole sentence
+
+1. Tap a word, then press **Translate whole sentence** at the bottom of the
+   popup.
+2. The popup shows the sentence, its English translation, and then every word
+   in order: its reading, dictionary form, word type, how it was changed (such
+   as "negative") and its first meanings.
+3. Tap a word in the list for its full dictionary entry.
+4. Press **Back to the word** to return.
+
+It needs no account. The translation comes from Google Translate, so pressing
+the button sends that bubble's text to Google and needs the internet. The words
+come from your installed dictionary and also work offline.
+
+- Google can get names and short lines wrong. Compare it with the words.
+- Names are usually not in the dictionary, so they can be split into single
+  characters or left out.
+- The word list shows a word's usual meanings, not the one meant here.
+- The button is there for manga pages and recognized video text.
 
 ## If it does not work
 
@@ -40,5 +58,6 @@ text into a translator.
 | --- | --- |
 | "No dictionary results found" | Tap the first character of the word. Names and sound effects are often missing |
 | "No dictionaries installed" | Press **Download Jitendex** on this device |
+| "Could not translate the sentence" | Check your internet connection and press **Retry**. The word list still works |
 | "Copied" and nothing else | You tapped punctuation, or the app is older than build 238, where hover or another trigger stopped taps from looking up |
 | The page turns or the toolbar opens | No text was recognized there. Check **Show OCR in reader** and that OCR has finished |

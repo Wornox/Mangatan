@@ -635,6 +635,7 @@ mixin _VideoOcrLookup<T extends StatefulWidget> on State<T> {
       text: selection.text,
       miningContext: miningContext,
       prefetch: prefetch,
+      sentence: block.sentence,
       onMatchChanged: (count) {
         if (!mounted || count <= 0) return;
         setState(() {

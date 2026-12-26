@@ -8740,6 +8740,42 @@ abstract class AppLocalizations {
   /// **'No dictionaries installed. Download one in Settings, Dictionaries & audio.'**
   String get dictionary_popup_none_installed;
 
+  /// No description provided for @sentence_translate.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate whole sentence'**
+  String get sentence_translate;
+
+  /// No description provided for @sentence_back_to_word.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the word'**
+  String get sentence_back_to_word;
+
+  /// No description provided for @sentence_word_by_word.
+  ///
+  /// In en, this message translates to:
+  /// **'Word by word'**
+  String get sentence_word_by_word;
+
+  /// No description provided for @sentence_translated_by.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Translate'**
+  String get sentence_translated_by;
+
+  /// No description provided for @sentence_translation_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not translate the sentence. Check your internet connection.'**
+  String get sentence_translation_failed;
+
+  /// No description provided for @sentence_no_words.
+  ///
+  /// In en, this message translates to:
+  /// **'The dictionary has none of these words.'**
+  String get sentence_no_words;
+
   /// No description provided for @dictionary_empty_title.
   ///
   /// In en, this message translates to:
