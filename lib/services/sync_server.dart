@@ -11,6 +11,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:crypto/crypto.dart';
+import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/services/external_browser.dart';
 import 'package:mangayomi/services/background_work/background_work.dart';
 import 'package:isar_community/isar.dart';
@@ -147,6 +148,7 @@ class SyncServer extends _$SyncServer {
   // ------------------------------------------------------------------
 
   Future<(bool, String)> login(AppLocalizations l10n, String server) async {
+    if (isPreviewBuild) return (false, previewSyncOffMessage);
     server = _normalizeServer(server);
     try {
       final verifier = _generatePkceVerifier();
@@ -242,6 +244,11 @@ class SyncServer extends _$SyncServer {
     void Function(Object error, StackTrace stack)? onFailure,
   }) async {
     if (!ref.mounted) return false;
+    // Every way of syncing starts here.
+    if (isPreviewBuild) {
+      if (!silent) botToast(previewSyncOffMessage, second: 5);
+      return true;
+    }
     // A restore in progress owns the sync server state until its own
     // post-restore upload runs (that call passes bypassRestoreGuard: true).
     // Anything else - the periodic timer or a manual trigger - must wait,
