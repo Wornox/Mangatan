@@ -3081,6 +3081,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get error_no_pages_available => '오류: 사용 가능한 페이지가 없습니다';
 
   @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
+
+  @override
   String get app_ui_scale => '인터페이스 비율';
 
   @override

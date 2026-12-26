@@ -3151,6 +3151,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get error_no_pages_available => 'خطأ: لا توجد صفحات متاحة';
 
   @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
+
+  @override
   String get app_ui_scale => 'حجم الواجهة';
 
   @override

@@ -13,6 +13,7 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/services/get_chapter_pages.dart';
+import 'package:mangayomi/services/http/missing_page_scope.dart';
 import 'package:path/path.dart' as p;
 
 import '../test_utils/isar_library.dart';
@@ -241,6 +242,76 @@ void main() {
     expect(
       pages.uChapDataPreload.first.localArtifactPath,
       p.join(mangaDirectory.path, 'Chapter 1.cbz'),
+    );
+  });
+
+  test('says when the site removed the chapter', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) {
+      request.response
+        ..statusCode = HttpStatus.notFound
+        ..write('<html><body>Removed</body></html>')
+        ..close();
+    });
+    final overrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = overrides);
+
+    final source = Source(
+      id: 7,
+      name: 'Site',
+      lang: 'en',
+      isAdded: true,
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      // As MangaHere does it: no look at the status, then `.first`.
+      sourceCode: r'''
+import 'package:mangayomi/bridge_lib.dart';
+
+class Site extends MProvider {
+  Site({required this.source});
+  MSource source;
+  final Client client = Client();
+
+  @override
+  Future<List<String>> getPageList(String url) async {
+    final res = (await client.get(Uri.parse("${source.baseUrl}$url"))).body;
+    return [xpath(res, "//script/text()").first];
+  }
+}
+
+Site main(MSource source) {
+  return Site(source: source);
+}
+''',
+    )..sourceCodeLanguage = SourceCodeLanguage.dart;
+    database.writeTxnSync(() => database.sources.putSync(source));
+    final manga = Manga(
+      id: 7,
+      source: 'Site',
+      author: '',
+      artist: '',
+      genre: const [],
+      imageUrl: null,
+      lang: 'en',
+      link: '/manga/gone/',
+      name: 'Gone',
+      status: Status.ongoing,
+      description: '',
+      sourceId: 7,
+    );
+    final chapter = Chapter(
+      id: 7,
+      mangaId: manga.id,
+      name: 'Ch.001',
+      url: '/manga/gone/c001/1.html',
+    )..manga.value = manga;
+
+    final container = ProviderContainer(retry: (_, _) => null);
+    addTearDown(container.dispose);
+    await expectLater(
+      container.read(getChapterPagesProvider(chapter: chapter).future),
+      throwsA(isA<PageRemovedException>()),
     );
   });
 }

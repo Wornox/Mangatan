@@ -5721,6 +5721,12 @@ abstract class AppLocalizations {
   /// **'Error: no pages available'**
   String get error_no_pages_available;
 
+  /// No description provided for @error_chapter_removed.
+  ///
+  /// In en, this message translates to:
+  /// **'The site no longer has this chapter'**
+  String get error_chapter_removed;
+
   /// No description provided for @app_ui_scale.
   ///
   /// In en, this message translates to:

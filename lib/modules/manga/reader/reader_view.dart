@@ -1,3 +1,4 @@
+import 'package:mangayomi/services/http/missing_page_scope.dart';
 import 'package:mangayomi/services/reading_profiles.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/series_controls.dart';
 
@@ -111,6 +112,9 @@ class MangaReaderView extends ConsumerWidget {
           ref,
           stored,
           ErrorState(
+            message: error is PageRemovedException
+                ? l10n.error_chapter_removed
+                : null,
             detail: error.toString(),
             onRetry: retry,
             secondaryLabel: webViewChapter == null ? null : l10n.webview,

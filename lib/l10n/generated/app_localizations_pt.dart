@@ -3178,6 +3178,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get error_no_pages_available => 'Erro: nenhuma página disponível';
 
   @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
+
+  @override
   String get app_ui_scale => 'Escala de interface';
 
   @override

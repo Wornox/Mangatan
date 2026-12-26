@@ -3039,6 +3039,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get error_no_pages_available => '错误：无可用页面';
 
   @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
+
+  @override
   String get app_ui_scale => '界面缩放';
 
   @override

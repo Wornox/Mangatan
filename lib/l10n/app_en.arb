@@ -1286,6 +1286,7 @@
   "reader_hide_threshold_low": "Low (31 px)",
   "reader_hide_threshold_lowest": "Lowest (47 px)",
   "error_no_pages_available": "Error: no pages available",
+  "error_chapter_removed": "The site no longer has this chapter",
   "app_ui_scale": "Interface scale",
   "app_ui_scale_subtitle": "Make the interface larger or smaller to suit your screen and viewing distance.",
   "allow_concurrent_downloads": "Allow concurrent downloads",

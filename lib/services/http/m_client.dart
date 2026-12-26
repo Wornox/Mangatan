@@ -22,6 +22,7 @@ import 'package:mangayomi/services/http/doh/doh_resolver.dart';
 import 'package:mangayomi/services/http/doh/doh_providers.dart';
 import 'package:mangayomi/services/http/doh/doh_custom_store.dart';
 import 'package:mangayomi/services/http/cf_proxy_store.dart';
+import 'package:mangayomi/services/http/missing_page_scope.dart';
 import 'package:mangayomi/services/remote_webview/remote_webview_host.dart';
 import 'package:mangayomi/services/perf/perf_http_client.dart';
 import 'package:mangayomi/utils/localized_message.dart';
@@ -135,6 +136,7 @@ class MClient {
       interceptors: [
         MCookieManager(reqcopyWith, useDefaultUserAgent: useDefaultUserAgent),
         LoggerInterceptor(showCloudFlareError),
+        MissingPageInterceptor(),
       ],
     );
   }
