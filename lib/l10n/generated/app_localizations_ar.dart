@@ -979,6 +979,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get resume => 'استئناف';
 
   @override
+  String get current_chapter => 'الفصل الحالي';
+
+  @override
+  String get current_episode => 'Current episode';
+
+  @override
+  String get current_hidden => 'Hidden by your filters';
+
+  @override
+  String get current_hidden_nearest =>
+      'Hidden by your filters. Showing the nearest one.';
+
+  @override
   String get read => 'قراءة';
 
   @override
@@ -3961,9 +3974,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get remove_filter => 'إزالة الفلتر';
-
-  @override
-  String get current_chapter => 'الفصل الحالي';
 
   @override
   String get series => 'السلسلة';

@@ -1791,6 +1791,30 @@ abstract class AppLocalizations {
   /// **'Resume'**
   String get resume;
 
+  /// No description provided for @current_chapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Current chapter'**
+  String get current_chapter;
+
+  /// No description provided for @current_episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Current episode'**
+  String get current_episode;
+
+  /// No description provided for @current_hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden by your filters'**
+  String get current_hidden;
+
+  /// No description provided for @current_hidden_nearest.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden by your filters. Showing the nearest one.'**
+  String get current_hidden_nearest;
+
   /// No description provided for @read.
   ///
   /// In en, this message translates to:
@@ -7130,12 +7154,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove filter'**
   String get remove_filter;
-
-  /// No description provided for @current_chapter.
-  ///
-  /// In en, this message translates to:
-  /// **'Current chapter'**
-  String get current_chapter;
 
   /// No description provided for @series.
   ///

@@ -968,6 +968,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resume => 'Resume';
 
   @override
+  String get current_chapter => 'Current chapter';
+
+  @override
+  String get current_episode => 'Current episode';
+
+  @override
+  String get current_hidden => 'Hidden by your filters';
+
+  @override
+  String get current_hidden_nearest =>
+      'Hidden by your filters. Showing the nearest one.';
+
+  @override
   String get read => 'Read';
 
   @override
@@ -3965,9 +3978,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remove_filter => 'Remove filter';
-
-  @override
-  String get current_chapter => 'Current chapter';
 
   @override
   String get series => 'Series';

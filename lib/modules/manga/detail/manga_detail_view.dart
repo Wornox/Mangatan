@@ -1,3 +1,5 @@
+import 'package:mangayomi/modules/more/providers/incognito_mode_state_provider.dart';
+import 'package:mangayomi/modules/manga/detail/widgets/current_chapter.dart';
 import 'package:mangayomi/services/add_missing_source.dart';
 import 'package:mangayomi/modules/manga/detail/previous_chapters.dart';
 
@@ -383,8 +385,71 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
       });
   }
 
+  /// The current chapter's button, or nothing while there is no progress or
+  /// no list to scroll (a series shown as its seasons).
+  Widget _currentChapterButton(List<Chapter> visible) {
+    final manga = widget.manga!;
+    if (manga.hasSeasons) return const SizedBox.shrink();
+    final current = currentChapterFor(
+      manga,
+      incognito: ref.watch(incognitoModeStateProvider),
+    );
+    if (current == null) return const SizedBox.shrink();
+    return CurrentChapterButton(
+      itemType: manga.itemType,
+      onPressed: () => _showChapter(current, visible),
+    );
+  }
+
+  void _showChapter(Chapter current, List<Chapter> visible) {
+    final target = visibleChapterIndex(
+      ordered: widget.manga!.getSortedFilteredChapters(
+        sourceChapters: _chapterRows,
+        filtered: false,
+      ),
+      visible: visible,
+      targetId: current.id,
+    );
+    if (target == null || !_listController.isAttached) {
+      botToast(context.l10n.current_hidden);
+      return;
+    }
+    if (!target.exact) botToast(context.l10n.current_hidden_nearest);
+    _listController.animateToItem(
+      // Item 0 of the list is its header.
+      index: target.index + 1,
+      scrollController: _scrollController,
+      alignment: 0.5,
+      duration: (_) => const Duration(milliseconds: 350),
+      curve: (_) => Curves.easeInOut,
+    );
+    _highlightTimer?.cancel();
+    _highlighted.value = visible[target.index].id;
+    _highlightTimer = Timer(
+      const Duration(seconds: 2),
+      () => _highlighted.value = null,
+    );
+  }
+
+  Widget _highlightable(int? chapterId, Widget tile) => ValueListenableBuilder(
+    valueListenable: _highlighted,
+    child: tile,
+    builder: (context, highlighted, child) => AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      foregroundDecoration: BoxDecoration(
+        color: context.primaryColor.withValues(
+          alpha: chapterId != null && highlighted == chapterId ? 0.22 : 0,
+        ),
+      ),
+      child: child,
+    ),
+  );
+
   @override
   void dispose() {
+    _highlightTimer?.cancel();
+    _highlighted.dispose();
+    _listController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -408,6 +473,11 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
   bool _shownUnrecognizedNotice = false;
   bool _downloadingEpub = false;
   late final ScrollController _scrollController;
+  final _listController = ListController();
+  final _highlighted = ValueNotifier<int?>(null);
+  Timer? _highlightTimer;
+  List<Chapter> _chapterRows = const [];
+  List<Chapter> _visibleChapters = const [];
   late final isLocalArchive = widget.manga!.isLocalArchive ?? false;
 
   @override
@@ -441,9 +511,11 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
         },
         child: chapters.when(
           data: (chapterRows) {
+            _chapterRows = chapterRows;
             final chapters = widget.manga!.getSortedFilteredChapters(
               sourceChapters: chapterRows,
             );
+            _visibleChapters = chapters;
             _notifyUnrecognizedChapterNumbers();
             return _buildWidget(
               chapters: chapters,
@@ -920,6 +992,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                                   bottom: 88,
                                 ),
                                 sliver: SuperSliverList.builder(
+                                  listController: _listController,
                                   itemCount: chapters.length + 1,
                                   itemBuilder: (context, index) {
                                     final l10n = l10nLocalizations(context)!;
@@ -947,54 +1020,63 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                                                       // Shrinks and wraps beside the button: the chapter
                                                       // pane of the split layout is narrow in small windows.
                                                       Flexible(
-                                                        child: Container(
-                                                          height:
-                                                              chapters.isEmpty
-                                                              ? context.height(
-                                                                  1,
-                                                                )
-                                                              : null,
-                                                          color: Theme.of(
-                                                            context,
-                                                          ).scaffoldBackgroundColor,
-                                                          child: Padding(
-                                                            padding:
-                                                                const EdgeInsets.symmetric(
-                                                                  horizontal: 8,
-                                                                ),
-                                                            child: Column(
-                                                              crossAxisAlignment:
-                                                                  CrossAxisAlignment
-                                                                      .start,
-                                                              mainAxisSize:
-                                                                  MainAxisSize
-                                                                      .min,
-                                                              children: [
-                                                                Text(
-                                                                  widget.manga!.itemType !=
-                                                                          ItemType
-                                                                              .anime
-                                                                      ? l10n.n_chapters(
-                                                                          chapters
-                                                                              .length,
+                                                        child: Wrap(
+                                                          crossAxisAlignment:
+                                                              WrapCrossAlignment
+                                                                  .center,
+                                                          children: [
+                                                            Container(
+                                                              height:
+                                                                  chapters
+                                                                      .isEmpty
+                                                                  ? context
+                                                                        .height(
+                                                                          1,
                                                                         )
-                                                                      : l10n.n_episodes(
-                                                                          chapters
-                                                                              .length,
-                                                                        ),
-                                                                  style: const TextStyle(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .bold,
-                                                                  ),
+                                                                  : null,
+                                                              color: Theme.of(
+                                                                context,
+                                                              ).scaffoldBackgroundColor,
+                                                              child: Padding(
+                                                                padding:
+                                                                    const EdgeInsets.symmetric(
+                                                                      horizontal:
+                                                                          8,
+                                                                    ),
+                                                                child: Column(
+                                                                  crossAxisAlignment:
+                                                                      CrossAxisAlignment
+                                                                          .start,
+                                                                  mainAxisSize:
+                                                                      MainAxisSize
+                                                                          .min,
+                                                                  children: [
+                                                                    Text(
+                                                                      widget.manga!.itemType !=
+                                                                              ItemType.anime
+                                                                          ? l10n.n_chapters(
+                                                                              chapters.length,
+                                                                            )
+                                                                          : l10n.n_episodes(
+                                                                              chapters.length,
+                                                                            ),
+                                                                      style: const TextStyle(
+                                                                        fontWeight:
+                                                                            FontWeight.bold,
+                                                                      ),
+                                                                    ),
+                                                                    MissingChaptersLabel(
+                                                                      manga: widget
+                                                                          .manga!,
+                                                                    ),
+                                                                  ],
                                                                 ),
-                                                                MissingChaptersLabel(
-                                                                  manga: widget
-                                                                      .manga!,
-                                                                ),
-                                                              ],
+                                                              ),
                                                             ),
-                                                          ),
+                                                            _currentChapterButton(
+                                                              chapters,
+                                                            ),
+                                                          ],
                                                         ),
                                                       ),
                                                       if (isLocalArchive)
@@ -1072,15 +1154,18 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                                                   showEpubDownload,
                                             );
                                     }
-                                    return ChapterListTileWidget(
-                                      chapter: chapters[finalIndex],
-                                      manga: widget.manga!,
-                                      chapterList: chapterList,
-                                      allChapters: chapters,
-                                      sourceExist: widget.sourceExist,
-                                      displayMode:
-                                          chapterDisplayMode ??
-                                          SortChapter.sourceTitleDisplay,
+                                    return _highlightable(
+                                      chapters[finalIndex].id,
+                                      ChapterListTileWidget(
+                                        chapter: chapters[finalIndex],
+                                        manga: widget.manga!,
+                                        chapterList: chapterList,
+                                        allChapters: chapters,
+                                        sourceExist: widget.sourceExist,
+                                        displayMode:
+                                            chapterDisplayMode ??
+                                            SortChapter.sourceTitleDisplay,
+                                      ),
                                     );
                                   },
                                 ),
@@ -1810,23 +1895,37 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                                 ? MainAxisAlignment.spaceBetween
                                 : MainAxisAlignment.start,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
+                              Flexible(
+                                child: Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    Text(
-                                      widget.manga!.itemType != ItemType.anime
-                                          ? l10n.n_chapters(chapterLength)
-                                          : l10n.n_episodes(chapterLength),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            widget.manga!.itemType !=
+                                                    ItemType.anime
+                                                ? l10n.n_chapters(chapterLength)
+                                                : l10n.n_episodes(
+                                                    chapterLength,
+                                                  ),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          MissingChaptersLabel(
+                                            manga: widget.manga!,
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    MissingChaptersLabel(manga: widget.manga!),
+                                    _currentChapterButton(_visibleChapters),
                                   ],
                                 ),
                               ),

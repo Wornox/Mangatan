@@ -966,6 +966,19 @@ class AppLocalizationsTh extends AppLocalizations {
   String get resume => 'ทำต่อ';
 
   @override
+  String get current_chapter => 'ตอนปัจจุบัน';
+
+  @override
+  String get current_episode => 'Current episode';
+
+  @override
+  String get current_hidden => 'Hidden by your filters';
+
+  @override
+  String get current_hidden_nearest =>
+      'Hidden by your filters. Showing the nearest one.';
+
+  @override
   String get read => 'อ่าน';
 
   @override
@@ -3944,9 +3957,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get remove_filter => 'เอาตัวกรองออก';
-
-  @override
-  String get current_chapter => 'ตอนปัจจุบัน';
 
   @override
   String get series => 'เรื่อง';

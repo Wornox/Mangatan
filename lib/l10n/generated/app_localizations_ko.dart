@@ -949,6 +949,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get resume => '이어서 보기';
 
   @override
+  String get current_chapter => '현재 챕터';
+
+  @override
+  String get current_episode => 'Current episode';
+
+  @override
+  String get current_hidden => 'Hidden by your filters';
+
+  @override
+  String get current_hidden_nearest =>
+      'Hidden by your filters. Showing the nearest one.';
+
+  @override
   String get read => '읽기';
 
   @override
@@ -3887,9 +3900,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get remove_filter => '필터 제거';
-
-  @override
-  String get current_chapter => '현재 챕터';
 
   @override
   String get series => '시리즈';

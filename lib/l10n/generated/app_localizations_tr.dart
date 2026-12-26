@@ -965,6 +965,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get resume => 'Devam Et';
 
   @override
+  String get current_chapter => 'Mevcut bölüm';
+
+  @override
+  String get current_episode => 'Current episode';
+
+  @override
+  String get current_hidden => 'Hidden by your filters';
+
+  @override
+  String get current_hidden_nearest =>
+      'Hidden by your filters. Showing the nearest one.';
+
+  @override
   String get read => 'Oku';
 
   @override
@@ -3973,9 +3986,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get remove_filter => 'Filtreyi kaldır';
-
-  @override
-  String get current_chapter => 'Mevcut bölüm';
 
   @override
   String get series => 'Seri';

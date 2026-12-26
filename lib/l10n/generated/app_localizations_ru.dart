@@ -985,6 +985,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get resume => 'Продолжить';
 
   @override
+  String get current_chapter => 'Текущая глава';
+
+  @override
+  String get current_episode => 'Current episode';
+
+  @override
+  String get current_hidden => 'Hidden by your filters';
+
+  @override
+  String get current_hidden_nearest =>
+      'Hidden by your filters. Showing the nearest one.';
+
+  @override
   String get read => 'Читать';
 
   @override
@@ -4012,9 +4025,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get remove_filter => 'Убрать фильтр';
-
-  @override
-  String get current_chapter => 'Текущая глава';
 
   @override
   String get series => 'Серия';

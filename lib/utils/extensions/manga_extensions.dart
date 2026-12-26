@@ -235,7 +235,11 @@ extension MangaExtensions on Manga {
 
   /// Filtered chapters for display in the chapter list UI: same filters as
   /// [getFilteredChapters] with the user's chosen sort order and direction applied.
-  List<Chapter> getSortedFilteredChapters({Iterable<Chapter>? sourceChapters}) {
+  /// Unless [filtered], every chapter in that order.
+  List<Chapter> getSortedFilteredChapters({
+    Iterable<Chapter>? sourceChapters,
+    bool filtered = true,
+  }) {
     final settings = settingsRepository.current;
 
     final sortChapterEntry =
@@ -247,10 +251,12 @@ extension MangaExtensions on Manga {
     final reverse = sortChapterEntry.listsAscending;
 
     // Build on getFilteredChapters so filter logic lives in one place.
-    List<Chapter> list = getFilteredChapters(
-      settingsOverride: settings,
-      sourceChapters: sourceChapters,
-    );
+    List<Chapter> list = filtered
+        ? getFilteredChapters(
+            settingsOverride: settings,
+            sourceChapters: sourceChapters,
+          )
+        : _chaptersByNumber(sourceChapters);
 
     switch (sortIndex) {
       case 0: // by scanlator, then chapter number
