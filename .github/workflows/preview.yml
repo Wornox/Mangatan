@@ -1,7 +1,8 @@
 name: Preview
 
 # An installable Android arm64 APK and a Windows x64 zip for every pull request
-# into the work branch.
+# into the work branch. The newest of each is also on the public "preview"
+# pre-release, where tool/preview/Mangatan-Preview.cmd gets it from.
 on:
   pull_request:
     branches:
@@ -20,6 +21,8 @@ jobs:
     # Pull requests from other repositories get no signing key.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     # A running build is never cancelled; a newer push waits for it. Per job, so
     # that Android does not wait for the slower Windows build.
     concurrency:
@@ -78,6 +81,8 @@ jobs:
     name: Windows preview zip
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2022
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     concurrency:
       group: preview-windows-${{ github.event.pull_request.number }}
       cancel-in-progress: false
@@ -120,3 +125,93 @@ jobs:
             echo
             echo "Unpack it into a new folder and run mangayomi.exe. It uses the same library as the Mangatan Sync on this PC."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-android:
+    name: Publish the Android preview
+    needs: android
+    runs-on: ubuntu-24.04
+    # Only these jobs may write, and they run no code of the app.
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: preview-publish-android
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview
+      - uses: ./.github/actions/publish-preview
+        with:
+          artifact-id: ${{ needs.android.outputs.artifact }}
+          asset: Mangatan-android-arm64.apk
+          info: android.txt
+          token: ${{ github.token }}
+
+  publish-windows:
+    name: Publish the Windows preview
+    needs: windows
+    runs-on: ubuntu-24.04
+    # Only these jobs may write, and they run no code of the app.
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: preview-publish-windows
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview
+      - uses: ./.github/actions/publish-preview
+        with:
+          artifact-id: ${{ needs.windows.outputs.artifact }}
+          asset: Mangatan-windows-x64.zip
+          info: windows.txt
+          token: ${{ github.token }}
+
+  # TEMPORARY: runs the launcher on Windows, removed before merge.
+  try-launcher:
+    needs: publish-windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tool/preview
+      - name: First start downloads, second start reuses, offline still starts
+        shell: pwsh
+        run: |
+          $cmd = Resolve-Path tool/preview/Mangatan-Preview.cmd
+          function Stop-App { Get-Process mangayomi -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 3 }
+          function Test-Start($name, $file) {
+            $t = Get-Date
+            cmd /c "`"$file`" < nul"; $code = $LASTEXITCODE
+            Start-Sleep 20
+            $p = Get-Process mangayomi -ErrorAction Ignore
+            "== $name exit=$code running=$([bool]$p) window='$($p.MainWindowTitle)' secs=$([int]((Get-Date)-$t).TotalSeconds) path=$($p.Path)"
+            Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+            $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $i = New-Object Drawing.Bitmap $b.Width, $b.Height
+            [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size)
+            $i.Save("$pwd\$name.png")
+            if ($code -ne 0 -or -not $p) { throw "$name failed" }
+            Stop-App
+          }
+          New-Item -ItemType Directory "$env:LOCALAPPDATA\MangatanPreview\app-1" -Force | Out-Null
+          Test-Start first $cmd
+          Test-Start second $cmd
+          (Get-Content $cmd -Raw).Replace('releases/download/preview','releases/download/none') | Set-Content offline.cmd -NoNewline
+          Test-Start offline (Resolve-Path offline.cmd)
+          Get-ChildItem "$env:LOCALAPPDATA\MangatanPreview"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: launcher-test
+          path: "*.png"
