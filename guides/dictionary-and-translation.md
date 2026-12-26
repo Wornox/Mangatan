@@ -38,8 +38,9 @@ Lookup can also be bound to Shift or the middle mouse button.
 
 > **Not merged yet ([#2](https://github.com/Wornox/Mangatan/pull/2)):** a
 > click or tap on recognized text also copies the whole bubble and shows
-> "Copied". A fix is in progress for Android, where the tap was reported to
-> copy without opening the popup.
+> "Copied". From build 238 a finger tap always copies and opens the popup;
+> **Lookup trigger** and **Lookup text on hover** then apply to the mouse
+> only. This has not been tried on a phone yet.
 
 - **Windows:** copy a bubble, then paste into a translator in your browser.
 - **Android:** in Google Translate, turn on **Tap to Translate** and allow it

@@ -11,6 +11,7 @@ English ones.
 | [Novel reader](novel-reader.md) | EPUB and web novels, layout, highlights, text to speech |
 | [Video player](video-player.md) | Playback, subtitles, Jimaku, video OCR, streams |
 | [Dictionary and translation](dictionary-and-translation.md) | Looking up words while reading, translating sentences |
+| [Tap to look up and copy](https://github.com/Wornox/Mangatan/pull/2) | Not merged yet (#2): the guide arrives with that pull request, as `tap-to-look-up.md` |
 | [OCR](ocr.md) | Recognizing text on manga pages and video frames |
 | [Anki](anki.md) | Making cards from what you read and watch |
 | [Sync](sync.md) | Keeping devices in step |
