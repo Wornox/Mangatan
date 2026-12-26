@@ -2,6 +2,9 @@
 param([Parameter(Mandatory)] [string] $App, [string] $Shots = "$env:RUNNER_TEMP\shots")
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+Add-Type -Namespace Win32 -Name Message -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+'@
 New-Item -ItemType Directory -Force $Shots | Out-Null
 $ui = [System.Windows.Automation.AutomationElement]
 $kept = "$env:LOCALAPPDATA\MangatanPreview"
@@ -48,6 +51,15 @@ function Open-App([string] $List) {
   }
 }
 function Close-App { $script:process.CloseMainWindow() | Out-Null; $script:process.WaitForExit(10000) | Out-Null }
+# Presses "Delete all" and then a button of the question: 6 is Yes, 7 is No.
+function Remove-All([string] $Answer) {
+  Press 'RemoveAllButton'
+  $button = Wait-For 'the question' 15 { Find $Answer }
+  Save-Shot "delete-$Answer"
+  # A plain Windows button, which has no Invoke pattern here: BM_CLICK.
+  [Win32.Message]::PostMessage([IntPtr] $button.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+  Start-Sleep 1
+}
 function Check([string] $What, [bool] $Ok) {
   if (-not $Ok) { Save-Shot 'failed'; throw "Wrong: $What" }
   Write-Host "ok: $What"
@@ -89,6 +101,19 @@ Save-Shot '3-started'
 Press 'StartButton'
 Wait-For 'the open message' 20 { (Text 'Status') -like '*Close it*' } | Out-Null
 Check 'a second start is refused while the app is open' (@(Get-Process mangayomi).Count -eq 1)
+
+# Deleting all builds leaves the open one, and never touches the library.
+New-Item -ItemType Directory -Force "$kept\app-111", "$kept\profile\library-1", "$kept\app-notes" | Out-Null
+Set-Content "$kept\app-111\mangayomi.exe" 'x'
+Set-Content "$kept\profile\library-1\keep.txt" 'x'
+$open = (Get-ChildItem $kept -Directory | Where-Object Name -Match '^app-\d+$' | Where-Object Name -NE 'app-111').FullName
+$files = (Get-ChildItem $open -Recurse -File).Count
+Remove-All 7
+Check 'answering No deletes nothing' (Test-Path "$kept\app-111")
+Remove-All 6
+Wait-For 'the note about the open build' 30 { (Text 'ListNote') -like '*could not be deleted*' } | Out-Null
+Check 'the other build is deleted' (-not (Test-Path "$kept\app-111"))
+Check 'the open build is complete' ((Get-ChildItem $open -Recurse -File).Count -eq $files)
 $game | Stop-Process -Force # Started by this script.
 Close-App
 
@@ -114,5 +139,17 @@ Check 'it names the reason' ((Text 'ListNote') -like '*Reason: *')
 Save-Shot '4-offline'
 Press 'RemoveButton'
 Wait-For 'the removal' 20 { (Text 'Status') -like 'Removed*' } | Out-Null
-Check 'its folder is gone' (-not (Get-ChildItem $kept -Directory -Filter 'app-*'))
+Check 'its folder is gone' (-not (Test-Path $open))
+Close-App
+
+New-Item -ItemType Directory -Force "$kept\app-222", "$kept\app-333" | Out-Null
+Set-Content "$kept\app-222\mangayomi.exe" 'x'
+Open-App $list
+Wait-For 'the list' 20 { (Items).Count -ge 3 } | Out-Null
+Remove-All 6
+Wait-For 'the end of deleting' 30 { (Text 'ListNote') -like 'Deleted 2*' } | Out-Null
+Check 'all downloaded builds are gone' (-not (Get-ChildItem $kept -Directory | Where-Object Name -Match '^app-\d+$'))
+Check 'the library and other folders stay' ((Test-Path "$kept\profile\library-1\keep.txt") -and (Test-Path "$kept\app-notes"))
+Check 'the button is off when there is nothing to delete' (-not (Find 'RemoveAllButton').Current.IsEnabled)
+Save-Shot '5-deleted'
 Close-App

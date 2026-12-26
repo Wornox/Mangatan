@@ -15,6 +15,10 @@
       <DockPanel DockPanel.Dock="Top" Margin="20,18,16,12">
         <Button x:Name="RefreshButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}"
                 Padding="12,5" FontSize="13" Content="Refresh" Click="OnRefresh" />
+        <Button x:Name="RemoveAllButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}"
+                Padding="12,5" Margin="0,0,8,0" FontSize="13" Content="Delete all" Click="OnRemoveAll"
+                ToolTip="Delete all downloaded builds from this PC" IsEnabled="False"
+                AutomationProperties.Name="Delete all downloaded builds" />
         <TextBlock Text="Test builds" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
       </DockPanel>
       <TextBlock x:Name="ListNote" DockPanel.Dock="Bottom" Margin="20,10,20,14" FontSize="13"

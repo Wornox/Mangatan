@@ -29,6 +29,8 @@ pick. It needs Windows 10 or 11 and nothing else.
 
 - **On this PC** marks builds you already downloaded. They start straight away,
   also when you are offline. **Remove download** frees about 270 MB.
+- **Delete all**, next to **Refresh**, deletes every downloaded build from the PC
+  after asking. Libraries and settings stay, and so does a build that is open.
 - Builds from 242 on have [a library of their own](preview-library.md) and never
   sync. Older ones are marked **Your real library**: they use the library in your
   Documents folder, the one the original Mangatan and Mangayomi use. Close those
