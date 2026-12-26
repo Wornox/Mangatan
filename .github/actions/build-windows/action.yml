@@ -1,0 +1,155 @@
+name: Build Windows x64 zip
+description: >-
+  Builds the Windows x64 app and zips it with the Visual C++ runtime, reusing
+  the native code earlier runs compiled. Expects a checkout with submodules.
+
+# As with Android, pull requests read the caches the base branch's builds leave.
+
+outputs:
+  zip:
+    description: Path of the zip, in the workspace.
+    value: Mangatan-windows-x64.zip
+
+runs:
+  using: composite
+  steps:
+    # Short paths, because nested native builds go past Windows' path limit.
+    - name: Set up paths
+      id: tools
+      shell: pwsh
+      run: |
+        @(
+          'CARGO_BUILD_JOBS=4'
+          'CARGOKIT_CACHE_ROOT=C:\ck'
+          'CMAKE_BUILD_PARALLEL_LEVEL=4'
+          'CMAKE_TOOLCHAIN_FILE=C:\ck\libarchive-windows.cmake'
+          'PUB_CACHE=C:\pub-cache'
+        ) | Add-Content $env:GITHUB_ENV
+        # Compiled objects are only reused with the compiler that made them.
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $version = & $vswhere -latest -products * -property installationVersion
+        if (-not $version) { throw 'Visual Studio not found' }
+        "vs=$version" | Add-Content $env:GITHUB_OUTPUT
+
+    # flutter-action extracts the Windows SDK with unzip in Git Bash.
+    - name: Ensure unzip is available for Flutter
+      shell: bash
+      run: |
+        if ! command -v unzip >/dev/null 2>&1; then
+          choco install unzip --yes --no-progress
+        fi
+
+    # Not cached: unpacking the cache takes about as long as the download.
+    - uses: subosito/flutter-action@v2.23.0
+      with:
+        flutter-version: "3.50.0"
+
+    - uses: dtolnay/rust-toolchain@master
+      id: rust
+      with:
+        toolchain: stable
+
+    - name: Copy workspace to short path
+      shell: pwsh
+      run: |
+        robocopy "$env:GITHUB_WORKSPACE" 'C:\m' /MIR /XD .git .dart_tool /NFL /NDL | Out-Host
+        if ($LASTEXITCODE -le 7) { exit 0 }
+        exit $LASTEXITCODE
+
+    - uses: actions/cache@v5
+      id: rust-cache
+      with:
+        path: C:\ck
+        key: windows-rust-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('rust/**', 'third_party/hoshidicts/**', 'third_party/libarchive/**', 'rust_builder/**') }}
+        restore-keys: windows-rust-${{ steps.rust.outputs.cachekey }}-
+
+    # The pub cache belongs with the objects: MSBuild compares the plugins'
+    # file times with them. flutter_build and ephemeral keep Flutter from
+    # writing its C++ headers again, which would rebuild every plugin.
+    - uses: actions/cache@v5
+      id: native-cache
+      with:
+        path: |
+          C:\pub-cache
+          C:\m\build\windows
+          C:\m\.dart_tool\flutter_build
+          C:\m\windows\flutter\ephemeral
+        key: windows-native-${{ steps.tools.outputs.vs }}-${{ hashFiles('pubspec.lock', 'windows/**', 'lib/ffi/**', 'packages/*/windows/**', 'rust_builder/windows/**') }}
+        restore-keys: windows-native-${{ steps.tools.outputs.vs }}-
+
+    # Cargo and MSBuild rebuild what is newer than their output, and a checkout
+    # makes every file new. Only an exact hit proves that nothing changed.
+    - name: Mark unchanged native sources as already built
+      shell: pwsh
+      env:
+        RUST_HIT: ${{ steps.rust-cache.outputs.cache-hit }}
+        NATIVE_HIT: ${{ steps.native-cache.outputs.cache-hit }}
+      run: |
+        $old = [datetime]'2020-01-01'
+        $paths = @()
+        if ($env:RUST_HIT -eq 'true') {
+          $paths += 'C:\m\rust', 'C:\m\third_party\hoshidicts', 'C:\m\third_party\libarchive'
+        }
+        if ($env:NATIVE_HIT -eq 'true') {
+          $paths += 'C:\m\lib\ffi', 'C:\m\rust_builder\windows', 'C:\m\windows\runner'
+          $paths += Get-ChildItem 'C:\m\windows' -File | ForEach-Object FullName
+          $paths += Get-ChildItem 'C:\m\windows\flutter' -File | ForEach-Object FullName
+        }
+        foreach ($path in $paths) {
+          $item = Get-Item -LiteralPath $path
+          $item.LastWriteTime = $old
+          if ($item.PSIsContainer) {
+            Get-ChildItem -LiteralPath $path -Recurse -Force |
+              ForEach-Object { $_.LastWriteTime = $old }
+          }
+        }
+        # The app folder is put together again, so nothing stale gets zipped.
+        Remove-Item 'C:\m\build\windows\x64\runner\Release' -Recurse -Force -ErrorAction Ignore
+
+    - name: Install dependencies
+      shell: pwsh
+      working-directory: C:\m
+      run: flutter pub get
+
+    - name: Prebuild Windows Rust library
+      shell: pwsh
+      working-directory: C:\m
+      run: |
+        New-Item -ItemType Directory -Force -Path $env:CARGOKIT_CACHE_ROOT | Out-Null
+        Set-Content `
+          -LiteralPath $env:CMAKE_TOOLCHAIN_FILE `
+          -Value 'set(POSIX_REGEX_LIB LIBC CACHE STRING "" FORCE)'
+
+        $sourceDir = (Resolve-Path '.').Path.Replace('\', '/')
+        $sourceBytes = [Text.Encoding]::UTF8.GetBytes($sourceDir)
+        $hashBytes = [Security.Cryptography.MD5]::HashData($sourceBytes)
+        $projectHash = [Convert]::ToHexString($hashBytes).ToLowerInvariant()
+        $targetDir = Join-Path $env:CARGOKIT_CACHE_ROOT $projectHash.Substring(0, 8)
+
+        rustup run stable cargo build `
+          --manifest-path rust/Cargo.toml `
+          --package rust_lib_mangayomi `
+          --release `
+          --target x86_64-pc-windows-msvc `
+          --target-dir $targetDir
+
+    - name: Build Windows app
+      shell: pwsh
+      working-directory: C:\m
+      run: dart run inno_bundle:build --release --no-installer
+
+    - name: Zip
+      shell: pwsh
+      working-directory: C:\m
+      run: |
+        # The Visual C++ runtime, so the zip runs on a PC without it.
+        # Named one by one: System32 also holds debug builds of these.
+        foreach ($dll in 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
+            'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll',
+            'vcruntime140.dll', 'vcruntime140_1.dll') {
+          Copy-Item "$env:SystemRoot\System32\$dll" 'build/windows/x64/runner/Release/'
+        }
+        Compress-Archive -Path 'build/windows/x64/runner/Release/*' `
+          -DestinationPath "$env:GITHUB_WORKSPACE\Mangatan-windows-x64.zip"
+        # Links into the pub cache; pub get makes them again.
+        Remove-Item 'windows\flutter\ephemeral\.plugin_symlinks' -Recurse -Force -ErrorAction Ignore
