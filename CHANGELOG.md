@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed extensions built with Kotlin 2.4, such as Kavita 1.6.31, failing on
+  Windows with "must be InterfaceMethodref constant".
+
 ## 1.3.5+227 - 2026-12-21
 
 - Added a second subtitle track at the top of the video with an optional
