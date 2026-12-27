@@ -1,0 +1,55 @@
+# The sources whose sites check for Cloudflare, searched twice, for the lines
+# "Cloudflare check on", "Blocked by" and "after its check". Checks are left
+# unanswered: that is for a person.
+include start
+tap More / Tab.*
+scrollto Settings
+tap Settings
+scrollto Browse
+tap Browse
+tap Manage Manga Repo URLs
+pause 2
+tap Add recommended
+pause 15
+shot repositories
+back
+back
+back
+tap Browse / Tab.*
+tap Manga
+tap Extensions / Tab.*
+pause 8
+install Asura Scans\.us \(unoriginal\)
+pause 1
+install Comix
+pause 1
+install LHTranslation
+pause 1
+install Mangakakalot
+pause 1
+install Manganato
+pause 1
+install Raven Scans
+pause 1
+install Weeb Central
+pause 1
+pause 10
+shot installed
+tap Sources / Tab.*
+pause 3
+tap Global search
+pause 2
+type Solo Leveling
+enter
+pause 100
+readall solo-leveling
+applog Cloudflare|Blocked by|Search on
+tap Clear text
+pause 1
+tapat 40 8.4
+pause 2
+type One Piece
+enter
+pause 100
+readall one-piece
+applog Cloudflare|Blocked by|Search on
