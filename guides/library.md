@@ -6,6 +6,10 @@ There is a library for manga, anime and novels. **Settings > Appearance >
 Customize navigation** can group them behind one Library tab.
 
 - **Add a title:** find it through Browse and add it to the library.
+- **The same title from several sources:** press **Add anyway** when the app
+  says it is already in the library. Each copy is an entry of its own, with
+  its own chapters and progress. Pressing the heart on one removes only that
+  one, on your synced devices too. No setup needed.
 - **Filter:** Downloaded, Unread or Unwatched, Started, Bookmarked,
   Completed, Tracked.
 - **Sort:** alphabetically, last read or watched, last update check, unread

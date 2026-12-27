@@ -55,6 +55,7 @@ import 'package:mangayomi/services/sync/cross_device_sync_storage.dart';
 import 'package:mangayomi/services/sync/google_drive_oauth.dart';
 import 'package:mangayomi/services/sync/google_drive_refresh_token_store.dart';
 import 'package:mangayomi/services/sync/google_drive_sync_storage.dart';
+import 'package:mangayomi/services/sync/joined_titles.dart';
 import 'package:mangayomi/services/sync/library_change_sync.dart';
 import 'package:mangayomi/services/sync/mangatan_epub_blob_storage.dart';
 import 'package:mangayomi/services/sync/mangatan_epub_sync_service.dart';
@@ -352,6 +353,7 @@ class SyncServer extends _$SyncServer {
       // session, which the once-at-launch sweep in main.dart couldn't have
       // seen yet. See lib/utils/client_id.dart.
       await backfillMissingClientIds();
+      await separateJoinedTitles(generateClientId);
       if (!ref.mounted) return false;
 
       final notifier = ref.read(synchingProvider(syncId: syncId).notifier);

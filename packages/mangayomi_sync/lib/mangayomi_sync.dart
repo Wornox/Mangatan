@@ -5,5 +5,6 @@ export 'src/engine.dart';
 export 'src/memory_store.dart';
 export 'src/paired_device.dart';
 export 'src/pairing_invite.dart';
+export 'src/same_title.dart';
 export 'src/store.dart';
 export 'src/validation.dart';

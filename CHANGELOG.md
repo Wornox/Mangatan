@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed sync mixing up two library copies of one title from different sources,
+  or from two languages of one source. Removing one copy from the library
+  removed both. Copies already mixed up are told apart at the next sync.
 - Fixed chapter downloads that failed on a single page although the chapter
   could be read online. The other pages are now saved, expired page addresses
   are renewed, and a last page the site does not have no longer blocks the

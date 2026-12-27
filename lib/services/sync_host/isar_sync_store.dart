@@ -36,14 +36,16 @@ class IsarSyncStore implements SyncStore {
   }
 
   @override
-  StoredRow? liveByNaturalKey(String entity, String naturalKey) => _toStored(
-    _rows
-        .where()
-        .entityNaturalKeyEqualTo(entity, naturalKey)
-        .filter()
-        .deletedEqualTo(false)
-        .findFirstSync(),
-  );
+  List<StoredRow> liveByNaturalKey(String entity, String naturalKey) => [
+    for (final row
+        in _rows
+            .where()
+            .entityNaturalKeyEqualTo(entity, naturalKey)
+            .filter()
+            .deletedEqualTo(false)
+            .findAllSync())
+      _toStored(row)!,
+  ];
 
   @override
   List<StoredRow> liveChildren(String entity, int parent) => [
