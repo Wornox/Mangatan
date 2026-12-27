@@ -22,6 +22,7 @@ import 'package:mangayomi/services/http/doh/doh_resolver.dart';
 import 'package:mangayomi/services/http/doh/doh_providers.dart';
 import 'package:mangayomi/services/http/doh/doh_custom_store.dart';
 import 'package:mangayomi/services/http/cf_proxy_store.dart';
+import 'package:mangayomi/services/http/cloudflare_check.dart';
 import 'package:mangayomi/services/http/missing_page_scope.dart';
 import 'package:mangayomi/services/remote_webview/remote_webview_host.dart';
 import 'package:mangayomi/services/perf/perf_http_client.dart';
@@ -148,7 +149,7 @@ class MClient {
   // "www.example.com") never got attached to requests against the bare
   // domain "example.com" a source actually scrapes, leaving Cloudflare
   // looking "unresolved" even right after a successful manual bypass.
-  static bool _hostsMatch(String a, String b) {
+  static bool hostsMatch(String a, String b) {
     return a.isNotEmpty &&
         b.isNotEmpty &&
         (a == b || a.endsWith('.$b') || b.endsWith('.$a'));
@@ -165,7 +166,7 @@ class MClient {
         !{'http', 'https'}.contains(current.scheme) ||
         (initial.scheme == 'https' && current.scheme != 'https') ||
         current.userInfo.isNotEmpty ||
-        !_hostsMatch(initial.host, current.host)) {
+        !hostsMatch(initial.host, current.host)) {
       return null;
     }
     return current;
@@ -184,7 +185,7 @@ class MClient {
           element.host != null &&
           element.cookie != null &&
           element.cookie!.isNotEmpty &&
-          _hostsMatch(host, element.host!),
+          hostsMatch(host, element.host!),
     );
     if (matching.isEmpty) return {};
     final cookieMap = <String, String>{};
@@ -234,14 +235,15 @@ class MClient {
     if (cookies.isNotEmpty) {
       final host = Uri.parse(url).host;
       final newCookie = cookies.join("; ");
-      final existingCookies = settingsRepository.current.cookiesList ?? [];
-      final filteredCookies = removeCookiesForHost(existingCookies, host);
-      filteredCookies.add(
-        MCookie()
-          ..host = host
-          ..cookie = newCookie,
+      // Read inside the update: two checks can finish at the same moment.
+      await settingsRepository.update(
+        (s) => s.cookiesList = [
+          ...removeCookiesForHost(s.cookiesList ?? [], host),
+          MCookie()
+            ..host = host
+            ..cookie = newCookie,
+        ],
       );
-      await settingsRepository.update((s) => s.cookiesList = filteredCookies);
     }
     ua = normalizeUserAgent(ua);
     if (ua.isNotEmpty) {
@@ -254,7 +256,7 @@ class MClient {
     String host,
   ) {
     return allCookies
-        .where((cookie) => !_hostsMatch(host, cookie.host!))
+        .where((cookie) => !hostsMatch(host, cookie.host!))
         .toList();
   }
 
@@ -424,7 +426,11 @@ class LoggerInterceptor extends InterceptorContract {
         print(content);
         Logger.add(LoggerLevel.info, content);
       }
-      if (cloudflare) {
+      if (cloudflare &&
+          !ChallengeDeferral.note(
+            response.request?.url.toString() ?? '',
+            response.statusCode,
+          )) {
         final scope = Zone.current[_cloudflareAlertScopeKey];
         if (scope is CloudflareAlertScope) {
           scope._record(response);
@@ -528,6 +534,8 @@ class ResolveCloudFlareChallenge extends RetryPolicy {
     if (!showCloudFlareError) return false;
     if (!isCloudflare(response)) return false;
     final url = response.request!.url.toString();
+    // The search that asked lists the block and checks it by itself.
+    if (ChallengeDeferral.note(url, response.statusCode)) return false;
 
     // Prefer an external Cloudflare-bypass proxy (FlareSolverr / Byparr) when
     // one is configured. It also works on Linux, where the in-app webview
@@ -679,9 +687,6 @@ Future<void> stopwebviewServer() async {
 }
 
 Future<void> _handleResolveCf(HttpRequest request) async {
-  int time = 0;
-  bool timeOut = false;
-  bool solved = false;
   try {
     final body = await utf8.decoder.bind(request).join();
     final data = jsonDecode(body) as Map<String, dynamic>;
@@ -695,75 +700,10 @@ Future<void> _handleResolveCf(HttpRequest request) async {
       return;
     }
 
-    final webUri = flutter_inappwebview.WebUri(url);
-
-    // Whether the challenge actually passed is determined by Cloudflare's
-    // own cf_clearance cookie, which it only sets once the challenge is
-    // solved. The previous check (a string search for '#challenge-success-
-    // text' in document.head.innerHTML) is unreliable: Cloudflare's
-    // challenge template references that id in a <style> block in <head>
-    // from the very first load, pass or fail, so the search was true
-    // immediately and the resolver silently ran out the clock without ever
-    // saving cookies.
-    Future<bool> hasClearanceCookie(
-      flutter_inappwebview.InAppWebViewController? controller,
-    ) async {
-      try {
-        final cookies = await flutter_inappwebview.CookieManager.instance(
-          webViewEnvironment: webViewEnvironment,
-        ).getCookies(url: webUri, webViewController: controller);
-        return cookies.any((c) => c.name == 'cf_clearance');
-      } catch (_) {
-        return false;
-      }
-    }
-
-    flutter_inappwebview.HeadlessInAppWebView? headlessWebView;
-    headlessWebView = flutter_inappwebview.HeadlessInAppWebView(
-      webViewEnvironment: webViewEnvironment,
-      initialUrlRequest: flutter_inappwebview.URLRequest(url: webUri),
-      onLoadStop: (controller, url) async {
-        solved = await hasClearanceCookie(controller);
-
-        await Future.doWhile(() async {
-          if (!timeOut && !solved) {
-            solved = await hasClearanceCookie(controller);
-          }
-          if (!solved) {
-            await Future.delayed(const Duration(milliseconds: 300));
-          }
-          return !solved && !timeOut;
-        });
-
-        if (solved) {
-          final ua =
-              await controller.evaluateJavascript(
-                source: "navigator.userAgent",
-              ) ??
-              "";
-          await MClient.setCookie(url.toString(), ua, controller);
-        }
-      },
-    );
-
-    headlessWebView.run();
-
-    await Future.doWhile(() async {
-      timeOut = time == 15;
-      if (solved || timeOut) {
-        return false;
-      }
-      await Future.delayed(const Duration(seconds: 1));
-      time++;
-      return true;
-    });
-    try {
-      headlessWebView.dispose();
-    } catch (_) {}
-
+    final outcome = await CloudflareChecks.instance.check(url);
     request.response
       ..headers.contentType = ContentType.json
-      ..write(jsonEncode({'result': solved}))
+      ..write(jsonEncode({'result': outcome == CloudflareOutcome.passed}))
       ..close();
   } catch (e) {
     request.response

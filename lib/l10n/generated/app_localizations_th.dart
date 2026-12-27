@@ -3228,6 +3228,32 @@ class AppLocalizationsTh extends AppLocalizations {
   String get startup_failed => 'Mangayomi ไม่สามารถเริ่มต้นทำงานได้';
 
   @override
+  String sources_blocked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sources blocked the request',
+      one: '1 source blocked the request',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get blocked_checking => 'Checking the page in the background';
+
+  @override
+  String get blocked_needs_person =>
+      'Cloudflare wants a person to check. Tap to open the page';
+
+  @override
+  String get blocked_refused =>
+      'The site refused the request. Tap to open the page';
+
+  @override
+  String get blocked_after_check =>
+      'Passed the check, but the site still blocks the app';
+
+  @override
   String sources_with_no_results(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

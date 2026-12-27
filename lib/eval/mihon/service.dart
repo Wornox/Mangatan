@@ -22,6 +22,7 @@ import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/mihon_source_preferences.dart';
 import 'package:mangayomi/services/http/cf_proxy_store.dart';
+import 'package:mangayomi/services/http/cloudflare_check.dart';
 
 import '../../models/manga.dart';
 import '../interface.dart';
@@ -29,6 +30,7 @@ import 'models.dart';
 
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/utils/constant.dart';
+import 'package:mangayomi/utils/log/log.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 
 /// Some Mihon sources return memo data without repeating the requested slug.
@@ -96,32 +98,47 @@ class MihonExtensionService implements ExtensionService {
     if (!Platform.isLinux && cfPort == 0) {
       await webviewServer();
     }
-    var response = await send(getCookie());
-    if (_isForbiddenResponse(response)) {
-      final proxyUrl = requestHeaders == null
-          ? CfProxyStore.url.trim()
-          : (requestHeaders!['cf-proxy-url'] ?? '').trim();
-      if (proxyUrl.isNotEmpty &&
-          await solveWithCfProxy(proxyUrl, source.baseUrl!)) {
-        response = await send(getCookie());
-      } else if (!Platform.isLinux && cfPort > 0 && source.baseUrl != null) {
-        // No proxy configured: let this app's WebView solve the challenge,
-        // then retry with the cookies it stored.
-        try {
-          final resolveRes = await client.post(
-            Uri.parse('http://127.0.0.1:$cfPort/resolve_cf'),
-            body: jsonEncode({'url': source.baseUrl!}),
-          );
-          if (resolveRes.statusCode == 200) {
-            final data = jsonDecode(resolveRes.body) as Map<String, dynamic>;
-            if (data['result'] == true) {
-              response = await send(getCookie());
-            }
-          }
-        } catch (_) {}
+    // Null when the source's site refused the extension's request.
+    Future<http.Response?> attempt() async {
+      try {
+        final response = await send(getCookie());
+        return _isForbiddenResponse(response) ? null : response;
+      } on MihonBridgeResponseException catch (error) {
+        if (error.siteStatus != 403) rethrow;
+        return null;
       }
     }
-    return response;
+
+    final response = await attempt();
+    if (response != null) return response;
+    final url = source.baseUrl ?? '';
+    if (ChallengeDeferral.note(url, 403)) throw SourceBlockedException(url);
+
+    final outcome = await _passCheck(url);
+    final retried = outcome == CloudflareOutcome.passed
+        ? await attempt()
+        : null;
+    if (outcome == CloudflareOutcome.passed) {
+      Logger.add(
+        LoggerLevel.info,
+        '${source.name} after its check: '
+        '${retried == null ? 'still blocked' : 'answered'}',
+      );
+    }
+    return retried ?? (throw SourceBlockedException(url, outcome: outcome));
+  }
+
+  /// Runs the automatic check on [url]: through the configured proxy, or in
+  /// this app's web view. Its cookies are stored for the next request.
+  Future<CloudflareOutcome?> _passCheck(String url) async {
+    if (url.isEmpty) return null;
+    final proxyUrl = requestHeaders == null
+        ? CfProxyStore.url.trim()
+        : (requestHeaders!['cf-proxy-url'] ?? '').trim();
+    if (proxyUrl.isNotEmpty && await solveWithCfProxy(proxyUrl, url)) {
+      return CloudflareOutcome.passed;
+    }
+    return CloudflareChecks.instance.check(url);
   }
 
   @override

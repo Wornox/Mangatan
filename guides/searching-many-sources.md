@@ -8,7 +8,9 @@ source answers, so a slow or blocked site does not hold up the others.
 1. Open **Browse** and tap the global search button.
 2. Type a title and submit it. With an empty search you see what is popular on
    each source.
-3. Sources that failed or found nothing are listed together at the bottom.
+3. Sources whose site blocked the request are listed under the results, see
+   [blocked sources](blocked-sources.md).
+4. Sources that failed or found nothing are listed together at the bottom.
 
 There is nothing to set up. The same applies when you **Migrate** a title: the
 sources you can see on the screen are searched together.

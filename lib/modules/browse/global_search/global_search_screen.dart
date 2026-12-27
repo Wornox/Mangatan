@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mangayomi/modules/browse/global_search/blocked_source.dart';
+import 'package:mangayomi/services/http/cloudflare_check.dart';
+import 'package:mangayomi/utils/log/log.dart';
 import 'package:mangayomi/modules/widgets/in_library_badge.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/modules/browse/sources/widgets/source_list_tile.dart';
@@ -75,6 +79,80 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   /// every result card in it, to change that one group.
   final _nothingToShowRevision = ValueNotifier<int>(0);
 
+  /// Sources whose site blocked the search, by id.
+  final _blocked = ValueNotifier<Map<int, BlockedSource>>(const {});
+
+  void _reportBlocked(String query, Source source, BlockedSource? blocked) {
+    final id = source.id;
+    if (id == null || !mounted || query != _query) return;
+    if (blocked == null && !_blocked.value.containsKey(id)) return;
+    final next = {..._blocked.value}..remove(id);
+    if (blocked != null) next[id] = blocked;
+    _blocked.value = next;
+  }
+
+  Future<void> _openBlocked(BlockedSource blocked) async {
+    await context.push<Object?>(
+      '/mangawebview',
+      extra: {
+        'url': blocked.url,
+        'title': '',
+        // Otherwise there is no check to wait for, and the page stays open.
+        'closeWhenPassed': blocked.state == BlockState.needsPerson,
+      },
+    );
+    await blocked.retry();
+  }
+
+  /// The sources whose site blocked the search. Open by default: unlike the
+  /// ones below that found nothing, opening one can still bring results.
+  Widget _blockedGroup(BuildContext context) {
+    final blocked = _blocked.value;
+    if (blocked.isEmpty) return const SizedBox.shrink();
+    final l10n = l10nLocalizations(context)!;
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        dense: true,
+        initiallyExpanded: true,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        leading: Icon(
+          Symbols.shield_rounded,
+          size: 18,
+          color: context.shiori.color.fgMuted,
+        ),
+        title: Text(
+          l10n.sources_blocked(blocked.length),
+          style: context.shiori.caption,
+        ),
+        children: [
+          for (final source in sourceList)
+            if (blocked[source.id] case final entry?)
+              ListTile(
+                key: ValueKey('blocked ${source.id}'),
+                dense: true,
+                enabled: entry.state != BlockState.checking,
+                onTap: () => _openBlocked(entry),
+                title: Text(source.name!),
+                subtitle: Text(switch (entry.state) {
+                  BlockState.checking => l10n.blocked_checking,
+                  BlockState.needsPerson => l10n.blocked_needs_person,
+                  BlockState.refused => l10n.blocked_refused,
+                  BlockState.afterCheck => l10n.blocked_after_check,
+                }),
+                trailing: entry.state == BlockState.checking
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Symbols.chevron_forward_rounded, size: 18),
+              ),
+        ],
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -89,6 +167,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     setState(() {
       _query = query;
       _nothingToShow.clear();
+      _blocked.value = const {};
     });
   }
 
@@ -163,8 +242,14 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                         pulses: index < _pulsingRows,
                         onNothingToShow: (reason) =>
                             _reportNothingToShow(query, source, reason),
+                        onBlocked: (blocked) =>
+                            _reportBlocked(query, source, blocked),
                       );
                     },
+                  ),
+                  ValueListenableBuilder(
+                    valueListenable: _blocked,
+                    builder: (context, _, _) => _blockedGroup(context),
                   ),
                   ValueListenableBuilder<int>(
                     valueListenable: _nothingToShowRevision,
@@ -287,6 +372,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   void dispose() {
     _textEditingController.dispose();
     _nothingToShowRevision.dispose();
+    _blocked.dispose();
     super.dispose();
   }
 }
@@ -350,6 +436,10 @@ class SourceSearchScreen extends ConsumerStatefulWidget {
   /// The parent gathers these into one collapsed group at the bottom.
   final void Function(String reason)? onNothingToShow;
 
+  /// Called when this source's site blocks the search, each time that
+  /// changes, and with null once the source has answered.
+  final void Function(BlockedSource? blocked)? onBlocked;
+
   const SourceSearchScreen({
     super.key,
     required this.query,
@@ -357,6 +447,7 @@ class SourceSearchScreen extends ConsumerStatefulWidget {
     required this.fetchGate,
     this.pulses = true,
     this.onNothingToShow,
+    this.onBlocked,
   });
 
   @override
@@ -373,43 +464,112 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
   String _errorMessage = "";
   bool _isLoading = true;
   MPages? pages;
-  Future<void> _init() async {
-    try {
-      _errorMessage = "";
+
+  /// Set while this source is listed as blocked instead of drawn as a row.
+  bool _blocked = false;
+
+  Future<MPages?> _fetch() => widget.fetchGate.run<MPages?>(
+    widget.source,
+    () => fetchNotingBlocks(
+      widget.source,
       // No query: same "Popular" request the source's own tab makes, so an
       // empty global search reads as a discovery feed rather than a blank
       // page, without inventing a heavier request just for this screen.
-      pages = await widget.fetchGate.run<MPages?>(
-        widget.source,
-        () => widget.query.trim().isEmpty
-            ? ref.read(
-                getPopularProvider(source: widget.source, page: 1).future,
-              )
-            : ref.read(
-                searchProvider(
-                  source: widget.source,
-                  page: 1,
-                  query: widget.query,
-                  filterList: const [],
-                ).future,
-              ),
-        // A new query replaces every row, and the ones still queued for the
-        // old one have nothing left to show.
-        isCancelled: () => !mounted,
-      );
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      () => widget.query.trim().isEmpty
+          ? ref.read(getPopularProvider(source: widget.source, page: 1).future)
+          : ref.read(
+              searchProvider(
+                source: widget.source,
+                page: 1,
+                query: widget.query,
+                filterList: const [],
+              ).future,
+            ),
+    ),
+    // A new query replaces every row, and the ones still queued for the
+    // old one have nothing left to show.
+    isCancelled: () => !mounted,
+  );
+
+  Future<void> _init() async {
+    try {
+      final found = await _fetch();
+      _show(found);
+    } on SourceBlockedException catch (block) {
+      // Out of the search's way at once: the check runs beside it.
+      await _passCheck(block);
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = e.toString();
-          _isLoading = false;
-        });
-      }
+      _show(null, error: e.toString());
     }
+  }
+
+  void _show(MPages? found, {String error = ''}) {
+    if (!mounted) return;
+    setState(() {
+      _blocked = false;
+      pages = found;
+      _errorMessage = error;
+      _isLoading = false;
+    });
+    widget.onBlocked?.call(null);
+  }
+
+  void _reportBlock(BlockState state, String url) {
+    if (!mounted) return;
+    setState(() {
+      _blocked = true;
+      _isLoading = false;
+    });
+    widget.onBlocked?.call(
+      BlockedSource(state: state, url: url, retry: () => _retry(url)),
+    );
+  }
+
+  Future<void> _passCheck(SourceBlockedException block) async {
+    _reportBlock(BlockState.checking, block.url);
+    final outcome = await CloudflareChecks.instance.check(block.url);
+    if (!mounted) return;
+    switch (outcome) {
+      case CloudflareOutcome.passed:
+        await _retry(block.url);
+      case CloudflareOutcome.needsPerson:
+        _reportBlock(BlockState.needsPerson, block.url);
+      case CloudflareOutcome.refused:
+        _reportBlock(BlockState.refused, block.url);
+    }
+  }
+
+  /// Asks again after the source's page has been opened.
+  Future<void> _retry(String url) async {
+    if (!mounted) return;
+    _reportBlock(BlockState.checking, url);
+    if (widget.query.trim().isEmpty) {
+      ref.invalidate(getPopularProvider(source: widget.source, page: 1));
+    } else {
+      ref.invalidate(
+        searchProvider(
+          source: widget.source,
+          page: 1,
+          query: widget.query,
+          filterList: const [],
+        ),
+      );
+    }
+    var result = 'still blocked';
+    try {
+      final found = await _fetch();
+      result = '${found?.list.length ?? 0} titles';
+      _show(found);
+    } on SourceBlockedException {
+      _reportBlock(BlockState.afterCheck, url);
+    } catch (e) {
+      result = 'failed';
+      _show(null, error: e.toString());
+    }
+    Logger.add(
+      LoggerLevel.info,
+      'Search on ${widget.source.name} after its check: $result',
+    );
   }
 
   @override
@@ -422,6 +582,9 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
     final hasResults =
         _errorMessage.isEmpty && (pages?.list.isNotEmpty ?? false);
     final collapsed = !_isLoading && !hasResults;
+
+    // Listed by the parent, apart from the sources that found nothing.
+    if (_blocked) return const SizedBox.shrink();
 
     // Nothing to show is nothing to show. A source that errored and a source
     // that returned no match are the same non-event to someone scanning

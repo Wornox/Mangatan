@@ -51,6 +51,7 @@ import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/utils/legacy_material.dart';
 import 'package:mangayomi/services/library_updater.dart';
+import 'package:mangayomi/services/http/cloudflare_check.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/sync/chimahon_restore_sync_coordinator.dart';
 import 'package:mangayomi/services/sync/google_drive_app_diagnostic.dart';
@@ -713,7 +714,7 @@ class _MyAppState extends ConsumerState<MyApp>
           );
         }
         content = AppLayers(
-          app: content,
+          app: CloudflareCheckHost(child: content),
           covers: [
             if (locked) const AppLockScreen(key: ValueKey(AppLockScreen)),
             // Above the lock screen, because a measurement is not worth

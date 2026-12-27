@@ -930,7 +930,10 @@ void Function() botToast(
     toastBuilder: (cancel) {
       void resolveChallenge() {
         cancel();
-        context?.push("/mangawebview", extra: {'url': url, 'title': ''});
+        context?.push(
+          "/mangawebview",
+          extra: {'url': url, 'title': '', 'closeWhenPassed': true},
+        );
       }
 
       return Padding(

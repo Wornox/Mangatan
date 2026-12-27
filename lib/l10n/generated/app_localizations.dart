@@ -5865,6 +5865,36 @@ abstract class AppLocalizations {
   /// **'Mangayomi could not finish starting up'**
   String get startup_failed;
 
+  /// No description provided for @sources_blocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 source blocked the request} other{{count} sources blocked the request}}'**
+  String sources_blocked(int count);
+
+  /// No description provided for @blocked_checking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the page in the background'**
+  String get blocked_checking;
+
+  /// No description provided for @blocked_needs_person.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudflare wants a person to check. Tap to open the page'**
+  String get blocked_needs_person;
+
+  /// No description provided for @blocked_refused.
+  ///
+  /// In en, this message translates to:
+  /// **'The site refused the request. Tap to open the page'**
+  String get blocked_refused;
+
+  /// No description provided for @blocked_after_check.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed the check, but the site still blocks the app'**
+  String get blocked_after_check;
+
   /// Header of the collapsed group in global search holding every source that failed or found nothing.
   ///
   /// In en, this message translates to:
