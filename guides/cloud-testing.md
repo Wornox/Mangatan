@@ -53,6 +53,7 @@ is also seen as one line, joined with ` / `.
 | `film 40 search` | Screenshots for 40 seconds |
 | `network start`, `network stop` | Android: lists which sites were asked, and when |
 | `applog Cloudflare` | Android: lines of the app's own log. Turn on **More > About > Save logs across restarts** first |
+| `restart` | Android: closes the app and opens it again |
 | `include start` | Runs the steps of another file |
 
 A step that does not work ends the run with a screenshot of what was there.

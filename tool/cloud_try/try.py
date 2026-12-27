@@ -55,7 +55,15 @@ class Android:
             if text == "Wait":
                 self.tap(x, y)
         self.shell("logcat -c")
+        self.open()
+
+    def open(self):
         self.shell(f"monkey -p {self.app} -c android.intent.category.LAUNCHER 1")
+
+    def restart(self):
+        self.shell(f"am force-stop {self.app}")
+        time.sleep(2)
+        self.open()
 
     def running(self):
         return bool(self.shell(f"pidof {self.app}").strip())
@@ -333,6 +341,8 @@ class Walk:
             self.device.type(rest)
         elif verb == "enter":
             self.device.enter()
+        elif verb == "restart":
+            self.device.restart()
         elif verb == "applog":
             lines = [line for line in self.device.app_log().splitlines() if re.search(rest, line)]
             whole = self.device.app_log().count("\n")

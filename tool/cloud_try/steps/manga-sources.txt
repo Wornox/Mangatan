@@ -53,6 +53,8 @@ install ManhuaUS
 pause 2
 install ManhwaZ
 pause 2
+install Raven Scans
+pause 2
 install Read Comics Online
 pause 2
 install Webtoons

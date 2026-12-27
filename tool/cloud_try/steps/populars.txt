@@ -1,0 +1,33 @@
+# The saved Populars: loaded once, then there at once, also after a restart.
+include manga-sources
+tap Global search
+film 20 first-time
+pause 60
+readall loaded
+back
+pause 2
+network start
+tap Global search
+film 5 again
+pause 5
+network stop
+back
+pause 2
+restart
+pause 12
+tap? Browse / Tab.*
+pause 3
+tap Browse / Tab.*
+pause 2
+tap Manga
+network start
+tap Global search
+film 5 after-restart
+pause 5
+network stop
+readall after-restart
+tap Refresh
+film 10 refresh
+pause 30
+shot refreshed
+applog .
