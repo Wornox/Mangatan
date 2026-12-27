@@ -69,6 +69,8 @@ class Android:
         found = []
         for node in nodes:
             text = node.get("text") or node.get("content-desc") or node.get("hint")
+            if text and node.get("class", "").endswith("EditText"):
+                text = f"(field) {text}"  # Not a result with the same name.
             if not text and node.get("clickable") == "true":
                 text = "(button)"  # So that "shot" lists it.
             if text:
@@ -196,12 +198,12 @@ class Walk:
     def __init__(self, device, shots):
         self.device, self.shots, self.count = device, shots, 0
 
-    def find(self, pattern):
+    def find(self, pattern, texts=None):
         """The middle of the first text that is [pattern], or has it as a line.
 
         A text of several lines is also seen as one, joined with " / ".
         """
-        for text, place in self.device.texts():
+        for text, place in texts or self.device.texts():
             lines = [line.strip() for line in text.splitlines()]
             if any(re.fullmatch(pattern, line, re.I) for line in [" / ".join(lines), *lines]):
                 return place
@@ -226,16 +228,24 @@ class Walk:
         self.device.drag(width // 2, start, width // 2, end)
 
     def scroll_to(self, pattern):
-        for _ in range(80):
-            place = self.find(pattern)
+        """Looks further down, and from the bottom on back up."""
+        before, up = None, False
+        for _ in range(150):
+            texts = self.device.texts()
+            place = self.find(pattern, texts)
             # Not behind the bar at the bottom.
             if place and place[1] < self.device.size()[1] * 0.88:
                 return place
-            self.scroll()
+            if texts == before:
+                if up:
+                    break
+                up = True
+            before = texts
+            self.scroll(up)
             time.sleep(0.7)
-        raise Failed(f"Scrolled down without finding {pattern!r}")
+        raise Failed(f"Scrolled through without finding {pattern!r}")
 
-    def shot(self, name):
+    def shot(self, name, words=True):
         self.count += 1
         name = f"{self.count:02}-{re.sub(r'[^A-Za-z0-9-]+', '-', name)}"
         picture = self.device.picture().convert("RGB")
@@ -245,10 +255,22 @@ class Walk:
         small = io.BytesIO()
         picture.save(small, "JPEG", quality=75)
         print(f"::group::{name}.jpg\n{base64.b64encode(small.getvalue()).decode()}\n::endgroup::")
+        if not words:
+            return
         words = " | ".join(
             t.replace("\n", " / ") if t != "(button)" else f"(button {x},{y})" for t, (x, y) in self.device.texts()
         )
         print(f"[{name}] {words}", flush=True)
+
+    def follow(self, path):
+        with open(path, encoding="utf-8") as f:
+            lines = [line.strip() for line in f]
+        for line in lines:
+            if line.startswith("include "):
+                self.follow(os.path.join(os.path.dirname(path), line.split()[1] + ".txt"))
+            elif line and not line.startswith("#"):
+                print(f"> {line}", flush=True)
+                self.step(line)
 
     def step(self, line):
         verb, _, rest = line.partition(" ")
@@ -269,18 +291,22 @@ class Walk:
             self.device.tap(int(width * across), int(height * down))
         elif verb == "scroll":
             self.scroll(up=rest == "up")
-        elif verb == "beside":
-            # A button without a name, at the right of the row that says this.
-            across, _, name = rest.partition(" ")
-            _, y = self.scroll_to(name)
-            self.device.tap(int(self.device.size()[0] * float(across) / 100), y)
+        elif verb == "install":
+            # The button of the row with this name.
+            _, y = self.scroll_to(rest)
+            buttons = [place for text, place in self.device.texts() if text == "Install"]
+            button = min(buttons, key=lambda place: abs(place[1] - y), default=None)
+            if not button or abs(button[1] - y) > 120:
+                raise Failed(f"{rest!r} has no Install button")
+            self.device.tap(*button)
         elif verb == "scrollto":
             self.scroll_to(rest)
         elif verb == "film":
             seconds, _, name = rest.partition(" ")
             start = time.time()
             while time.time() - start < float(seconds):
-                self.shot(f"{name}-{time.time() - start:.0f}s")
+                self.shot(f"{name}-{time.time() - start:.0f}s", words=False)
+                time.sleep(1)
         elif verb == "network":
             self.device.record(rest == "start")
         elif verb == "type":
@@ -306,12 +332,7 @@ def main():
     walk = Walk(device, shots)
     try:
         device.start(build)
-        with open(steps, encoding="utf-8") as f:
-            lines = [line.strip() for line in f]
-        for line in lines:
-            if line and not line.startswith("#"):
-                print(f"> {line}", flush=True)
-                walk.step(line)
+        walk.follow(steps)
         if not device.running():
             raise Failed("The app closed by itself")
     except Failed as error:

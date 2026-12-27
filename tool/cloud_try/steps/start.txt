@@ -1,0 +1,12 @@
+# The welcome screens, and the app's log kept in a file.
+tap Next
+pause 2
+tap Skip for now
+pause 3
+tap More / Tab.*
+scrollto About
+tap About
+scrollto Save logs across restarts.*
+tap Save logs across restarts.*
+shot about
+back

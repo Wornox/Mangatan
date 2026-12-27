@@ -1,0 +1,21 @@
+# Searches all anime sources at once.
+include anime-sources
+tap Global search
+
+pause 2
+type Frieren
+network start
+enter
+film 40 frieren
+pause 30
+network stop
+shot frieren-results
+scrollto .* sources? blocked the request
+shot frieren-blocked
+scrollto .* sources? with no results
+tap .* sources? with no results
+pause 1
+shot frieren-nothing
+scroll
+shot frieren-nothing-2
+applog Cloudflare check|after its check|HTTP 403

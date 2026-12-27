@@ -1,0 +1,64 @@
+# The recommended Manga repositories, and sources of them that carry popular titles.
+include start
+tap More / Tab.*
+scrollto Settings
+tap Settings
+scrollto Browse
+tap Browse
+tap Manage Manga Repo URLs
+pause 2
+tap Add recommended
+pause 15
+shot repositories
+back
+back
+back
+tap Browse / Tab.*
+tap Manga
+tap Extensions / Tab.*
+pause 8
+install AllAnime
+pause 2
+install Asura Scans
+pause 2
+install Atsumaru
+pause 2
+install Coffee Manga
+pause 2
+install Comix
+pause 2
+install MangaDex
+pause 2
+install MangaEffect
+pause 2
+install MangaFire
+pause 2
+install MangaHere
+pause 2
+install MangaPark
+pause 2
+install MangaRead.org
+pause 2
+install Mangabat
+pause 2
+install Mangakakalot
+pause 2
+install Manganato
+pause 2
+install Mangapill
+pause 2
+install ManhuaUS
+pause 2
+install ManhwaZ
+pause 2
+install Read Comics Online
+pause 2
+install Webtoons
+pause 2
+install Weeb Central
+pause 2
+pause 10
+shot installed
+tap Sources / Tab.*
+pause 3
+shot sources

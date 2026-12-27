@@ -1,0 +1,48 @@
+# The recommended Anime repositories, and sources of them that carry popular titles.
+include start
+tap More / Tab.*
+scrollto Settings
+tap Settings
+scrollto Browse
+tap Browse
+tap Manage Anime Repo URLs
+pause 2
+tap Add recommended
+pause 15
+shot repositories
+back
+back
+back
+tap Browse / Tab.*
+tap Anime
+tap Extensions / Tab.*
+pause 8
+install AllAnime
+pause 2
+install AllWish
+pause 2
+install AniKoto
+pause 2
+install AnimeHeaven
+pause 2
+install AnimeKai
+pause 2
+install AnimePahe
+pause 2
+install AnimeParadise
+pause 2
+install Gogoanime
+pause 2
+install HiAnime
+pause 2
+install Kaido.to
+pause 2
+install KissKH
+pause 2
+install Miruro
+pause 2
+pause 10
+shot installed
+tap Sources / Tab.*
+pause 3
+shot sources
