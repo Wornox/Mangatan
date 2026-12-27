@@ -8,6 +8,8 @@
   chapter. The error message names the page and the reason.
 - Fixed extensions built with Kotlin 2.4, such as Kavita 1.6.31, failing on
   Windows with "must be InterfaceMethodref constant".
+- The new version window no longer offers to download or open upstream's
+  release, which would replace this app. It still shows the version and notes.
 - **Share logs** saves a text file on Windows, where the share window failed.
 
 ## 1.3.6+228 - 2026-12-26

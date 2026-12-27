@@ -29,8 +29,12 @@ the code supports (macOS, Linux, iOS) are not built or tested by this fork.
   than the installed one.
 - On Windows, replace the program folder of your everyday build. Your data is
   stored elsewhere.
-- Turn off **About > Check for app updates on startup**. The in-app updater
-  still looks at the upstream project's releases, not at this fork.
+- **The new version window.** With **About > Check for app updates on startup**
+  on, the app says when the upstream project has a newer release and shows its
+  notes. It has no download button, so upstream's app cannot replace this one
+  by accident: close it with **Later** and wait for this fork's build. **About
+  > Check for update** opens the same window. There is nothing to set up.
+  Test builds do not check on startup.
 
 ## Alongside Mangayomi
 
