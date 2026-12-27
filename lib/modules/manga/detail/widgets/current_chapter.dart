@@ -2,7 +2,9 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/read_action.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
+import 'package:mangayomi/utils/chapter_jump.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shiori/shiori.dart';
 
 /// The chapter Resume would open in [manga], or null while nothing has been
 /// read, when the button would only point at the start.
@@ -59,4 +61,51 @@ class CurrentChapterButton extends StatelessWidget {
           : context.l10n.current_chapter,
     ),
   );
+}
+
+/// Beside [CurrentChapterButton]: asks for a number and scrolls the list to
+/// the chapter or episode that carries it.
+class JumpToChapterButton extends StatelessWidget {
+  const JumpToChapterButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    onPressed: onPressed,
+    icon: const Icon(Icons.pin_outlined, size: 18),
+    label: Text(context.l10n.jump),
+  );
+}
+
+/// Asks for a chapter or episode number. Resolves to what [find] returns for
+/// it, or null when cancelled; a number [find] knows nothing for is refused
+/// in the dialog.
+Future<Chapter?> askForChapterNumber(
+  BuildContext context, {
+  required ItemType itemType,
+  required Chapter? Function(double number) find,
+}) async {
+  final l10n = context.l10n;
+  final anime = itemType == ItemType.anime;
+  Chapter? lookUp(String text) {
+    final number = parseTypedChapterNumber(text);
+    return number == null ? null : find(number);
+  }
+
+  final text = await showShioriPrompt(
+    context,
+    title: anime ? l10n.jump_to_episode : l10n.jump_to_chapter,
+    label: anime ? l10n.episode_number : l10n.chapter_number,
+    confirmLabel: l10n.jump,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    validator: (text) {
+      final typed = text.trim();
+      if (typed.isEmpty || lookUp(typed) != null) return null;
+      return anime
+          ? l10n.no_episode_with_number(typed)
+          : l10n.no_chapter_with_number(typed);
+    },
+  );
+  return text == null ? null : lookUp(text);
 }

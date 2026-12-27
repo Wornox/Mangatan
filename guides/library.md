@@ -39,6 +39,18 @@ reorder and delete categories. A category can be left out of library updates.
 - **Current chapter** (or **Current episode**) scrolls the list to where you
   are and highlights it. It is hidden until you have progress, for titles
   split into seasons, and on the Android TV anime page.
+- **Jump**, next to it, asks for a number and scrolls the list to that
+  chapter or episode, highlighted but not opened. It works for manga, anime
+  and novels and needs no setup.
+  - Decimals work (12.5 or 12,5). A whole number that only exists in parts
+    goes to the first part (12.1 for 12).
+  - A number the title does not have is refused in the popup.
+  - When seasons in one list start their numbering over, it goes to the season
+    you are in.
+  - A chapter your filters hide cannot be shown, so the list goes to the
+    nearest one and says so.
+  - It is hidden for titles split into seasons, and on the Android TV anime
+    page.
 - **Chapter order** is first to last for titles whose sort you never picked.
   The **Filter / Sort / Display** sheet changes it, filters chapters and
   picks scanlator groups.

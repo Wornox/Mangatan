@@ -159,10 +159,43 @@ void main() {
     }
   }
 
+  for (final (name, size) in [
+    ('narrow', const Size(400, 800)),
+    ('wide', const Size(1400, 900)),
+  ]) {
+    testWidgets('$name: Jump goes to the number typed', (tester) async {
+      await sort(tester, ascending: true);
+      await open(tester, series, size);
+      final row = find.byKey(ValueKey('chapter_swipe_${ids[150]}'));
+      expect(row, findsNothing);
+
+      await tester.tap(find.text('Jump'));
+      await settle(tester);
+      expect(find.text('Jump to chapter'), findsOneWidget);
+      // A number the series does not have is refused, and the dialog stays.
+      await tester.enterText(find.byType(TextField).last, '999');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+      expect(find.text('There is no chapter 999'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).last, '150');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Jump to chapter'), findsNothing);
+      expect(row, findsOneWidget);
+      expect(tester.getCenter(row).dy, closeTo(size.height / 2, 90));
+      await tester.pump(const Duration(seconds: 3));
+    });
+  }
+
   testWidgets('no button before anything is read', (tester) async {
     await open(tester, untouched, const Size(400, 800));
     expect(find.textContaining('220 chapters'), findsOneWidget);
     expect(find.text('Current chapter'), findsNothing);
+    // Jumping needs no progress.
+    expect(find.text('Jump'), findsOneWidget);
   });
 
   test('filtered out, the nearest visible chapter stands in', () {
