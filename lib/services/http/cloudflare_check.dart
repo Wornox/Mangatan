@@ -53,6 +53,16 @@ class SourceBlockedException implements Exception {
   }
 }
 
+/// A site answered with an error status and its source made nothing of it.
+class SiteErrorException implements Exception {
+  const SiteErrorException(this.statusCode);
+
+  final int statusCode;
+
+  @override
+  String toString() => 'The site answered with an error (HTTP $statusCode).';
+}
+
 /// While open, a block on one of [hosts] is noted here and answered at once,
 /// with no automatic check and no message. A search over many sources uses
 /// it: the blocked ones are listed, and checked apart from the search.
@@ -70,6 +80,9 @@ class ChallengeDeferral {
   final Set<String> hosts;
   SourceBlockedException? blocked;
 
+  /// The last error status of these hosts that is not a block.
+  int? errorStatus;
+
   void open() => _open.add(this);
   void close() => _open.remove(this);
 
@@ -81,6 +94,14 @@ class ChallengeDeferral {
       deferral.blocked ??= SourceBlockedException(url, statusCode: statusCode);
     }
     return deferrals.isNotEmpty;
+  }
+
+  /// Notes that [url]'s site is busy or broken. Extensions often read its error
+  /// page as a page without titles.
+  static void noteError(String url, int statusCode) {
+    for (final deferral in _covering(url)) {
+      deferral.errorStatus = statusCode;
+    }
   }
 
   static List<ChallengeDeferral> _covering(String url) {

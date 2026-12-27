@@ -460,6 +460,12 @@ class LoggerInterceptor extends InterceptorContract {
           (cloudflare || response.statusCode == HttpStatus.forbidden) &&
           ChallengeDeferral.note(url, response.statusCode);
       if (listed) _logBlock(response);
+      // 404 is left out: some sites answer a search without results with it.
+      if (!cloudflare &&
+          (response.statusCode == HttpStatus.tooManyRequests ||
+              response.statusCode >= 500)) {
+        ChallengeDeferral.noteError(url, response.statusCode);
+      }
       if (cloudflare && !listed) {
         final scope = Zone.current[_cloudflareAlertScopeKey];
         if (scope is CloudflareAlertScope) {

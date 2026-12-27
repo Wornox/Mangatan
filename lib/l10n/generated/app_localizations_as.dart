@@ -3273,6 +3273,10 @@ class AppLocalizationsAs extends AppLocalizations {
       'The page opens in a browser, but the site still blocks the app';
 
   @override
+  String get source_unreachable =>
+      'The site could not be reached. It may be offline, or blocked on this network';
+
+  @override
   String sources_failed(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -46,8 +46,38 @@ class BlockedSource {
 ///
 /// A block is thrown as a [SourceBlockedException], also when the extension
 /// hid it: many read the block page as a page with no titles, which looked
-/// like a search that found nothing.
+/// like a search that found nothing. Other error pages are read that way too,
+/// and are thrown as a [SiteErrorException].
+///
+/// A connection that broke is tried once more, after [beforeRetry]: many
+/// sources are asked at the same moment, and a VPN or mobile network can drop
+/// some of those.
 Future<MPages?> fetchNotingBlocks(
+  Source source,
+  Future<MPages?> Function() fetch, {
+  void Function()? beforeRetry,
+  Duration retryDelay = const Duration(seconds: 2),
+}) async {
+  try {
+    return await _fetchOnce(source, fetch);
+  } catch (error) {
+    if (beforeRetry == null || !isConnectionError('$error')) rethrow;
+    await Future<void>.delayed(retryDelay);
+    beforeRetry();
+    return _fetchOnce(source, fetch);
+  }
+}
+
+final _connectionError = RegExp(
+  r'RhttpConnectionException|RhttpUnknownException|SocketException'
+  r'|Unable to resolve host|Failed to connect to|Connection (reset|refused)',
+);
+
+/// Whether [error] says that the site could not be reached, rather than that
+/// it answered something unexpected.
+bool isConnectionError(String error) => _connectionError.hasMatch(error);
+
+Future<MPages?> _fetchOnce(
   Source source,
   Future<MPages?> Function() fetch,
 ) async {
@@ -55,9 +85,15 @@ Future<MPages?> fetchNotingBlocks(
   try {
     final pages = await fetch();
     final blocked = deferral.blocked;
-    if (blocked != null && (pages?.list.isEmpty ?? true)) throw blocked;
+    if (pages?.list.isEmpty ?? true) {
+      if (blocked != null) throw blocked;
+      final status = deferral.errorStatus;
+      if (status != null) throw SiteErrorException(status);
+    }
     return pages;
   } on SourceBlockedException {
+    rethrow;
+  } on SiteErrorException {
     rethrow;
   } on LNReaderHttpException catch (error) {
     if (!error.challenge && error.status != 403) rethrow;

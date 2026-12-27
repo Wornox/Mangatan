@@ -31,4 +31,24 @@ sources you can see on the screen are searched together.
 - **The first search after starting the app** can take longer, because each
   extension has to be loaded once.
 
-A source that does not answer within about a minute is listed as failed.
+A source that does not answer within about a minute is listed as failed. If the
+connection breaks before that, as can happen on a VPN or mobile network, it is
+tried once more by itself.
+
+## What the failed list says
+
+| Text | What it means |
+| --- | --- |
+| The site could not be reached | It is offline, moved, or blocked on your network. If it stays that way for days, uninstall the source |
+| The site answered with an error (HTTP 500 and up) | The site is broken or overloaded. Try later |
+| The site answered with an error (HTTP 429) | Too many requests. Wait a few minutes |
+| Anything else | The extension's own message, such as a server address that is not set. An update of the extension may help |
+
+Tap a source to open it and see the whole error.
+
+## With a VPN
+
+You can leave a VPN on. Sites that refuse its address are listed as blocked or
+failed, and the others are not held up. Android runs one VPN at a time, so a
+server of your own that you reach over Tailscale, such as Kavita, can't be
+reached while another VPN is on.
