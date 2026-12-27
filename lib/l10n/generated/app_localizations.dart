@@ -3897,6 +3897,30 @@ abstract class AppLocalizations {
   /// **'Repository already exists!'**
   String get repo_already_exists;
 
+  /// No description provided for @add_recommended_repos.
+  ///
+  /// In en, this message translates to:
+  /// **'Add recommended'**
+  String get add_recommended_repos;
+
+  /// No description provided for @recommended_repos_added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added: {names}'**
+  String recommended_repos_added(String names);
+
+  /// No description provided for @recommended_repos_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not be read, try again later: {names}'**
+  String recommended_repos_failed(String names);
+
+  /// No description provided for @recommended_repos_none_new.
+  ///
+  /// In en, this message translates to:
+  /// **'All recommended repositories are already added.'**
+  String get recommended_repos_none_new;
+
   /// No description provided for @add_repo.
   ///
   /// In en, this message translates to:

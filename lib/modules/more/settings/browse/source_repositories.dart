@@ -13,6 +13,7 @@ import 'package:mangayomi/services/extension_update.dart';
 import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/services/fetch_item_sources.dart';
+import 'package:mangayomi/services/recommended_repos.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/services/external_browser.dart';
 
@@ -65,6 +66,7 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
   List<Repo> _entries = [];
   String urlInput = "";
   bool isRefreshing = false;
+  bool _isAddingRecommended = false;
 
   Future<void> _launchInBrowser(Uri url) async {
     if (!await ExternalBrowser.open(url.toString())) {
@@ -98,6 +100,59 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
     ref.invalidate(sources);
     await ref.read(sources.future);
     if (mounted) setState(() => isRefreshing = false);
+  }
+
+  /// Subscribes to the recommended repositories that are not here yet. One
+  /// that does not answer is left out and named, so it can be tried again.
+  Future<void> _addRecommended() async {
+    final l10n = context.l10n;
+    final reposState = extensionsRepoStateProvider(widget.itemType);
+    setState(() => _isAddingRecommended = true);
+    try {
+      final recommended = await ref.read(
+        recommendedReposProvider(widget.itemType).future,
+      );
+      if (!mounted) return;
+      final missing = recommended
+          .where((r) => !_entries.any((e) => _sameRepoUrl(e.jsonUrl, r.url)))
+          .toList();
+      final found = await Future.wait(
+        missing.map(
+          (r) => ref.read(getRepoInfosProvider(jsonUrl: r.url).future),
+        ),
+      );
+      if (!mounted) return;
+      // Read again: the list can change while the repositories answer.
+      final current = ref.read(reposState);
+      final added = <Repo>[];
+      final failed = <String>[];
+      for (final (index, repo) in found.indexed) {
+        if (repo == null) {
+          failed.add(missing[index].name);
+        } else if (![
+          ...current,
+          ...added,
+        ].any((e) => _sameRepoUrl(e.jsonUrl, repo.jsonUrl))) {
+          added.add(repo..name = missing[index].name);
+        }
+      }
+      if (added.isNotEmpty) {
+        await ref.read(reposState.notifier).set([...current, ...added]);
+      }
+      botToast(
+        [
+          if (added.isNotEmpty)
+            l10n.recommended_repos_added(added.map((r) => r.name).join(', ')),
+          if (failed.isNotEmpty)
+            l10n.recommended_repos_failed(failed.join(', ')),
+          if (added.isEmpty && failed.isEmpty) l10n.recommended_repos_none_new,
+        ].join('\n'),
+      );
+    } catch (e, s) {
+      toastError(e, stack: s, source: 'sourceRepositories');
+    } finally {
+      if (mounted) setState(() => _isAddingRecommended = false);
+    }
   }
 
   /// Why [input] cannot be added, or null when it can. Index files and base
@@ -240,10 +295,27 @@ class _SourceRepositoriesState extends ConsumerState<SourceRepositories> {
                 );
               },
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddRepoDialog(context),
-        icon: const Icon(Symbols.add_rounded),
-        label: Text(l10n.add),
+      floatingActionButton: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: ShioriSpace.s12,
+        runSpacing: ShioriSpace.s12,
+        children: [
+          FloatingActionButton.extended(
+            key: const Key('add-recommended-repos'),
+            heroTag: 'add-recommended-repos',
+            onPressed: _isAddingRecommended ? null : _addRecommended,
+            icon: _isAddingRecommended
+                ? const ShioriLoading.inline()
+                : const Icon(Symbols.add_rounded),
+            label: Text(l10n.add_recommended_repos),
+          ),
+          FloatingActionButton.extended(
+            key: const Key('add-repo'),
+            onPressed: () => _showAddRepoDialog(context),
+            icon: const Icon(Symbols.add_rounded),
+            label: Text(l10n.add),
+          ),
+        ],
       ),
     );
   }

@@ -2148,6 +2148,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get repo_already_exists => 'Репозиторий уже существует!';
 
   @override
+  String get add_recommended_repos => 'Add recommended';
+
+  @override
+  String recommended_repos_added(String names) {
+    return 'Added: $names';
+  }
+
+  @override
+  String recommended_repos_failed(String names) {
+    return 'Could not be read, try again later: $names';
+  }
+
+  @override
+  String get recommended_repos_none_new =>
+      'All recommended repositories are already added.';
+
+  @override
   String get add_repo => 'Добавить репозиторий?';
 
   @override
