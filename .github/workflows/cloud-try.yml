@@ -1,0 +1,94 @@
+name: Try in the cloud
+on:
+  push:
+    branches: [claude/project-thread-xq980m]
+permissions:
+  contents: read
+jobs:
+  arm:
+    name: ARM build on Android 11 emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false, sparse-checkout: tool/cloud_try}
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          pip install --break-system-packages pillow
+          curl -fsSL -o "$RUNNER_TEMP/app.apk" "$(curl -fsSL https://github.com/Wornox/Mangatan/releases/download/preview/builds.json | jq -r '[.builds[]|select(.androidPreview)]|max_by([.build,.run]).androidPreview.url')"
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 6G
+          ram-size: 4096M
+          disable-animations: true
+          script: python3 tool/cloud_try/try.py android "$RUNNER_TEMP/app.apk" tool/cloud_try/steps/tour.txt "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: arm, path: "${{ runner.temp }}/shots"}
+  x64:
+    name: x86_64 build on Android 14 emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false, submodules: recursive}
+      - uses: actions/setup-java@v4.9.1
+        with: {distribution: temurin, java-version: "17"}
+      - uses: subosito/flutter-action@v2.23.0
+        with: {flutter-version: "3.50.0", cache: true}
+      - uses: dtolnay/rust-toolchain@master
+        with: {toolchain: stable, targets: x86_64-linux-android}
+      - uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: android-gradle-
+      - run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/k" -alias mangatan -keyalg RSA -validity 10 -storepass temporary -keypass temporary -dname CN=Mangatan
+          printf 'storeFile=%s\nstorePassword=temporary\nkeyPassword=temporary\nkeyAlias=mangatan\n' "$RUNNER_TEMP/k" > android/key.properties
+          flutter pub get
+      - run: flutter build apk --release --target-platform android-x64 --no-pub --dart-define=MANGATAN_PREVIEW=true
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          pip install --break-system-packages pillow
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep '\.so'
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 6G
+          ram-size: 4096M
+          disable-animations: true
+          script: python3 tool/cloud_try/try.py android build/app/outputs/flutter-apk/app-release.apk tool/cloud_try/steps/tour.txt "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: x64, path: "${{ runner.temp }}/shots"}
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false, sparse-checkout: tool/cloud_try}
+      - shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          pip install pillow pywinauto
+          $b = (Invoke-RestMethod https://github.com/Wornox/Mangatan/releases/download/preview/builds.json).builds | Where-Object windows | Sort-Object build, run | Select-Object -Last 1
+          Invoke-WebRequest $b.windows.url -OutFile app.zip
+          Expand-Archive app.zip C:\app
+      - shell: pwsh
+        env: {PYTHONUTF8: "1"}
+        run: python tool/cloud_try/try.py windows C:\app tool/cloud_try/steps/tour.txt "$env:RUNNER_TEMP\shots"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: windows, path: "${{ runner.temp }}/shots"}

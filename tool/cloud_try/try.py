@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""Installs a build on this machine, walks through it and takes screenshots.
+
+Usage: try.py android APK STEPS SHOTS
+       try.py windows FOLDER STEPS SHOTS
+
+STEPS is a text file with one step per line, see guides/cloud-testing.md.
+Meant for the throwaway machines of GitHub Actions: on Windows it writes into
+the profile of the user that runs it.
+"""
+
+import base64
+import io
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SAMPLE = os.path.join(HERE, "sample")
+
+
+class Failed(Exception):
+    pass
+
+
+class Android:
+    app = "com.wornox.mangatan.preview"
+    folder = "/storage/emulated/0/MangatanPreview"
+
+    def adb(self, *args, text=True):
+        return subprocess.run(["adb", *args], capture_output=True, text=text, timeout=300).stdout
+
+    def shell(self, command):
+        return self.adb("shell", command)
+
+    def start(self, apk):
+        installed = subprocess.run(["adb", "install", "-r", apk], capture_output=True, text=True, timeout=600)
+        print(installed.stdout, installed.stderr)
+        if installed.returncode:
+            raise Failed("The build does not install")
+        # Android's own screens for these are not what is tried here.
+        self.shell(f"appops set {self.app} MANAGE_EXTERNAL_STORAGE allow")
+        self.shell(f"pm grant {self.app} android.permission.POST_NOTIFICATIONS")
+        self.shell(f"mkdir -p {self.folder}/local")
+        self.adb("push", SAMPLE + "/.", f"{self.folder}/local/")
+        self.shell("logcat -c")
+        self.shell(f"monkey -p {self.app} -c android.intent.category.LAUNCHER 1")
+
+    def running(self):
+        return bool(self.shell(f"pidof {self.app}").strip())
+
+    def texts(self):
+        self.shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml")
+        try:
+            nodes = ET.fromstring(self.shell("cat /sdcard/ui.xml")).iter("node")
+        except ET.ParseError:
+            return []
+        found = []
+        for node in nodes:
+            text = node.get("text") or node.get("content-desc") or node.get("hint")
+            if text:
+                x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.get("bounds")))
+                found.append((text, ((x1 + x2) // 2, (y1 + y2) // 2)))
+        return found
+
+    def picture(self):
+        return Image.open(io.BytesIO(self.adb("exec-out", "screencap", "-p", text=False)))
+
+    def size(self):
+        return self.picture().size
+
+    def tap(self, x, y):
+        self.shell(f"input tap {x} {y}")
+
+    def drag(self, x1, y1, x2, y2):
+        self.shell(f"input swipe {x1} {y1} {x2} {y2} 500")
+
+    def type(self, text):
+        self.shell("input text '%s'" % text.replace("'", "").replace(" ", "%s"))
+
+    def back(self):
+        self.shell("input keyevent BACK")
+
+    def log(self):
+        crash = self.shell("logcat -d -b crash -t 150")
+        return crash + self.shell("logcat -d -t 1500 | grep -E 'flutter|mangatan|DEBUG|FATAL|ActivityManager' | tail -80")
+
+
+class Windows:
+    def start(self, folder):
+        from pywinauto import Desktop, keyboard, mouse
+
+        self.desktop, self.keyboard, self.mouse = Desktop, keyboard, mouse
+        if not os.path.exists(os.path.join(folder, "own-profile.txt")):
+            raise Failed("This is not a test build: own-profile.txt is missing")
+        local = os.path.join(
+            os.environ["LOCALAPPDATA"], "MangatanPreview", "profile", "library-0", "documents", "Mangatan", "local"
+        )
+        shutil.copytree(SAMPLE, local, dirs_exist_ok=True)
+        self.process = subprocess.Popen([os.path.join(folder, "mangayomi.exe")], cwd=folder)
+        end = time.time() + 120
+        while time.time() < end:
+            found = Desktop(backend="uia").windows(process=self.process.pid, visible_only=True)
+            if found:
+                self.window = found[0]
+                time.sleep(3)
+                self.window.maximize()
+                return
+            time.sleep(1)
+        raise Failed("The window did not open")
+
+    def running(self):
+        return self.process.poll() is None
+
+    def texts(self):
+        found = []
+        try:
+            for item in self.window.descendants():
+                text = item.element_info.name
+                if text:
+                    middle = item.rectangle().mid_point()
+                    found.append((text, (middle.x, middle.y)))
+        except Exception as error:  # The screen changed while it was read.
+            print(f"(reading the screen: {error})")
+        return found
+
+    def picture(self):
+        from PIL import ImageGrab
+
+        return ImageGrab.grab()
+
+    def size(self):
+        return self.picture().size
+
+    def tap(self, x, y):
+        self.mouse.click(coords=(x, y))
+
+    def drag(self, x1, y1, x2, y2):
+        self.mouse.scroll(coords=(x1, y1), wheel_dist=-5 if y2 < y1 else 5)
+
+    def type(self, text):
+        self.keyboard.send_keys(re.sub(r"([+^%~(){}\[\]])", r"{\1}", text), with_spaces=True)
+
+    def back(self):
+        self.keyboard.send_keys("{ESC}")
+
+    def log(self):
+        return subprocess.run(
+            ["powershell", "-Command", "Get-WinEvent -FilterHashtable @{LogName='Application';Level=2} -MaxEvents 5 "
+             "-ErrorAction Ignore | Format-List TimeCreated,Message"],
+            capture_output=True, text=True,
+        ).stdout
+
+
+class Walk:
+    def __init__(self, device, shots):
+        self.device, self.shots, self.count = device, shots, 0
+
+    def find(self, pattern):
+        """The middle of the first text with a line that is exactly [pattern]."""
+        for text, place in self.device.texts():
+            if any(re.fullmatch(pattern, line.strip(), re.I) for line in text.splitlines()):
+                return place
+        return None
+
+    def wait(self, pattern, seconds):
+        end = time.time() + seconds
+        while True:
+            place = self.find(pattern)
+            if place:
+                return place
+            if not self.device.running():
+                raise Failed("The app closed by itself")
+            if time.time() > end:
+                raise Failed(f"Nothing on the screen says {pattern!r}")
+            time.sleep(1)
+
+    def shot(self, name):
+        self.count += 1
+        name = f"{self.count:02}-{re.sub(r'[^A-Za-z0-9-]+', '-', name)}"
+        picture = self.device.picture().convert("RGB")
+        picture.save(os.path.join(self.shots, f"{name}.png"))
+        # Also in the log, for whoever can read that but not download files.
+        picture.thumbnail((1280, 1280))
+        small = io.BytesIO()
+        picture.save(small, "JPEG", quality=75)
+        print(f"::group::{name}.jpg\n{base64.b64encode(small.getvalue()).decode()}\n::endgroup::")
+        words = " | ".join(t.replace("\n", " / ") for t, _ in self.device.texts())
+        print(f"[{name}] {words}", flush=True)
+
+    def step(self, line):
+        verb, _, rest = line.partition(" ")
+        rest = rest.strip()
+        if verb == "tap":
+            self.device.tap(*self.wait(rest, 60))
+        elif verb == "tap?":
+            place = self.find(rest)
+            if place:
+                self.device.tap(*place)
+        elif verb == "wait":
+            self.wait(rest, 120)
+        elif verb == "shot":
+            self.shot(rest)
+        elif verb == "tapat":
+            across, down = (float(n) / 100 for n in rest.split())
+            width, height = self.device.size()
+            self.device.tap(int(width * across), int(height * down))
+        elif verb == "scroll":
+            width, height = self.device.size()
+            low, high = int(height * 0.7), int(height * 0.35)
+            start, end = (low, high) if rest != "up" else (high, low)
+            self.device.drag(width // 2, start, width // 2, end)
+        elif verb == "type":
+            self.device.type(rest)
+        elif verb == "back":
+            self.device.back()
+        elif verb == "pause":
+            time.sleep(float(rest))
+        else:
+            raise Failed(f"Unknown step {line!r}")
+        time.sleep(1)
+
+
+def main():
+    platform, build, steps, shots = sys.argv[1:]
+    os.makedirs(shots, exist_ok=True)
+    device = {"android": Android, "windows": Windows}[platform]()
+    walk = Walk(device, shots)
+    try:
+        device.start(build)
+        with open(steps, encoding="utf-8") as f:
+            lines = [line.strip() for line in f]
+        for line in lines:
+            if line and not line.startswith("#"):
+                print(f"> {line}", flush=True)
+                walk.step(line)
+        if not device.running():
+            raise Failed("The app closed by itself")
+    except Failed as error:
+        walk.shot("failed")
+        print(device.log())
+        raise SystemExit(f"::error::{error}")
+    print("Every step worked")
+
+
+if __name__ == "__main__":
+    main()
