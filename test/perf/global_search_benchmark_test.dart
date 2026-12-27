@@ -365,27 +365,24 @@ void main() {
       final sources = sourceRepository.getAddedByItemType(ItemType.manga);
       await _bench('global_search_all_sources', (i) async {
         final container = ProviderContainer();
-        final gate = FetchGate(3);
+        final gate = FetchGate();
         final clock = Stopwatch()..start();
         final sample = await _traced(PerfFlow.browseSource, () async {
           // As each SourceSearchScreen row does in initState.
           final results = await Future.wait([
             for (final source in sources)
-              () async {
-                await gate.acquire();
-                try {
-                  return await container.read(
-                    searchProvider(
-                      source: source,
-                      page: 1,
-                      query: 'bench $i',
-                      filterList: const [],
-                    ).future,
-                  );
-                } finally {
-                  gate.release();
-                }
-              }(),
+              gate.run(
+                source,
+                () => container.read(
+                  searchProvider(
+                    source: source,
+                    page: 1,
+                    query: 'bench $i',
+                    filterList: const [],
+                  ).future,
+                ),
+                isCancelled: () => false,
+              ),
           ]);
           expect(results.whereType<MPages>(), hasLength(sources.length));
         });

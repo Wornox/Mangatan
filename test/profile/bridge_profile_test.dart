@@ -208,15 +208,14 @@ void main() {
               .findAll();
           sources.removeWhere((s) => s.isNsfw ?? false);
           await phase('bridge-04-global-search', () async {
-            final gate = FetchGate(3); // As the global search screen does.
+            final gate = FetchGate(); // As the global search screen does.
             final clock = Stopwatch()..start();
             final latencies = <int>[];
             var ok = 0, empty = 0, failed = 0;
             int? firstResult;
             await Future.wait([
               for (final source in sources)
-                () async {
-                  await gate.acquire();
+                gate.run(source, () async {
                   final w = Stopwatch()..start();
                   final provider = searchProvider(
                     source: source,
@@ -240,9 +239,8 @@ void main() {
                   } finally {
                     latencies.add(w.elapsedMilliseconds);
                     sub.close();
-                    gate.release();
                   }
-                }(),
+                }, isCancelled: () => false),
             ]);
             return {
               'sources': sources.length,

@@ -45,7 +45,10 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   late String _query;
   final _textEditingController = TextEditingController();
   late final bool _showNSFW = ref.read(showNSFWStateProvider);
-  final _fetchGate = FetchGate(3);
+  final _fetchGate = FetchGate();
+
+  /// How many rows pulse while they load: what a window shows at first.
+  static const _pulsingRows = 4;
 
   late final bool _pinnedOnly = ref.read(onlyIncludePinnedSourceStateProvider);
 
@@ -157,6 +160,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                         query: query,
                         source: source,
                         fetchGate: _fetchGate,
+                        pulses: index < _pulsingRows,
                         onNothingToShow: (reason) =>
                             _reportNothingToShow(query, source, reason),
                       );
@@ -293,8 +297,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 /// building all of them in the frame that opens the screen made that frame
 /// take a third of a second on a library with dozens of sources, though
 /// only the first few rows are on screen. Each batch is built once and kept,
-/// so adding the next does not rebuild the earlier ones. Rows further down
-/// would wait behind the fetch gate anyway.
+/// so adding the next does not rebuild the earlier ones.
 class _ProgressiveRows extends StatefulWidget {
   const _ProgressiveRows({super.key, required this.count, required this.row});
 
@@ -340,6 +343,9 @@ class SourceSearchScreen extends ConsumerStatefulWidget {
 
   final FetchGate fetchGate;
 
+  /// Whether the placeholder covers pulse while this row loads.
+  final bool pulses;
+
   /// Called when this source finishes with nothing to show, with the reason.
   /// The parent gathers these into one collapsed group at the bottom.
   final void Function(String reason)? onNothingToShow;
@@ -349,6 +355,7 @@ class SourceSearchScreen extends ConsumerStatefulWidget {
     required this.query,
     required this.source,
     required this.fetchGate,
+    this.pulses = true,
     this.onNothingToShow,
   });
 
@@ -365,39 +372,31 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
 
   String _errorMessage = "";
   bool _isLoading = true;
-
-  /// Whether this row's request is running, rather than queued behind the
-  /// fetch gate.
-  bool _fetching = false;
   MPages? pages;
   Future<void> _init() async {
-    // Throttled: with many sources installed, letting every row fire its
-    // isolate call the moment it's built is what made this screen laggy.
-    await widget.fetchGate.acquire();
-    // A new query replaces every row, and the ones still queued for the old
-    // one have nothing left to show.
-    if (!mounted) {
-      widget.fetchGate.release();
-      return;
-    }
-    setState(() => _fetching = true);
     try {
       _errorMessage = "";
       // No query: same "Popular" request the source's own tab makes, so an
       // empty global search reads as a discovery feed rather than a blank
       // page, without inventing a heavier request just for this screen.
-      pages = widget.query.trim().isEmpty
-          ? await ref.read(
-              getPopularProvider(source: widget.source, page: 1).future,
-            )
-          : await ref.read(
-              searchProvider(
-                source: widget.source,
-                page: 1,
-                query: widget.query,
-                filterList: const [],
-              ).future,
-            );
+      pages = await widget.fetchGate.run<MPages?>(
+        widget.source,
+        () => widget.query.trim().isEmpty
+            ? ref.read(
+                getPopularProvider(source: widget.source, page: 1).future,
+              )
+            : ref.read(
+                searchProvider(
+                  source: widget.source,
+                  page: 1,
+                  query: widget.query,
+                  filterList: const [],
+                ).future,
+              ),
+        // A new query replaces every row, and the ones still queued for the
+        // old one have nothing left to show.
+        isCancelled: () => !mounted,
+      );
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -410,8 +409,6 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
           _isLoading = false;
         });
       }
-    } finally {
-      widget.fetchGate.release();
     }
   }
 
@@ -479,14 +476,13 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
             // a transient blip, and the header still opens the source.
             Flexible(
               child: _isLoading
-                  // The shape of what is coming: a row of covers. Only rows
-                  // whose request is running pulse. Rows still queued behind
-                  // the fetch gate, most of them with many sources, are one
-                  // painted placeholder each: a dozen animated skeletons per
-                  // row made opening the screen build and lay out thousands
-                  // of widgets, and every one of them animating made each
-                  // frame repaint them.
-                  ? _fetching
+                  // The shape of what is coming: a row of covers. Only the
+                  // first rows pulse. All sources load at once, and those
+                  // further down are one painted placeholder each: a dozen
+                  // animated skeletons per row made opening the screen build
+                  // and lay out thousands of widgets, and every one of them
+                  // animating made each frame repaint them.
+                  ? widget.pulses
                         ? ListView(
                             scrollDirection: Axis.horizontal,
                             physics: const NeverScrollableScrollPhysics(),
@@ -518,7 +514,7 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
                         : ExcludeSemantics(
                             child: CustomPaint(
                               size: Size.infinite,
-                              painter: _QueuedRowPainter(
+                              painter: _PlaceholderRowPainter(
                                 context.shiori.color.fg.withValues(
                                   alpha: Alphas.tint,
                                 ),
@@ -825,8 +821,8 @@ NoSourcesReason noSourcesReason({
 
 /// The covers of a row still waiting for its request, painted as the
 /// skeleton row looks before its pulse starts.
-class _QueuedRowPainter extends CustomPainter {
-  const _QueuedRowPainter(this.color);
+class _PlaceholderRowPainter extends CustomPainter {
+  const _PlaceholderRowPainter(this.color);
 
   final Color color;
 
@@ -862,6 +858,6 @@ class _QueuedRowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_QueuedRowPainter oldDelegate) =>
+  bool shouldRepaint(_PlaceholderRowPainter oldDelegate) =>
       oldDelegate.color != color;
 }

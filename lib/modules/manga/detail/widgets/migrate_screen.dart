@@ -45,9 +45,7 @@ class _MigrationScreenScreenState extends ConsumerState<MigrationScreen> {
       ref.read(onlyIncludePinnedSourceStateProvider)
       ? sourceRepository.getPinnedByItemType(widget.manga.itemType)
       : sourceRepository.getAddedByItemType(widget.manga.itemType);
-  // A few sources search at a time, as in the global search: searching all of
-  // them at once flooded the isolate pool and froze slower devices.
-  final _fetchGate = FetchGate(3);
+  final _fetchGate = FetchGate();
   // Set once the first source row with results has taken the TV autofocus, so
   // no other row steals it afterwards.
   bool _autofocusClaimed = false;
@@ -83,17 +81,10 @@ class _MigrationScreenScreenState extends ConsumerState<MigrationScreen> {
             onPressed: () {
               Navigator.pop(context);
             },
-            onFieldSubmitted: (value) async {
-              if (!(_query == _textEditingController.text)) {
-                setState(() {
-                  _query = "";
-                });
-                // Yield a frame so the empty state is rendered before re-querying
-                await WidgetsBinding.instance.endOfFrame;
-                setState(() {
-                  _query = value;
-                });
-              }
+            // The keyed rows refresh on a query change. Clearing the query for
+            // a frame in between searched every source for the title again.
+            onFieldSubmitted: (value) {
+              if (value != _query) setState(() => _query = value);
             },
             onSuffixPressed: () {
               _textEditingController.clear();
@@ -189,22 +180,21 @@ class _MigrationSourceSearchScreenState
   bool _autofocusFirst = false;
   MPages? pages;
   Future<void> _init() async {
-    await widget.fetchGate.acquire();
-    // A new query replaces every row, and the ones still queued for the old
-    // one have nothing left to show.
-    if (!mounted) {
-      widget.fetchGate.release();
-      return;
-    }
     try {
       _errorMessage = "";
-      pages = await ref.read(
-        searchProvider(
-          source: widget.source,
-          page: 1,
-          query: widget.query,
-          filterList: const [],
-        ).future,
+      pages = await widget.fetchGate.run<MPages?>(
+        widget.source,
+        () => ref.read(
+          searchProvider(
+            source: widget.source,
+            page: 1,
+            query: widget.query,
+            filterList: const [],
+          ).future,
+        ),
+        // A new query replaces every row, and the ones still queued for the
+        // old one have nothing left to show.
+        isCancelled: () => !mounted,
       );
       if (mounted) {
         setState(() {
@@ -231,8 +221,6 @@ class _MigrationSourceSearchScreenState
           _isLoading = false;
         });
       }
-    } finally {
-      widget.fetchGate.release();
     }
   }
 
