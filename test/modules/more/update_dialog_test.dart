@@ -20,6 +20,7 @@ void main() {
     String version = '0.7.0',
     List<String>? androidAbis,
     List<UpdateAsset> assets = const [],
+    bool offerDownload = false,
     Locale locale = const Locale('en'),
   }) async {
     await tester.pumpWidget(
@@ -32,6 +33,7 @@ void main() {
             body: DownloadFileScreen(
               currentVersion: '0.6.0',
               androidAbis: androidAbis,
+              offerDownload: offerDownload,
               updateAvailable: UpdateInfo(
                 version: version,
                 notes: notes,
@@ -79,15 +81,37 @@ void main() {
     expect(find.text(l10n(tester).update_no_notes), findsOneWidget);
   });
 
+  for (final abis in [
+    null,
+    ['arm64-v8a'],
+  ]) {
+    testWidgets('has no way to get the update (ABIs $abis)', (tester) async {
+      await pump(tester, '', androidAbis: abis, assets: [_apk]);
+      expect(find.byType(ShioriButton), findsOneWidget);
+      expect(find.text(l10n(tester).update_later), findsOneWidget);
+      expect(find.text(l10n(tester).download), findsNothing);
+      expect(find.text(l10n(tester).open_in_browser), findsNothing);
+      expect(find.text(l10n(tester).update_hint_install), findsNothing);
+      expect(find.text(l10n(tester).update_hint_browser), findsNothing);
+      expect(find.textContaining('53 MB'), findsNothing);
+    });
+  }
+
   testWidgets('says the browser opens when it cannot install', (tester) async {
-    await pump(tester, '');
+    await pump(tester, '', offerDownload: true);
     expect(find.text(l10n(tester).update_hint_browser), findsOneWidget);
     expect(find.text(l10n(tester).open_in_browser), findsOneWidget);
     expect(find.text(l10n(tester).update_later), findsOneWidget);
   });
 
   testWidgets('says what an install costs and how it goes', (tester) async {
-    await pump(tester, '', androidAbis: ['arm64-v8a'], assets: [_apk]);
+    await pump(
+      tester,
+      '',
+      androidAbis: ['arm64-v8a'],
+      assets: [_apk],
+      offerDownload: true,
+    );
     expect(find.text(l10n(tester).update_hint_install), findsOneWidget);
     expect(find.text(l10n(tester).download), findsOneWidget);
     expect(find.textContaining('· 53 MB'), findsOneWidget);

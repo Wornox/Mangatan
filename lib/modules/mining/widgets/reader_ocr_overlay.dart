@@ -7,11 +7,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/main.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/modules/mining/reader_lookup_trigger.dart';
 import 'package:mangayomi/modules/mining/widgets/dictionary_lookup_popup.dart';
+import 'package:mangayomi/modules/mining/widgets/hoshi_dictionary_popup.dart';
 import 'package:mangayomi/modules/mining/widgets/dictionary_popup_aim.dart';
 import 'package:mangayomi/services/mining/dictionary_profile.dart';
 import 'package:mangayomi/services/mining/dictionary_profile_resolver.dart';
@@ -22,6 +24,7 @@ import 'package:mangayomi/services/mining/mokuro_extension_ocr.dart';
 import 'package:mangayomi/services/mining/mokuro_parser.dart';
 import 'package:mangayomi/services/mining/mokuro_sidecar.dart';
 import 'package:mangayomi/services/mining/ocr_models.dart';
+import 'package:mangayomi/modules/mining/ocr_text_copy.dart';
 import 'package:mangayomi/services/mining/ocr_block_reading.dart';
 import 'package:mangayomi/services/mining/profile_ocr_language.dart';
 import 'package:mangayomi/utils/extensions/others.dart';
@@ -220,6 +223,10 @@ class ReaderOcrState {
     await initialize();
     if (scanTrigger.value == value) return;
     scanTrigger.value = value;
+    if (value == OcrScanTrigger.manual && _activeScan != null) {
+      // Keep the current chapter for the toolbar, but stop its queued pages.
+      cancelScan(clearLast: false);
+    }
     await MiningPreferences.setOcrScanTrigger(value);
     // Switching back to automatic scans any pending chapter immediately;
     // switching to manual leaves already-scanned pages untouched and simply
@@ -237,16 +244,38 @@ class ReaderOcrState {
     }
   }
 
-  static bool handlePointerUp(Offset globalPosition) {
+  /// Copies the recognised text under [globalPosition] to the clipboard.
+  /// Returns whether there was any.
+  static bool copyTextAt(Offset globalPosition) {
+    if (!enabled.value) return false;
+    final hit = _bestGlobalHit(globalPosition);
+    if (hit == null) return false;
+    unawaited(copyOcrBlock(hit.tapHit.block));
+    return true;
+  }
+
+  /// Looks up the word released on. With [copy], the text it is part of is
+  /// also copied, except by the tap that closes the word's own popup.
+  ///
+  /// A finger ([touch]) cannot hover, so it looks words up even while hovering
+  /// does that for the mouse.
+  static bool handlePointerUp(
+    Offset globalPosition, {
+    bool copy = false,
+    bool touch = false,
+  }) {
+    final hover = lookupOnHover.value && !touch;
     final popupWasVisible = _popupWasVisibleOnPointerDown;
     _popupWasVisibleOnPointerDown = false;
     if (!enabled.value) return false;
+    // Hovering already shows the popup, so a click on the text only copies.
+    if (copy && hover && copyTextAt(globalPosition)) return true;
     if (dismissActiveLookupAt(globalPosition)) return true;
-    if (!lookupOnHover.value && _heldLookupActive) {
+    if (!touch && !hover && _heldLookupActive) {
       unawaited(handleHover(globalPosition));
       return true;
     }
-    if (lookupOnHover.value) {
+    if (hover) {
       if (!popupWasVisible) return false;
       _dismissHoverPopup();
       clearActive();
@@ -261,6 +290,7 @@ class ReaderOcrState {
         dismissedPopup: dismissedPopup,
       );
     }
+    if (copy) unawaited(copyOcrBlock(hit.tapHit.block));
     _activateGlobalHit(hit);
     unawaited(hit.controller._activateHit(hit.context, hit.tapHit));
     return true;
@@ -513,9 +543,13 @@ class ReaderOcrState {
     Future<void> Function(UChapDataPreload)? preparePage,
     bool manual = false,
   }) async {
-    _lastScanPages = pages;
-    _lastStartIndex = startIndex;
-    _lastPreparePage = preparePage;
+    // A one-page request must not replace the pending chapter when switching
+    // back to automatic mode.
+    if (!manual) {
+      _lastScanPages = pages;
+      _lastStartIndex = startIndex;
+      _lastPreparePage = preparePage;
+    }
     await initialize();
     if (!enabled.value) return;
     // Manual trigger mode keeps OCR idle until the reader explicitly requests a
@@ -555,6 +589,7 @@ class ReaderOcrState {
           ordered,
           generation: generation,
           scanKey: scanKey,
+          manual: manual,
           preparePage: preparePage,
         ).whenComplete(() {
           if (identical(_activeScan, scan)) {
@@ -593,6 +628,7 @@ class ReaderOcrState {
     List<UChapDataPreload> ordered, {
     required int generation,
     required String scanKey,
+    required bool manual,
     Future<void> Function(UChapDataPreload)? preparePage,
   }) async {
     progress.value = _scanProgress(completed: 0, total: ordered.length);
@@ -604,7 +640,19 @@ class ReaderOcrState {
         ordered.sublist(index, end).map((page) async {
           try {
             await preparePage?.call(page);
-            await ReaderOcrController._preload(page);
+            if (generation != _scanGeneration) return;
+            final result = await ReaderOcrController._preload(
+              page,
+              requested: manual,
+            );
+            if (result == null || generation != _scanGeneration) return;
+            // In manual mode the mounted page already tried a cache-only
+            // load. Paint its new result without waiting for a page turn.
+            for (final controller in _controllers.toList()) {
+              if (identical(controller.data, page)) {
+                controller._showPage(result);
+              }
+            }
           } catch (error) {
             AppLogger.log(
               'Reader OCR page ${page.pageIndex} failed: $error',
@@ -661,7 +709,7 @@ class ReaderOcrState {
         for (final page in chapterPages) {
           if (generation != _scanGeneration) return;
           try {
-            await ReaderOcrController._preload(page);
+            await ReaderOcrController._preload(page, requested: true);
           } catch (error) {
             failedPages++;
             AppLogger.log(
@@ -985,21 +1033,27 @@ class ReaderOcrController extends ChangeNotifier {
     }
   }
 
+  /// Shows [blocks] as if the page had been read.
+  @visibleForTesting
+  void setBlocks(List<OcrTextBlock> blocks) {
+    _page = _ReaderOcrPage(blocks: blocks, boxScaleX: 1, boxScaleY: 1);
+    notifyListeners();
+  }
+
   void updateTheme(Color primary) {
     _highlightColor = primary;
     _outlineColor = primary;
   }
 
   Future<void> load() async {
-    if (!enabled || _loading || _page != null || data.isTransitionPage) return;
+    if (data.isTransitionPage || _disposed) return;
+    await ReaderOcrState.initialize();
+    if (_disposed || !enabled || _loading || _page != null) return;
     _loading = true;
     notifyListeners();
     try {
-      final page = await _preload(data);
-      if (!_disposed) {
-        _page = page;
-        notifyListeners();
-      }
+      final page = await _preload(data, requested: false);
+      if (page != null) _showPage(page);
     } catch (error) {
       AppLogger.log('Reader OCR failed: $error', logLevel: LogLevel.warning);
     } finally {
@@ -1008,7 +1062,16 @@ class ReaderOcrController extends ChangeNotifier {
     }
   }
 
-  static Future<_ReaderOcrPage> _preload(UChapDataPreload data) async {
+  void _showPage(_ReaderOcrPage page) {
+    if (_disposed || identical(_page, page)) return;
+    _page = page;
+    notifyListeners();
+  }
+
+  static Future<_ReaderOcrPage?> _preload(
+    UChapDataPreload data, {
+    required bool requested,
+  }) async {
     final manga = data.chapter?.manga.value;
     final source = manga?.sourceId == null
         ? null
@@ -1043,8 +1106,18 @@ class ReaderOcrController extends ChangeNotifier {
         '${engine.name}:$useMokuroWebsiteOcr:$sourceName:'
         '$language:$ocrAllowed';
     // Re-insert on every use so eviction drops the least recently read page.
+    // Page views also load independently on mount and image decode. Manual
+    // mode can display cached text there, but only a request may start OCR.
+    final cached = _cache.remove(key);
+    if (cached == null &&
+        !readerOcrShouldAutoScan(
+          trigger: ReaderOcrState.scanTrigger.value,
+          manualRequest: requested,
+        )) {
+      return null;
+    }
     final pending =
-        _cache.remove(key) ??
+        cached ??
         _recognize(
           data,
           engine: engine,
@@ -1432,6 +1505,7 @@ class ReaderOcrController extends ChangeNotifier {
       anchor: anchor,
       text: lookup,
       miningContext: _miningContext(ordered),
+      sentence: ordered,
       placement: hit.vertical
           ? DictionaryPopupPlacement.leftOrRight
           : DictionaryPopupPlacement.aboveOrBelow,
@@ -1439,6 +1513,7 @@ class ReaderOcrController extends ChangeNotifier {
         _matchLength = math.max(0, length);
         if (!_disposed) notifyListeners();
       },
+      onNoResults: triggeredByHover ? null : _reportNoResults,
       dismissOnOutsideTap: !triggeredByHover,
       onHoverChanged: triggeredByHover
           ? ReaderOcrState._setHoveringPopup
@@ -1448,6 +1523,17 @@ class ReaderOcrController extends ChangeNotifier {
       ReaderOcrState._setHoverPopup(handle, hoverGeneration!, hoverKey!);
     }
     return true;
+  }
+
+  /// Without this, a tap that finds nothing looks like one that did nothing.
+  void _reportNoResults() {
+    final context = imageKey.currentContext;
+    if (_disposed || context == null) return;
+    unawaited(
+      dictionaryNoResultsMessage(context).then((message) {
+        if (!_disposed) botToast(message, second: 3);
+      }),
+    );
   }
 
   Rect _localRectToGlobal(RenderBox box, Rect rect) {

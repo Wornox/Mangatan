@@ -755,6 +755,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get share_logs_failed => '로그를 공유할 수 없습니다. 다시 시도해 주세요.';
 
   @override
+  String logs_saved(String path) {
+    return 'Logs saved to $path';
+  }
+
+  @override
   String get failed => '실패!';
 
   @override
@@ -953,6 +958,25 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get current_episode => 'Current episode';
+
+  @override
+  String get jump => 'Jump';
+
+  @override
+  String get jump_to_chapter => 'Jump to chapter';
+
+  @override
+  String get jump_to_episode => 'Jump to episode';
+
+  @override
+  String no_chapter_with_number(String number) {
+    return 'There is no chapter $number';
+  }
+
+  @override
+  String no_episode_with_number(String number) {
+    return 'There is no episode $number';
+  }
 
   @override
   String get current_hidden => 'Hidden by your filters';
@@ -2074,6 +2098,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get repo_already_exists => '저장소가 이미 존재합니다!';
 
   @override
+  String get add_recommended_repos => 'Add recommended';
+
+  @override
+  String recommended_repos_added(String names) {
+    return 'Added: $names';
+  }
+
+  @override
+  String recommended_repos_failed(String names) {
+    return 'Could not be read, try again later: $names';
+  }
+
+  @override
+  String get recommended_repos_none_new =>
+      'All recommended repositories are already added.';
+
+  @override
   String get add_repo => '저장소를 추가하시겠습니까?';
 
   @override
@@ -3079,6 +3120,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get error_no_pages_available => '오류: 사용 가능한 페이지가 없습니다';
+
+  @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
 
   @override
   String get app_ui_scale => '인터페이스 비율';
@@ -4766,6 +4810,84 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get manage_dictionaries => 'Set up dictionaries';
+
+  @override
+  String get ocr_copied => 'Copied';
+
+  @override
+  String ocr_copy_failed(String error) {
+    return 'Could not copy: $error';
+  }
+
+  @override
+  String get jitendex_download => 'Download Jitendex';
+
+  @override
+  String get jitendex_description =>
+      'Free Japanese-English dictionary, about 40 MB. Downloads the latest version and sets it up.';
+
+  @override
+  String get jitendex_check_update =>
+      'Installed. Tap to check for a newer version.';
+
+  @override
+  String get jitendex_checking => 'Checking for a newer version…';
+
+  @override
+  String get jitendex_downloading => 'Downloading Jitendex…';
+
+  @override
+  String jitendex_downloading_percent(int percent) {
+    return 'Downloading Jitendex… $percent%';
+  }
+
+  @override
+  String get jitendex_importing =>
+      'Importing Jitendex… This can take a moment.';
+
+  @override
+  String get jitendex_installed => 'Jitendex is ready';
+
+  @override
+  String get jitendex_up_to_date => 'Jitendex is already up to date';
+
+  @override
+  String jitendex_failed(String error) {
+    return 'Jitendex could not be installed: $error';
+  }
+
+  @override
+  String get jitendex_attribution =>
+      'Jitendex © Stephen Kraus, licensed CC BY-SA 4.0. Includes JMdict data from the Electronic Dictionary Research and Development Group, and example sentences from Tatoeba (CC BY 2.0 FR).';
+
+  @override
+  String get jitendex_website => 'Website';
+
+  @override
+  String get jitendex_license => 'License';
+
+  @override
+  String get dictionary_popup_none_installed =>
+      'No dictionaries installed. Download one in Settings, Dictionaries & audio.';
+
+  @override
+  String get sentence_translate => 'Translate whole sentence';
+
+  @override
+  String get sentence_back_to_word => 'Back to the word';
+
+  @override
+  String get sentence_word_by_word => 'Word by word';
+
+  @override
+  String get sentence_translated_by => 'Google Translate';
+
+  @override
+  String get sentence_translation_failed =>
+      'Could not translate the sentence. Check your internet connection.';
+
+  @override
+  String get sentence_no_words => 'The dictionary has none of these words.';
 
   @override
   String get dictionary_empty_title => 'Look up a word or phrase';

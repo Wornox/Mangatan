@@ -197,10 +197,10 @@ class SqliteSyncStore implements SyncStore {
       ]);
 
   @override
-  StoredRow? liveByNaturalKey(String entity, String naturalKey) => _first(
+  List<StoredRow> liveByNaturalKey(String entity, String naturalKey) => _all(
     _statement(
       'SELECT $_columns FROM sync_rows WHERE entity = ? AND natural_key = ? '
-      'AND deleted = 0 LIMIT 1',
+      'AND deleted = 0',
     ).select([entity, naturalKey]),
   );
 

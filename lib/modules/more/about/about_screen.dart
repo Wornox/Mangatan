@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/widgets/error_state.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
@@ -163,6 +165,14 @@ class AboutScreen extends ConsumerWidget {
     final l10n = context.l10n;
     try {
       final file = await createAppLogExport();
+      if (Platform.isWindows) {
+        final saved = await saveAppLogExport(
+          file,
+          dialogTitle: l10n.share_app_logs,
+        );
+        if (saved != null) botToast(l10n.logs_saved(saved), second: 5);
+        return;
+      }
       if (!context.mounted) return;
       final box = context.findRenderObject() as RenderBox?;
       final params = ShareParams(

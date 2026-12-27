@@ -10,6 +10,7 @@ import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/http/rhttp/src/model/settings.dart';
 import 'package:mangayomi/services/download_manager/download_isolate_pool.dart';
 import 'package:mangayomi/services/download_manager/m3u8/models/download.dart';
+import 'package:mangayomi/services/download_manager/page_download_failure.dart';
 import 'package:path/path.dart' as path;
 
 /// Map to allow cancellation of downloads
@@ -105,6 +106,9 @@ class MDownloader {
         _log('Subtitle file downloaded: ${element.label}');
         await subtitleFile.writeAsBytes(response.bodyBytes);
       }
+    } on PagesFailedException {
+      // Says by itself which page failed and why.
+      rethrow;
     } catch (e) {
       throw MDownloaderException('Download failed', e);
     } finally {

@@ -23,8 +23,10 @@ import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
 import 'package:mangayomi/repositories/update_repository.dart';
+import 'package:mangayomi/services/sync/joined_titles.dart';
 import 'package:mangayomi/services/sync/library_change_sync.dart';
 import 'package:mangayomi/services/sync/sync_wire_types.dart';
+import 'package:mangayomi_sync/mangayomi_sync.dart';
 
 class SyncEntityApplier {
   const SyncEntityApplier();
@@ -97,10 +99,17 @@ class SyncEntityApplier {
   void _applyMangaRemap(Map<int, int> remap) {
     for (final entry in remap.entries) {
       final manga = mangaRepository.getByClientId(entry.key);
-      if (manga != null) {
-        manga.clientId = entry.value;
-        mangaRepository.putSync(manga);
+      if (manga == null) continue;
+      // A host of an earlier version answers with one id for two languages
+      // of a source. Sharing it, a change to one would land on the other.
+      final holder = mangaRepository.getByClientId(entry.value);
+      if (holder != null &&
+          holder.id != manga.id &&
+          !isSameTitle(holder, manga)) {
+        continue;
       }
+      manga.clientId = entry.value;
+      mangaRepository.putSync(manga);
     }
   }
 
@@ -138,10 +147,24 @@ class SyncEntityApplier {
     // Not known by clientId yet: this device may have added the same title
     // on its own before ever syncing. Fall back to a natural-key match so it
     // adopts that row instead of creating a duplicate.
-    existing ??= mangaRepository.findByLinkAndItemType(
-      (wire['link'] as String?) ?? '',
-      itemTypeFromWire(wire['itemType'] as String),
-    );
+    // The same link from another source is another library entry.
+    final link = (wire['link'] as String?) ?? '';
+    if (existing == null && link.isNotEmpty) {
+      existing = mangaRepository
+          .getByLinkAndItemType(
+            link,
+            itemTypeFromWire(wire['itemType'] as String),
+          )
+          .where(
+            (manga) => isSameSource(
+              sourceId: manga.sourceId,
+              source: manga.source,
+              otherSourceId: wire['sourceId'] as int?,
+              otherSource: wire['source'] as String?,
+            ),
+          )
+          .firstOrNull;
+    }
     if (existing != null && (existing.updatedAt ?? 0) >= incoming) return;
 
     final categoryClientIds = (wire['categoryClientIds'] as List?)?.cast<int>();

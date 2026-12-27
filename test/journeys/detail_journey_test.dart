@@ -193,4 +193,11 @@ void main() {
     await j.settle(rounds: 20);
     expect(find.byType(Marquee), findsWidgets);
   });
+
+  testWidgets('with no tracker set up the Tracking button is there and opens '
+      'the tracking settings', (tester) async {
+    final (j, _) = await openManga(tester);
+    await j.tapText('Tracking');
+    await j.waitFor(find.text('Track on this device'));
+  });
 }

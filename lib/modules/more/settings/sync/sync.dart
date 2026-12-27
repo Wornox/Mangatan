@@ -1,3 +1,4 @@
+import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/services/sync/sync_setup.dart';
 
 import 'dart:async';
@@ -64,6 +65,16 @@ class SyncScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = l10nLocalizations(context)!;
+    // No way to set sync up, so nothing can be paired with a test build.
+    if (isPreviewBuild) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.syncing)),
+        body: const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text(previewSyncOffMessage),
+        ),
+      );
+    }
     final autoSyncOptions = {
       l10n.sync_auto_off: 0,
       l10n.sync_auto_1_minute: 60,
@@ -218,7 +229,7 @@ class SyncScreen extends ConsumerWidget {
                                   title: Text('Google Drive'),
                                   subtitle: Text(
                                     googleDriveSupported
-                                        ? 'Uses Chimahon’s hidden Drive app-data file.'
+                                        ? 'Merges Chimahon’s private Google Drive sync data.'
                                         : 'Available on macOS, Windows, and Linux.',
                                   ),
                                 ),
@@ -1150,7 +1161,7 @@ class SyncScreen extends ConsumerWidget {
               final deviceId = await container
                   .read(synchingProvider(syncId: 1).notifier)
                   .ensureChimahonDeviceId();
-              final storage = GoogleDriveSyncStorage(
+              final storage = ChimahonDriveSyncStorage(
                 accessToken: tokens.accessToken,
                 deviceId: deviceId,
               );
@@ -1204,11 +1215,13 @@ class SyncScreen extends ConsumerWidget {
                 connectionSaved = true;
                 if (context.mounted) {
                   final connectionMessage = remote == null
-                      ? 'Google Drive connected; no Chimahon sync file found'
-                      : 'Google Drive connected; Chimahon sync data found';
+                      ? 'Google Drive connected. No Chimahon sync data found.'
+                      : remote.supportsAuthoritativeDownload
+                      ? 'Google Drive connected. Found a Chimahon backup.'
+                      : 'Google Drive connected. Use two-way sync for Chimahon changes.';
                   botToast(
                     '$connectionMessage'
-                    '${pauseToken.changedSchedule ? '; automatic sync was turned off for the first review' : ''}',
+                    '${pauseToken.changedSchedule ? ' Automatic sync is paused for your first review.' : ''}',
                     second: 5,
                   );
                 }
@@ -1261,9 +1274,15 @@ class SyncScreen extends ConsumerWidget {
         .duringSync(
           () => disconnectGoogleDriveCredentialSafely(
             tokenStore: const SecureGoogleDriveRefreshTokenStore(),
-            markDisconnected: () => container
-                .read(synchingProvider(syncId: 1).notifier)
-                .setGoogleDriveConnected(false),
+            markDisconnected: () {
+              final server = syncServerProvider(syncId: 1);
+              if (container.exists(server)) {
+                container.read(server.notifier).clearDrivePacketCache();
+              }
+              return container
+                  .read(synchingProvider(syncId: 1).notifier)
+                  .setGoogleDriveConnected(false);
+            },
           ),
         );
     if (failureMessage != null && context.mounted) {

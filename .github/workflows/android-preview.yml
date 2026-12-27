@@ -1,0 +1,71 @@
+name: Android preview
+
+# An APK that installs next to the real app, for the Mangatan Builds app on the
+# phone (tool/preview_app_android). Only made when asked for: give a pull request
+# the label "android preview", or start this by hand on the work branch. For
+# another build of the same pull request, remove the label and add it again.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+    branches:
+      - claude/wizardly-darwin-faf2xi
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android preview APK
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'android preview' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    concurrency:
+      # A running build is never cancelled; a newer one waits for it.
+      group: preview-android-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: ./.github/actions/build-android
+        id: build
+        with:
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          preview: true
+
+      - uses: actions/upload-artifact@v7
+        id: upload
+        with:
+          path: ${{ steps.build.outputs.apk }}
+          archive: false
+          if-no-files-found: error
+
+  publish:
+    name: Publish the Android preview
+    needs: android
+    runs-on: ubuntu-24.04
+    # Only this job may write, and it runs no code of the app.
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview
+      - uses: ./.github/actions/publish-preview
+        with:
+          artifact-id: ${{ needs.android.outputs.artifact }}
+          platform: androidPreview
+          token: ${{ github.token }}

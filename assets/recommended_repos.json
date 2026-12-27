@@ -1,0 +1,67 @@
+{
+  "foundAt": [
+    "https://github.com/Schnitzel5/sugoi-modules",
+    "https://github.com/mangayomi-forked/mangayomi-extensions",
+    "https://github.com/Mallyd11/mangayomi-anime-extensions"
+  ],
+  "manga": [
+    {
+      "name": "m2k3a",
+      "url": "https://m2k3a.github.io/mangayomi-extensions/index.json",
+      "status": "not_working",
+      "note": "404"
+    },
+    {
+      "name": "mangayomi-forked",
+      "url": "https://raw.githubusercontent.com/mangayomi-forked/mangayomi-extensions/main/index.json",
+      "status": "working",
+      "source": "https://github.com/mangayomi-forked/mangayomi-extensions"
+    },
+    {
+      "name": "Mallyd11",
+      "url": "https://raw.githubusercontent.com/Mallyd11/mangayomi-anime-extensions/main/index.json",
+      "status": "working",
+      "source": "https://github.com/Mallyd11/mangayomi-anime-extensions"
+    }
+  ],
+  "anime": [
+    {
+      "name": "m2k3a",
+      "url": "https://m2k3a.github.io/mangayomi-extensions/anime_index.json",
+      "status": "not_working",
+      "note": "404"
+    },
+    {
+      "name": "mangayomi-forked",
+      "url": "https://raw.githubusercontent.com/mangayomi-forked/mangayomi-extensions/main/anime_index.json",
+      "status": "working",
+      "source": "https://github.com/mangayomi-forked/mangayomi-extensions"
+    },
+    {
+      "name": "Mallyd11",
+      "url": "https://raw.githubusercontent.com/Mallyd11/mangayomi-anime-extensions/main/anime_index.json",
+      "status": "working",
+      "source": "https://github.com/Mallyd11/mangayomi-anime-extensions"
+    }
+  ],
+  "novel": [
+    {
+      "name": "m2k3a",
+      "url": "https://m2k3a.github.io/mangayomi-extensions/novel_index.json",
+      "status": "not_working",
+      "note": "404"
+    },
+    {
+      "name": "mangayomi-forked",
+      "url": "https://raw.githubusercontent.com/mangayomi-forked/mangayomi-extensions/main/novel_index.json",
+      "status": "working",
+      "source": "https://github.com/mangayomi-forked/mangayomi-extensions"
+    },
+    {
+      "name": "Mallyd11",
+      "url": "https://raw.githubusercontent.com/Mallyd11/mangayomi-anime-extensions/main/novel_index.json",
+      "status": "working",
+      "source": "https://github.com/Mallyd11/mangayomi-anime-extensions"
+    }
+  ]
+}

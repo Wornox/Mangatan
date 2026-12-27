@@ -39,8 +39,13 @@ class DownloadFileScreen extends ConsumerStatefulWidget {
   @visibleForTesting
   final List<String>? androidAbis;
 
+  /// Whether the dialog has a button that gets the update. Off in this fork:
+  /// the releases are upstream's, and installing one would replace this app.
+  final bool offerDownload;
+
   const DownloadFileScreen({
     required this.updateAvailable,
+    this.offerDownload = false,
     this.currentVersion,
     this.androidAbis,
     super.key,
@@ -135,7 +140,7 @@ class _DownloadFileScreenState extends ConsumerState<DownloadFileScreen> {
           _progress(context)
         else if (_errorMessage != null)
           _error(context)
-        else
+        else if (widget.offerDownload)
           _whatHappensNext(context),
       ],
     );
@@ -171,7 +176,7 @@ class _DownloadFileScreenState extends ConsumerState<DownloadFileScreen> {
             }
           },
         ),
-        if (!_isDownloading)
+        if (widget.offerDownload && !_isDownloading)
           ShioriButton(
             icon: _errorMessage != null
                 ? Symbols.refresh_rounded
@@ -199,7 +204,7 @@ class _DownloadFileScreenState extends ConsumerState<DownloadFileScreen> {
     final tokens = context.shiori;
     final l10n = context.l10n;
     final published = update.publishedAt;
-    final size = _installsHere ? (_apk?.size ?? 0) : 0;
+    final size = widget.offerDownload && _installsHere ? (_apk?.size ?? 0) : 0;
     final details = [
       if (published != null)
         l10n.update_published(

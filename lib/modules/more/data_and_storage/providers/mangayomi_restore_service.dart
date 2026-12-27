@@ -27,6 +27,7 @@ import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/repositories/source_preference_repository.dart';
 import 'package:mangayomi/repositories/source_repository.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
+import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/repositories/update_repository.dart';
 
 /// Service responsible for restoring Mangayomi native JSON backups.
@@ -196,7 +197,8 @@ class MangayomiRestoreService {
         }
 
         if (full) {
-          if (trackPreferences != null) {
+          // Reading in a test build would move the real progress there as well.
+          if (trackPreferences != null && !isPreviewBuild) {
             trackRepository.clearPreferencesSync();
             trackRepository.putAllPreferencesSync(trackPreferences);
           }
@@ -415,6 +417,12 @@ class MangayomiRestoreService {
     Settings incoming,
     Settings current,
   ) {
+    if (isPreviewBuild) {
+      // These folders are the real app's.
+      incoming
+        ..downloadLocation = current.downloadLocation
+        ..autoBackupLocation = current.autoBackupLocation;
+    }
     return incoming
       ..id = current.id
       ..localFolders = current.localFolders

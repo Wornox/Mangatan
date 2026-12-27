@@ -150,6 +150,30 @@ void syncStoreSuite({
     );
   });
 
+  test('a title in two languages of one source stays two', () {
+    engine.handle({
+      'manga': [
+        {...manga(1), 'sourceId': 100},
+      ],
+    });
+    final second = engine.handle({
+      'manga': [
+        {...manga(2), 'sourceId': 200},
+      ],
+    });
+    expect(second['mangaClientIdRemap'], isNull);
+
+    // Added on another device: each joins its own language.
+    final other = engine.handle({
+      'manga': [
+        {...manga(3), 'sourceId': 200},
+        {...manga(4), 'sourceId': 100},
+      ],
+    });
+    expect(other['mangaClientIdRemap'], {'3': 2, '4': 1});
+    expect(ids(engine.handle({}), 'manga'), unorderedEquals([1, 2]));
+  });
+
   test('a chapter two devices tracked apart becomes one', () {
     engine.handle({
       'manga': [manga(1)],
@@ -443,9 +467,9 @@ void syncStoreSuite({
       store.put(row('chapters', 4, parent: 2, deleted: true));
       store.put(row('tracks', 5, parent: 2));
     });
-    expect(store.liveByNaturalKey('manga', 'a')!.clientId, 2);
-    expect(store.liveByNaturalKey('manga', 'b'), isNull);
-    expect(store.liveByNaturalKey('chapters', 'a'), isNull);
+    expect(store.liveByNaturalKey('manga', 'a').single.clientId, 2);
+    expect(store.liveByNaturalKey('manga', 'b'), isEmpty);
+    expect(store.liveByNaturalKey('chapters', 'a'), isEmpty);
     expect(
       [for (final r in store.liveChildren('chapters', 2)) r.clientId],
       [3],
@@ -468,7 +492,7 @@ void syncStoreSuite({
     );
     expect(store.get('manga', 1)!.data, '{"name":"$text"}');
     expect(
-      store.liveByNaturalKey('manga', 'MANGA\u001fsrc\u001f/x')!.clientId,
+      store.liveByNaturalKey('manga', 'MANGA\u001fsrc\u001f/x').single.clientId,
       1,
     );
   });

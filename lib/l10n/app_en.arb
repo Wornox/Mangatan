@@ -379,6 +379,14 @@
   "share_app_logs": "Share logs",
   "share_app_logs_subtitle": "Includes recent activity, errors, app version and device details.",
   "share_logs_failed": "Couldn’t share logs. Please try again.",
+  "logs_saved": "Logs saved to {path}",
+  "@logs_saved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "failed": "Failed!",
   "n_days_ago": "{days} days ago",
   "today": "Today",
@@ -448,6 +456,13 @@
   "resume": "Resume",
   "current_chapter": "Current chapter",
   "current_episode": "Current episode",
+  "jump": "Jump",
+  "jump_to_chapter": "Jump to chapter",
+  "jump_to_episode": "Jump to episode",
+  "no_chapter_with_number": "There is no chapter {number}",
+  "@no_chapter_with_number": {"placeholders": {"number": {"type": "String"}}},
+  "no_episode_with_number": "There is no episode {number}",
+  "@no_episode_with_number": {"placeholders": {"number": {"type": "String"}}},
   "current_hidden": "Hidden by your filters",
   "current_hidden_nearest": "Hidden by your filters. Showing the nearest one.",
   "read": "Read",
@@ -809,6 +824,24 @@
   "sources_cleared": "Sources cleared!!!",
   "repo_added": "Source repository added!",
   "repo_already_exists": "Repository already exists!",
+  "add_recommended_repos": "Add recommended",
+  "recommended_repos_added": "Added: {names}",
+  "@recommended_repos_added": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "recommended_repos_failed": "Could not be read, try again later: {names}",
+  "@recommended_repos_failed": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "recommended_repos_none_new": "All recommended repositories are already added.",
   "add_repo": "Add Repository?",
   "add_repo_sources_to_add": "Extension lists that will be added:",
   "add_repo_warning": "Extensions from these repositories run inside the app. Only add repositories you trust.",
@@ -1286,6 +1319,7 @@
   "reader_hide_threshold_low": "Low (31 px)",
   "reader_hide_threshold_lowest": "Lowest (47 px)",
   "error_no_pages_available": "Error: no pages available",
+  "error_chapter_removed": "The site no longer has this chapter",
   "app_ui_scale": "Interface scale",
   "app_ui_scale_subtitle": "Make the interface larger or smaller to suit your screen and viewing distance.",
   "allow_concurrent_downloads": "Allow concurrent downloads",
@@ -2116,6 +2150,49 @@
   "no_dictionaries_title": "No dictionaries installed",
   "no_dictionaries_description": "Import a Yomitan dictionary to start looking up words.",
   "manage_dictionaries": "Set up dictionaries",
+  "ocr_copied": "Copied",
+  "ocr_copy_failed": "Could not copy: {error}",
+  "@ocr_copy_failed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "jitendex_download": "Download Jitendex",
+  "jitendex_description": "Free Japanese-English dictionary, about 40 MB. Downloads the latest version and sets it up.",
+  "jitendex_check_update": "Installed. Tap to check for a newer version.",
+  "jitendex_checking": "Checking for a newer version…",
+  "jitendex_downloading": "Downloading Jitendex…",
+  "jitendex_downloading_percent": "Downloading Jitendex… {percent}%",
+  "@jitendex_downloading_percent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "jitendex_importing": "Importing Jitendex… This can take a moment.",
+  "jitendex_installed": "Jitendex is ready",
+  "jitendex_up_to_date": "Jitendex is already up to date",
+  "jitendex_failed": "Jitendex could not be installed: {error}",
+  "@jitendex_failed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "jitendex_attribution": "Jitendex © Stephen Kraus, licensed CC BY-SA 4.0. Includes JMdict data from the Electronic Dictionary Research and Development Group, and example sentences from Tatoeba (CC BY 2.0 FR).",
+  "jitendex_website": "Website",
+  "jitendex_license": "License",
+  "dictionary_popup_none_installed": "No dictionaries installed. Download one in Settings, Dictionaries & audio.",
+  "sentence_translate": "Translate whole sentence",
+  "sentence_back_to_word": "Back to the word",
+  "sentence_word_by_word": "Word by word",
+  "sentence_translated_by": "Google Translate",
+  "sentence_translation_failed": "Could not translate the sentence. Check your internet connection.",
+  "sentence_no_words": "The dictionary has none of these words.",
   "dictionary_empty_title": "Look up a word or phrase",
   "dictionary_empty_description": "Search a term, expression, sentence, or block of text.",
   "previous_lookup": "Previous lookup",

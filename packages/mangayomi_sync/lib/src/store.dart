@@ -62,8 +62,8 @@ abstract interface class SyncStore {
   /// Inserts [row], or replaces the row with its entity and clientId.
   void put(StoredRow row);
 
-  /// A row of [entity] that is not deleted and has [naturalKey], if any.
-  StoredRow? liveByNaturalKey(String entity, String naturalKey);
+  /// The rows of [entity] that are not deleted and have [naturalKey].
+  List<StoredRow> liveByNaturalKey(String entity, String naturalKey);
 
   /// The rows of [entity] that are not deleted and belong to [parent].
   List<StoredRow> liveChildren(String entity, int parent);

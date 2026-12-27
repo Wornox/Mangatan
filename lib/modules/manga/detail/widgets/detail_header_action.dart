@@ -5,7 +5,8 @@ import 'package:shiori/shiori.dart';
 
 /// One of the quick actions under a series' cover: an icon over a short
 /// label. [active] marks a state that is on (in the library, tracked): the
-/// accent, with the icon filled.
+/// accent, with the icon filled. [dimmed] greys out one that still needs
+/// setting up; it stays tappable, to lead there.
 class DetailHeaderAction extends StatelessWidget {
   const DetailHeaderAction({
     super.key,
@@ -14,6 +15,7 @@ class DetailHeaderAction extends StatelessWidget {
     required this.onPressed,
     this.onLongPress,
     this.active = false,
+    this.dimmed = false,
   });
 
   final IconData icon;
@@ -24,11 +26,17 @@ class DetailHeaderAction extends StatelessWidget {
   /// series already in the library.
   final VoidCallback? onLongPress;
   final bool active;
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.shiori;
-    final color = active ? tokens.color.accentInk : tokens.color.fgMuted;
+    final color = active
+        ? tokens.color.accentInk
+        : dimmed
+        // shiori: Material's disabled opacity, so it reads as not set up.
+        ? tokens.color.fgMuted.withValues(alpha: 0.38)
+        : tokens.color.fgMuted;
     return InkWell(
       onTap: onPressed,
       onLongPress: onLongPress == null

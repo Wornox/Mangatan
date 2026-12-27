@@ -83,12 +83,13 @@ class MangaRepository {
       .idEqualTo(clientId)
       .findFirstSync();
 
-  Manga? findByLinkAndItemType(String link, ItemType itemType) => isar.mangas
+  List<Manga> getByLinkAndItemType(String link, ItemType itemType) => isar
+      .mangas
       .filter()
       .linkEqualTo(link)
       .and()
       .itemTypeEqualTo(itemType)
-      .findFirstSync();
+      .findAllSync();
 
   // Async twin, for callers already inside an async writeTxn/writeTransactionAsync
   // — Isar rejects a sync findAllSync() call from inside an async transaction.

@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Mangatan Builds</string>
+    <string name="refresh">Refresh</string>
+    <string name="installed">Installed</string>
+    <string name="what_to_test">What to test</string>
+    <string name="what_this_changes">What this changes</string>
+    <string name="looking">Looking for builds…</string>
+    <string name="none">There are no Android previews yet. They are only made when you ask for one.</string>
+    <string name="offline">Could not load the list: %1$s\nThis is the list from last time.</string>
+    <string name="no_list">Could not load the list: %1$s\nPress Refresh to try again.</string>
+    <string name="get">Download and install (%1$d MB)</string>
+    <string name="install">Install</string>
+    <string name="open">Open</string>
+    <string name="cancel">Cancel</string>
+    <string name="downloading">Downloading… %1$d %%</string>
+    <string name="replaces">This replaces the preview on the phone and keeps its library. Your real Mangatan Sync is not touched.</string>
+    <string name="is_installed">This is the preview on the phone now.</string>
+</resources>

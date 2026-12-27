@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mangayomi/modules/mining/widgets/dictionary_lookup_popup.dart';
 import 'package:mangayomi/modules/mining/widgets/hoshi_dictionary_popup.dart';
+import 'package:mangayomi/modules/more/settings/dictionary/widgets/jitendex_install_tile.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/services/dictionary/dictionary_read_facade.dart';
 import 'package:mangayomi/services/hachidori/hachidori_models.dart';
@@ -193,6 +194,11 @@ class _DictionaryLookupScreenState extends State<DictionaryLookupScreen> {
                             description: l10n.no_dictionaries_description,
                             actionLabel: l10n.manage_dictionaries,
                             onAction: _openDictionarySettings,
+                            footer: JitendexInstallTile(
+                              installed: false,
+                              onInstalled: () =>
+                                  setState(() => _data = _loadData()),
+                            ),
                           );
                         }
 
@@ -405,6 +411,7 @@ class _DictionaryMessage extends StatelessWidget {
     required this.description,
     this.actionLabel,
     this.onAction,
+    this.footer,
   });
 
   final IconData icon;
@@ -412,12 +419,13 @@ class _DictionaryMessage extends StatelessWidget {
   final String description;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -446,6 +454,7 @@ class _DictionaryMessage extends StatelessWidget {
                   label: Text(actionLabel!),
                 ),
               ],
+              if (footer != null) ...[const SizedBox(height: 20), footer!],
             ],
           ),
         ),

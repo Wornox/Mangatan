@@ -66,6 +66,17 @@ std::string Utf8FromUtf16(const wchar_t* utf16_string) {
   return utf8_string;
 }
 
+bool IsPreviewBuild() {
+  std::wstring path(32768, L'\0');
+  const DWORD size = GetModuleFileNameW(nullptr, path.data(),
+                                        static_cast<DWORD>(path.size()));
+  if (!size || size >= path.size()) return false;
+  path.resize(size);
+  path.resize(path.find_last_of(L'\\') + 1);
+  path += L"own-profile.txt";
+  return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
 bool IsShellFilePath(const std::string& path) {
   // Explorer passes the same plain path for Open With and a default app.
   // Leave protocol activations to app_links.

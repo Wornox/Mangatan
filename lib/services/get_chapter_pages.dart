@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mangayomi/services/reader/u_chap_data_preload.dart';
+import 'package:mangayomi/services/http/missing_page_scope.dart';
 import 'package:mangayomi/services/isolate_service.dart';
 import 'package:mangayomi/services/chapter_cache.dart';
 import 'package:mangayomi/eval/mihon/image_proxy.dart';
@@ -112,11 +113,14 @@ Future<GetChapterPagesModel> getChapterPages(
           installedOnly: true,
         )!;
         final proxyServer = await prepareMihonBridge(ref, source);
-        pageUrls = await getIsolateService.get<List<PageUrl>>(
-          url: chapter.url!,
-          source: source,
-          serviceType: 'getPageList',
-          proxyServer: proxyServer,
+        pageUrls = await MissingPageScope(chapter.url!).run(
+          () => getIsolateService.get<List<PageUrl>>(
+            url: chapter.url!,
+            source: source,
+            serviceType: 'getPageList',
+            proxyServer: proxyServer,
+          ),
+          isEmpty: (pages) => pages.isEmpty,
         );
       }
     }
