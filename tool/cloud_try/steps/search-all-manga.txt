@@ -12,6 +12,7 @@ readall solo-leveling-nothing
 tap Clear text
 pause 1
 tapat 40 8.4
+pause 2
 type One Piece
 enter
 pause 120
@@ -22,6 +23,7 @@ readall one-piece-nothing
 tap Clear text
 pause 1
 tapat 40 8.4
+pause 2
 type the
 enter
 pause 120

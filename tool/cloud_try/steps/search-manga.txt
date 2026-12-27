@@ -17,6 +17,7 @@ tap Clear text
 pause 1
 # The field, which has no name while it is empty.
 tapat 40 8.4
+pause 2
 type Naruto
 network start
 enter
@@ -32,6 +33,7 @@ tap Clear text
 pause 1
 # The field, which has no name while it is empty.
 tapat 40 8.4
+pause 2
 type Solo Leveling
 network start
 enter
