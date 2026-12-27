@@ -12,6 +12,7 @@ English ones.
 | [Manga reader](manga-reader.md) | Reading modes, gestures, page tools, panel navigation |
 | [Novel reader](novel-reader.md) | EPUB and web novels, layout, highlights, text to speech |
 | [Video player](video-player.md) | Playback, subtitles, Jimaku, video OCR, streams |
+| [Watch position and video decoding](watching-anime-on-windows.md) | Saving and continuing where you were, video decoding on Windows |
 | [Dictionary and translation](dictionary-and-translation.md) | Looking up words while reading, translating sentences |
 | [Tap to look up and copy](tap-to-look-up.md) | Tapping words, copying bubbles, translating a whole sentence |
 | [OCR](ocr.md) | Recognizing text on manga pages and video frames |

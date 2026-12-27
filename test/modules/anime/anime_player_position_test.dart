@@ -136,6 +136,90 @@ void main() {
   });
 
   test(
+    'the position is saved during playback without marking it seen',
+    () async {
+      final episode = Chapter(mangaId: 1, name: 'Episode 1', isRead: false);
+      await database.writeTxn(() => database.chapters.put(episode));
+      final controller = container.read(
+        animeStreamControllerProvider(episode: episode).notifier,
+      );
+
+      // A sync bookmarks the episode while it plays.
+      await database.writeTxn(() async {
+        final row = (await database.chapters.get(episode.id!))!;
+        await database.chapters.put(row..isBookmarked = true);
+      });
+      await controller.savePlaybackPosition(
+        const Duration(minutes: 23, seconds: 30),
+        const Duration(minutes: 24),
+      );
+
+      final saved = (await database.chapters.get(episode.id!))!;
+      expect(saved.lastPageRead, '1410000');
+      expect(saved.duration, '1440000');
+      expect(saved.isRead, isFalse);
+      expect(saved.isBookmarked, isTrue);
+      expect(saved.updatedAt, isNotNull);
+      expect(
+        controller.getCurrentPosition(),
+        const Duration(minutes: 23, seconds: 30),
+      );
+    },
+  );
+
+  test(
+    'saving during playback does not bring back a removed episode',
+    () async {
+      final episode = Chapter(mangaId: 1, name: 'Episode 1', isRead: false);
+      await database.writeTxn(() => database.chapters.put(episode));
+      final controller = container.read(
+        animeStreamControllerProvider(episode: episode).notifier,
+      );
+      await database.writeTxn(() => database.chapters.delete(episode.id!));
+
+      await controller.savePlaybackPosition(const Duration(minutes: 1), null);
+
+      expect(database.chapters.countSync(), 0);
+    },
+  );
+
+  test('the final save finishes after the player let go of it', () async {
+    final manga = Manga(
+      source: 'Source',
+      author: '',
+      artist: '',
+      genre: const [],
+      imageUrl: null,
+      lang: 'en',
+      link: '/anime',
+      name: 'Anime',
+      status: Status.ongoing,
+      description: '',
+      sourceId: 1,
+    );
+    await database.writeTxn(() => database.mangas.put(manga));
+    final episode = Chapter(mangaId: manga.id, name: 'Episode 1', isRead: false)
+      ..manga.value = manga;
+    await database.writeTxn(() async {
+      await database.chapters.put(episode);
+      await episode.manga.save();
+    });
+    final controller = container.read(
+      animeStreamControllerProvider(episode: episode).notifier,
+    );
+
+    final save = controller.setCurrentPosition(
+      const Duration(minutes: 24),
+      const Duration(minutes: 24),
+      save: true,
+    );
+    controller.keepAliveLink?.close();
+
+    await expectLater(save, completes);
+    expect((await database.chapters.get(episode.id!))?.isRead, isTrue);
+  });
+
+  test(
     'completing playback marks the episode seen and updates history',
     () async {
       final manga = Manga(

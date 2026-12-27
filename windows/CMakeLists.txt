@@ -52,6 +52,10 @@ endfunction()
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
+# Every plugin links this wrapper, so the guard covers all of them.
+target_compile_options(flutter_wrapper_plugin PRIVATE
+  "/FI${CMAKE_CURRENT_SOURCE_DIR}/messenger_guard.h")
+
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 

@@ -338,4 +338,28 @@ void main() {
       expect(disposeCalls, 1);
     },
   );
+
+  group('saving the position during playback', () {
+    bool shouldSave(int position, {int? last, int from = 0, int opened = 60}) =>
+        shouldSavePlaybackPosition(
+          position: Duration(seconds: position),
+          lastSaved: last == null ? null : Duration(seconds: last),
+          resumeFrom: Duration(seconds: from),
+          sinceOpened: Duration(seconds: opened),
+        );
+
+    test('saves a position that moved', () {
+      expect(shouldSave(12), isTrue);
+      expect(shouldSave(12, last: 7), isTrue);
+      expect(shouldSave(12, last: 12), isFalse);
+      expect(shouldSave(0), isFalse);
+    });
+
+    test('keeps the old position until playback has resumed from it', () {
+      expect(shouldSave(1, from: 600, opened: 2), isFalse);
+      expect(shouldSave(601, from: 600, opened: 2), isTrue);
+      // The viewer went back, or the jump failed.
+      expect(shouldSave(30, from: 600, opened: 30), isTrue);
+    });
+  });
 }
