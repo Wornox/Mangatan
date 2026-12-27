@@ -7,6 +7,7 @@ English ones.
 | --- | --- |
 | [Getting started](getting-started.md) | Installing a build, first run, adding repositories and extensions |
 | [Try a test build](try-a-test-build.md) | The Mangatan Builds apps for Windows and Android |
+| [Try a build in the cloud](cloud-testing.md) | Automatic walks through a build on an emulator or on Windows, with screenshots |
 | [The preview's library](preview-library.md) | What a preview keeps apart, getting your library into it |
 | [Library and title pages](library.md) | Library, categories, filters, chapter lists, tracking button, updates, history, migration |
 | [Manga reader](manga-reader.md) | Reading modes, gestures, page tools, panel navigation |
