@@ -1090,6 +1090,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get no_result => 'Нет результатов';
 
   @override
+  String no_good_match(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'No good match. Tap to see $count other titles',
+      one: 'No good match. Tap to see 1 other title',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get send => 'Отправить';
 
   @override

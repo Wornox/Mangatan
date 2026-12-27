@@ -1965,6 +1965,12 @@ abstract class AppLocalizations {
   /// **'No result'**
   String get no_result;
 
+  /// Under a source in global search that only returned titles unlike the searched one. Tapping opens the source's own search, which shows them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{No good match. Tap to see 1 other title} other{No good match. Tap to see {count} other titles}}'**
+  String no_good_match(int count);
+
   /// No description provided for @send.
   ///
   /// In en, this message translates to:

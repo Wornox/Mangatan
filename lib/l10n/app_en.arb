@@ -484,6 +484,15 @@
   "previous": "Previous {char}",
   "no_more_chapter": "There's no more chapter",
   "no_result": "No result",
+  "no_good_match": "{count, plural, =1{No good match. Tap to see 1 other title} other{No good match. Tap to see {count} other titles}}",
+  "@no_good_match": {
+    "description": "Under a source in global search that only returned titles unlike the searched one. Tapping opens the source's own search, which shows them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "send": "Send",
   "delete": "Delete",
   "start_downloading": "Start downloading now",

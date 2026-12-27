@@ -20,6 +20,7 @@ import 'package:mangayomi/modules/manga/home/manga_home_screen.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/router/router.dart';
 import 'package:mangayomi/models/source.dart';
+import 'package:mangayomi/services/discovery/search_match.dart';
 import 'package:mangayomi/services/fetch_gate.dart';
 import 'package:mangayomi/services/get_popular.dart';
 import 'package:mangayomi/services/popular_snapshots.dart';
@@ -604,6 +605,10 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
   bool _isLoading = true;
   MPages? pages;
 
+  /// How many titles the source returned that do not match the search. Its
+  /// own page still shows them.
+  int _otherTitles = 0;
+
   /// Set while this source is listed as blocked instead of drawn as a row.
   bool _blocked = false;
 
@@ -657,10 +662,18 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
       _isLoading = false;
       _refreshFailed = keepsOld;
       if (keepsOld) return;
-      pages = found;
+      pages = _isPopular ? found : _onlyGoodMatches(found);
       _errorMessage = error;
     });
     widget.onBlocked?.call(null);
+  }
+
+  MPages? _onlyGoodMatches(MPages? found) {
+    _otherTitles = 0;
+    if (found == null) return null;
+    final good = goodMatches(widget.query, found.list, (manga) => manga.name);
+    _otherTitles = found.list.length - good.length;
+    return MPages(list: good, hasNextPage: found.hasNextPage);
   }
 
   void _reportBlock(BlockState state, String url) {
@@ -757,6 +770,8 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
       widget.onNothingToShow?.call(
         _errorMessage.isNotEmpty
             ? "${l10n.failed} ${_errorMessage.replaceAll(RegExp(r'\s+'), ' ').trim()}"
+            : _otherTitles > 0
+            ? l10n.no_good_match(_otherTitles)
             : l10n.no_result,
       );
       return const SizedBox.shrink();

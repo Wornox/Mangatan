@@ -132,7 +132,7 @@ void main() {
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: GlobalSearchScreen(search: 'query', itemType: ItemType.manga),
+          home: GlobalSearchScreen(search: 'found', itemType: ItemType.manga),
         ),
       ),
     );

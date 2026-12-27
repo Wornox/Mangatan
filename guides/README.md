@@ -9,7 +9,7 @@ English ones.
 | [Recommended repositories](recommended-repositories.md) | Adding the known working repositories with one button, keeping the list current |
 | [Try a test build](try-a-test-build.md) | The Mangatan Builds apps for Windows and Android |
 | [The preview's library](preview-library.md) | What a preview keeps apart, getting your library into it |
-| [Searching many sources](searching-many-sources.md) | How global search works, the saved Populars, choosing what is searched |
+| [Searching many sources](searching-many-sources.md) | How global search works, which results it shows, the saved Populars, choosing what is searched |
 | [Blocked sources and Cloudflare](blocked-sources.md) | What the app passes by itself, the list of blocked sources in a search |
 | [Library and title pages](library.md) | Library, categories, filters, chapter lists, tracking button, updates, history, migration |
 | [Manga reader](manga-reader.md) | Reading modes, gestures, page tools, panel navigation |

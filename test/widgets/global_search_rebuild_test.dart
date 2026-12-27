@@ -94,9 +94,9 @@ void main() {
           searchProvider.overrideWith((ref, args) async {
             requests?.add(args.query);
             final name = args.source.name!;
-            if (args.query != 'query') {
+            if (args.query != 'result') {
               return MPages(
-                list: [MManga(name: '$name match', link: '/match')],
+                list: [MManga(name: '${args.query} $name', link: '/match')],
               );
             }
             // Sources answer one after another, so the group fills in over
@@ -119,7 +119,7 @@ void main() {
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: GlobalSearchScreen(search: 'query', itemType: ItemType.manga),
+          home: GlobalSearchScreen(search: 'result', itemType: ItemType.manga),
         ),
       ),
     );
@@ -141,7 +141,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 10));
     }
     expect(find.text('3 sources with no results'), findsOneWidget);
-    expect(requests, List.filled(names.length, 'query'));
+    expect(requests, List.filled(names.length, 'result'));
 
     Future<void> submit(String text) async {
       await tester.enterText(find.byType(TextFormField), text);

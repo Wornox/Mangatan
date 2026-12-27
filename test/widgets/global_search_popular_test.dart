@@ -64,6 +64,10 @@ void main() {
     ]),
   );
 
+  /// What a search returns, by source; one title named 'found' if not set.
+  final found = <String, List<String>>{};
+  setUp(found.clear);
+
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -98,7 +102,10 @@ void main() {
           searchProvider.overrideWith((ref, args) async {
             requests.add('search ${args.source.name}');
             return MPages(
-              list: [MManga(name: 'found', link: '/found')],
+              list: [
+                for (final name in found[args.source.name] ?? ['found'])
+                  MManga(name: name, link: '/$name'),
+              ],
             );
           }),
         ],
@@ -262,6 +269,30 @@ void main() {
     expect(requests, unorderedEquals(['A', 'B']));
   });
 
+  testWidgets('a search shows only titles that match', (tester) async {
+    found['A'] = ['Mr. Kim', 'My Mr. Right Is a Zombie', 'Mr. Zombie'];
+    found['B'] = ['Zombie-Loan', 'One Piece'];
+    await prepare(tester);
+    install(ItemType.manga);
+    await openDiscovery(tester, ItemType.manga);
+    await tester.enterText(find.byType(TextFormField), 'mr zombie');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+
+    expect(find.text('Mr. Kim'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('Mr. Zombie')).dx,
+      lessThan(tester.getTopLeft(find.text('My Mr. Right Is a Zombie')).dx),
+    );
+    expect(find.text('Zombie-Loan'), findsNothing);
+    await tester.tap(find.text('1 source with no results'));
+    await settle(tester);
+    expect(
+      find.text('No good match. Tap to see 2 other titles'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a search has no Populars line and leaves the lists', (
     tester,
   ) async {
@@ -269,7 +300,7 @@ void main() {
     install(ItemType.manga);
     await openDiscovery(tester, ItemType.manga);
     requests.clear();
-    await tester.enterText(find.byType(TextFormField), 'x');
+    await tester.enterText(find.byType(TextFormField), 'found');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
     expect(requests, unorderedEquals(['search A', 'search B']));

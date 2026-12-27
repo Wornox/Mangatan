@@ -10,7 +10,29 @@ source answers, so a slow or blocked site does not hold up the others.
    each source, see below.
 3. Sources whose site blocked the request are listed under the results, see
    [blocked sources](blocked-sources.md).
-4. Sources that failed or found nothing are listed together at the bottom.
+4. Sources that failed or found no good match are listed together at the bottom.
+
+## Only good matches
+
+Many sites also return titles that share one word with your search, or nothing
+at all. The app hides those.
+
+- A title is shown when it has every word you typed. Capitals, punctuation,
+  accents and spaces do not matter, and a small typing mistake in a longer word
+  is fine: `mr zombie` finds "Mr. Zombie", `spiderman` finds "Spider-Man".
+- The title itself comes first, then longer titles that contain it.
+- A source with only other titles is listed at the bottom, with how many it
+  returned. Tap it to see them on the source's own page, which hides nothing.
+  Tapping the name of a source with results does the same.
+
+**What this can miss.** A source gives the app one name per title. If it lists
+the title under another name, such as the Japanese one while you typed the
+English one, the app cannot tell it from a wrong result and hides it. The same
+goes for searching by author. Open the source from the list at the bottom, or
+search the other name.
+
+There is nothing to set up. **Migrate** and a source's own search page still
+show everything the source returns.
 
 ## Populars
 
