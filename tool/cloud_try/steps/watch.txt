@@ -28,7 +28,7 @@ shot installed
 tap Sources / Tab.*
 pause 3
 shot sources
-tap Global search
+tap (Global search|Search / Tab.*)
 pause 2
 type Frieren
 enter

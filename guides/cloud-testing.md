@@ -42,6 +42,8 @@ is also seen as one line, joined with ` / `.
 | `tap Next` | Waits up to a minute for it, then taps it |
 | `tap? Next` | Taps it only if it is there now |
 | `tapat 50 80` | Taps at 50 % of the width and 80 % of the height |
+| `tap \(field\).*` | Android: taps the text field, which has no name while it is empty |
+| `swipe left` | Moves the page sideways, `right` for the other way |
 | `wait Library` | Waits up to two minutes for it |
 | `scroll`, `scroll up` | Scrolls once |
 | `readall results` | Screenshots from here to the bottom of the page |

@@ -1,6 +1,6 @@
 # Searches all anime sources at once for popular titles.
 include anime-sources
-tap Global search
+tap (Global search|Search / Tab.*)
 pause 2
 type Frieren
 network start
@@ -15,8 +15,7 @@ pause 2
 readall frieren-nothing
 tap Clear text
 pause 1
-# The field, which has no name while it is empty.
-tapat 40 8.4
+tap \(field\).*
 pause 2
 type Demon Slayer
 network start
@@ -31,8 +30,7 @@ pause 2
 readall demon-slayer-nothing
 tap Clear text
 pause 1
-# The field, which has no name while it is empty.
-tapat 40 8.4
+tap \(field\).*
 pause 2
 type One Piece
 network start

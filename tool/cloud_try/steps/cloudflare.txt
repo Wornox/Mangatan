@@ -1,7 +1,7 @@
 # Searches many sources, watches the list of blocked ones and opens one of
 # them. It never answers a check: that is for a person.
 include manga-sources
-tap Global search
+tap (Global search|Search / Tab.*)
 pause 2
 type One Piece
 enter

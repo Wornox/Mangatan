@@ -1,37 +1,27 @@
 # The saved Populars: loaded once, then there at once, also after a restart.
+# For builds where Browse has a Search tab (269 and later).
 include manga-sources
-tap Global search
+tap Search / Tab.*
 film 20 first-time
 pause 60
-# Closes the keyboard, which would take the swipes for typing.
-back
-pause 2
 readall loaded
-back
+tap Sources / Tab.*
 pause 2
 network start
-tap Global search
+tap Search / Tab.*
 film 5 again
 pause 5
 network stop
-back
-pause 1
-back
-pause 2
+shot again
 restart
 pause 15
 tap? Browse / Tab.*
 pause 3
-tap Browse / Tab.*
-pause 2
-tap Manga
 network start
-tap Global search
+tap Browse / Tab.*
 film 5 after-restart
-pause 5
+pause 10
 network stop
-back
-pause 2
 readall after-restart
 scroll up
 scroll up
@@ -43,10 +33,8 @@ scroll up
 scroll up
 scroll up
 scroll up
-network start
 tap Refresh
 film 10 refresh
 pause 30
-network stop
 shot refreshed
 applog .

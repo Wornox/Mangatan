@@ -77,8 +77,8 @@ class Android:
         found = []
         for node in nodes:
             text = node.get("text") or node.get("content-desc") or node.get("hint")
-            if text and node.get("class", "").endswith("EditText"):
-                text = f"(field) {text}"  # Not a result with the same name.
+            if node.get("class", "").endswith("EditText"):
+                text = f"(field) {text or ''}"  # Not a result with the same name.
             if not text and node.get("clickable") == "true":
                 text = "(button)"  # So that "shot" lists it.
             if text:
@@ -341,6 +341,11 @@ class Walk:
             self.device.type(rest)
         elif verb == "enter":
             self.device.enter()
+        elif verb == "swipe":
+            width, height = self.device.size()
+            right, left = int(width * 0.85), int(width * 0.15)
+            start, end = (right, left) if rest == "left" else (left, right)
+            self.device.drag(start, height * 3 // 4, end, height * 3 // 4)
         elif verb == "restart":
             self.device.restart()
         elif verb == "applog":
