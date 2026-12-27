@@ -40,6 +40,7 @@ import 'package:mangayomi/modules/anime/providers/auto_play_next_provider.dart';
 import 'package:mangayomi/modules/anime/utils/audio_track_fallback.dart';
 import 'package:mangayomi/modules/anime/utils/audio_track_label.dart';
 import 'package:mangayomi/modules/anime/utils/playback_error_report.dart';
+import 'package:mangayomi/modules/anime/utils/android_video_surface.dart';
 import 'package:mangayomi/modules/anime/utils/player_lifecycle.dart';
 import 'package:mangayomi/modules/anime/utils/playback_media.dart';
 import 'package:mangayomi/modules/anime/utils/secondary_subtitles.dart';
@@ -311,12 +312,6 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
   Duration? _savedPosition;
   Duration _resumeFrom = Duration.zero;
   final Stopwatch _sinceOpened = Stopwatch();
-  final ResumeGuard _resumeGuard = ResumeGuard();
-
-  /// What mpv said about seeking since the video opened, for the app's log if
-  /// the video does not stay where it was resumed.
-  final List<String> _resumeTrace = [];
-  Timer? _resumeWatchTimer;
   bool _historyRecorded = false;
   late final StreamSubscription<bool> _playingSub;
   late final StreamSubscription<bool> _bufferListener;
@@ -1054,10 +1049,6 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
 
   void _unifiedPositionHandler(Duration position) {
     if (!mounted || _routeExitInProgress) return;
-    if (_resumeGuard.lostAt(position, sinceOpened: _sinceOpened.elapsed)) {
-      _resumeAgain(position);
-      return;
-    }
     if (position > Duration.zero) _lastStablePosition = position;
     final remaining = _player.state.duration - position;
     if (!_prepared &&
@@ -1082,76 +1073,6 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     _setCurrentAudSub(position, currentSecs);
     _setSkipPhase(currentSecs);
   }
-
-  void _watchResume(Duration start) {
-    _resumeWatchTimer?.cancel();
-    _resumeTrace.clear();
-    _resumeGuard.arm(start);
-    if (!_resumeGuard.armed) return;
-    _setMpvLogLevel('v');
-    _resumeWatchTimer = Timer(ResumeGuard.watchFor, () {
-      _resumeGuard.disarm();
-      _setMpvLogLevel('warn');
-    });
-  }
-
-  void _setMpvLogLevel(String level) {
-    final platform = _player.platform;
-    if (platform is! NativePlayer || platform.disposed) return;
-    final name = level.toNativeUtf8();
-    platform.mpv.mpv_request_log_messages(platform.ctx, name.cast());
-    malloc.free(name);
-  }
-
-  void _resumeAgain(Duration position) {
-    final target = _resumeGuard.target;
-    final duration = _player.state.duration;
-    if (duration > Duration.zero && duration <= target) {
-      // This version of the video is shorter than the saved position.
-      _resumeGuard.disarm();
-      return;
-    }
-    AppLogger.log(
-      'Playback resumed at $target but went to $position '
-      '${_sinceOpened.elapsedMilliseconds} ms after opening. Going back.\n'
-      '${_resumeTrace.join('\n')}',
-      logLevel: LogLevel.warning,
-    );
-    unawaited(_player.seek(target));
-  }
-
-  /// From here on, a jump in the video is the viewer's own.
-  void _handOverToViewer(String input) {
-    if (!_resumeGuard.armed) return;
-    if (_sinceOpened.elapsed <= ResumeGuard.watchFor) {
-      _resumeTrace.add('$input at ${_sinceOpened.elapsedMilliseconds} ms');
-    }
-    _resumeGuard.disarm();
-  }
-
-  bool _onAnyKey(KeyEvent event) {
-    if (event is KeyDownEvent && !event.synthesized) _handOverToViewer('key');
-    return false;
-  }
-
-  void _traceResume(PlayerLog entry) {
-    if (!_resumeGuard.armed) return;
-    final text = entry.text.trim();
-    // Paths and addresses stay out of the log, which can be shared.
-    if (text.contains('/') || text.contains(r'\')) return;
-    if (text.startsWith('stream level') ||
-        !_resumeTracePattern.hasMatch(text)) {
-      return;
-    }
-    if (_resumeTrace.length >= 60) _resumeTrace.removeAt(0);
-    _resumeTrace.add(
-      '${_sinceOpened.elapsedMilliseconds} [${entry.prefix}] $text',
-    );
-  }
-
-  static final _resumeTracePattern = RegExp(
-    'seek|restart|EOF|eof|start|reload|reinit|Set property',
-  );
 
   Future<void> _setSubtitleTrack(SubtitleTrack track) async {
     await _secondarySubtitles?.beforePrimaryChange(track);
@@ -2073,6 +1994,7 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
             : "libmpv",
       ),
     );
+    unawaited(keepPositionOnSurfaceChange(_controller));
     // If player is being launched the first time,
     // use global "Use Fullscreen" setting.
     // Else (if user already watches an episode and just changes it),
@@ -2136,11 +2058,7 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       (_) => unawaited(_savePlaybackPosition()),
     );
     _playerErrorSub = _player.stream.error.listen(_reportPlaybackError);
-    _mpvLogSub = _player.stream.log.listen((entry) {
-      _logMpvVideoMessage(entry);
-      _traceResume(entry);
-    });
-    HardwareKeyboard.instance.addHandler(_onAnyKey);
+    _mpvLogSub = _player.stream.log.listen(_logMpvVideoMessage);
     _videoWidthSub = _player.stream.width.listen(
       (_) => _scheduleVideoOutputResize(),
     );
@@ -2256,7 +2174,6 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     _sinceOpened
       ..reset()
       ..start();
-    _watchResume(start);
     _resetAudioFallbackState(resetRequestedLanguage: true);
     try {
       await _secondarySubtitles?.resetForMedia();
@@ -2534,9 +2451,7 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     _videoResizeTimer?.cancel();
     _nativeSubtitlePaintTimer?.cancel();
     _positionSaveTimer?.cancel();
-    _resumeWatchTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    HardwareKeyboard.instance.removeHandler(_onAnyKey);
     _setCurrentPosition(true, saveWatchTime: true);
     final playerCleanup = disposePlaybackSession(
       listenerCancellations: [
@@ -4186,7 +4101,6 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
   }
 
   void _handleVideoOcrGestureDown(PointerDownEvent event) {
-    _handOverToViewer('pointer');
     if (isDesktop) return;
     _videoOcrGesturePointers.add(event.pointer);
     _videoOcrGestureStarts[event.pointer] = event.position;

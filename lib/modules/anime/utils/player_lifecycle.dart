@@ -53,53 +53,6 @@ bool shouldSavePlaybackPosition({
   return position >= resumeFrom || sinceOpened >= const Duration(seconds: 10);
 }
 
-/// Notices when a resumed video falls back towards its beginning by itself.
-///
-/// It only watches the first seconds after opening, and [disarm] ends that as
-/// soon as the viewer touches the player: from then on a jump is theirs.
-class ResumeGuard {
-  static const watchFor = Duration(seconds: 20);
-
-  /// Seeking lands on a nearby frame, so a small step back is normal.
-  static const tolerance = Duration(seconds: 10);
-
-  /// How long a stream may take to reach the resume point at all.
-  static const _patience = Duration(seconds: 5);
-
-  Duration _target = Duration.zero;
-  bool _reached = false;
-  int _attemptsLeft = 0;
-
-  bool get armed => _attemptsLeft > 0;
-  Duration get target => _target;
-
-  void arm(Duration resumeFrom) {
-    _target = resumeFrom;
-    _reached = false;
-    _attemptsLeft = resumeFrom > tolerance ? 3 : 0;
-  }
-
-  void disarm() => _attemptsLeft = 0;
-
-  /// Whether [position] shows that playback has to go to [target] again.
-  bool lostAt(Duration position, {required Duration sinceOpened}) {
-    if (!armed || position <= Duration.zero) return false;
-    if (sinceOpened > watchFor) {
-      disarm();
-      return false;
-    }
-    if (position >= _target - tolerance) {
-      _reached = true;
-      return false;
-    }
-    if (!_reached && sinceOpened < _patience) return false;
-    // Wait for the new seek before judging again.
-    _reached = false;
-    _attemptsLeft--;
-    return true;
-  }
-}
-
 /// Windows can invalidate ANGLE/D3D textures while a window is minimized or
 /// the machine enters Modern Standby. Remove the video surface before that
 /// texture is presented again, while keeping the player session alive.

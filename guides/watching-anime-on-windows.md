@@ -18,14 +18,8 @@ once you are past the point set in the player settings.
 
 ## Continuing an episode
 
-**Resume**, or a tap on the episode, continues at the saved position. If the
-video falls back to its beginning in the first 20 seconds, the player returns
-to the saved position by itself, up to three times. Once you click, tap or
-press a key in the player, it leaves every jump to you, so you can still go
-back to the start.
-
-When this happens, the app writes the reason to its log. To send it, open
-**More > About > Share logs** before you close the app.
+**Resume**, or a tap on the episode, continues at the saved position. It stays
+there when you switch to another app and come back.
 
 ## Video decoding on Windows
 
