@@ -379,6 +379,16 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     );
   }
 
+  /// The error of a source in words that help. Opening the source still shows
+  /// the whole error.
+  String _shortError(String error) => isConnectionError(error)
+      ? l10nLocalizations(context)!.source_unreachable
+      : error.replaceFirst(_bridgePreamble, '');
+
+  static final _bridgePreamble = RegExp(
+    r'^.*?rejected the extension request \(HTTP \d+ at [^)]*\)\.\s*',
+  );
+
   /// Collapsed group of every source that [failed], or that found nothing.
   ///
   /// Collapsed by default: it is the part of the screen nobody came for. The
@@ -430,7 +440,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                 },
                 title: Text(byId[entry.key]!.name!),
                 subtitle: Text(
-                  entry.value.reason,
+                  failed ? _shortError(entry.value.reason) : entry.value.reason,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -649,6 +659,9 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
                 filterList: const [],
               ).future,
             ),
+      beforeRetry: () {
+        if (mounted) _forgetAnswer();
+      },
     ),
     // A new query replaces every row, and the ones still queued for the
     // old one have nothing left to show.
@@ -717,6 +730,22 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
     );
   }
 
+  /// So that the next [_fetch] asks the source again.
+  void _forgetAnswer() {
+    if (_isPopular) {
+      ref.invalidate(getPopularProvider(source: widget.source, page: 1));
+    } else {
+      ref.invalidate(
+        searchProvider(
+          source: widget.source,
+          page: 1,
+          query: widget.query,
+          filterList: const [],
+        ),
+      );
+    }
+  }
+
   Future<void> _passCheck(SourceBlockedException block) async {
     _reportBlock(BlockState.checking, block.url);
     final outcome = await CloudflareChecks.instance.check(block.url);
@@ -742,18 +771,7 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
   }) async {
     if (!mounted) return;
     _reportBlock(BlockState.checking, url);
-    if (_isPopular) {
-      ref.invalidate(getPopularProvider(source: widget.source, page: 1));
-    } else {
-      ref.invalidate(
-        searchProvider(
-          source: widget.source,
-          page: 1,
-          query: widget.query,
-          filterList: const [],
-        ),
-      );
-    }
+    _forgetAnswer();
     var result = 'still blocked';
     try {
       final found = await _fetch();

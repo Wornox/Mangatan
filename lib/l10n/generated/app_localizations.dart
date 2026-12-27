@@ -5925,6 +5925,12 @@ abstract class AppLocalizations {
   /// **'The page opens in a browser, but the site still blocks the app'**
   String get blocked_after_check;
 
+  /// No description provided for @source_unreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The site could not be reached. It may be offline, or blocked on this network'**
+  String get source_unreachable;
+
   /// Header of the collapsed group in global search holding every source that gave an error instead of an answer.
   ///
   /// In en, this message translates to:

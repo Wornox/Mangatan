@@ -1358,6 +1358,7 @@
   "blocked_unreachable": "The site's page did not open in time. Tap to try it yourself",
   "blocked_page_missing": "The site has no page at this address (404). The source may be out of date",
   "blocked_after_check": "The page opens in a browser, but the site still blocks the app",
+  "source_unreachable": "The site could not be reached. It may be offline, or blocked on this network",
   "sources_failed": "{count, plural, =1{1 source failed} other{{count} sources failed}}",
   "@sources_failed": {
     "description": "Header of the collapsed group in global search holding every source that gave an error instead of an answer.",

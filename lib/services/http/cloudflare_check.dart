@@ -53,6 +53,16 @@ class SourceBlockedException implements Exception {
   }
 }
 
+/// A site answered with an error status and its source made nothing of it.
+class SiteErrorException implements Exception {
+  const SiteErrorException(this.statusCode);
+
+  final int statusCode;
+
+  @override
+  String toString() => 'The site answered with an error (HTTP $statusCode).';
+}
+
 /// While open, a block on one of [hosts] is noted here and answered at once,
 /// with no automatic check and no message. A search over many sources uses
 /// it: the blocked ones are listed, and checked apart from the search.
@@ -70,6 +80,9 @@ class ChallengeDeferral {
   final Set<String> hosts;
   SourceBlockedException? blocked;
 
+  /// The last error status of these hosts that is not a block.
+  int? errorStatus;
+
   void open() => _open.add(this);
   void close() => _open.remove(this);
 
@@ -81,6 +94,14 @@ class ChallengeDeferral {
       deferral.blocked ??= SourceBlockedException(url, statusCode: statusCode);
     }
     return deferrals.isNotEmpty;
+  }
+
+  /// Notes that [url]'s site is busy or broken. Extensions often read its error
+  /// page as a page without titles.
+  static void noteError(String url, int statusCode) {
+    for (final deferral in _covering(url)) {
+      deferral.errorStatus = statusCode;
+    }
   }
 
   static List<ChallengeDeferral> _covering(String url) {
@@ -169,16 +190,22 @@ class CloudflareObserver {
     }
   }
 
+  /// Looks for a challenge on the page as it is now. Also of use on a page
+  /// that never finished loading: one can stop at its challenge.
+  Future<void> readChallenge(InAppWebViewController controller) async {
+    // Cloudflare's own challenge page defines this; the site's pages do not.
+    challenge =
+        await controller.evaluateJavascript(
+          source: "typeof window._cf_chl_opt !== 'undefined'",
+        ) ==
+        true;
+  }
+
   Future<void> loadStopped(InAppWebViewController controller) async {
     var status = errorStatus;
     errorStatus = null;
     try {
-      // Cloudflare's own challenge page defines this; the site's pages do not.
-      challenge =
-          await controller.evaluateJavascript(
-            source: "typeof window._cf_chl_opt !== 'undefined'",
-          ) ==
-          true;
+      await readChallenge(controller);
     } catch (_) {
       challenge = status != null;
     }
@@ -223,6 +250,7 @@ class CloudflareObserver {
       source: 'navigator.userAgent',
     );
     await MClient.setCookie(url, ua is String ? ua : '', controller);
+    MClient.noteOpenToBrowser(url);
   }
 }
 
@@ -321,6 +349,15 @@ class CloudflareChecks {
           await page.observer.save(controller);
         }
         return outcome;
+      }
+      if (page.controller case final controller?) {
+        try {
+          await page.observer
+              .readChallenge(controller)
+              .timeout(const Duration(seconds: 2));
+        } catch (_) {
+          // What the page showed last still stands.
+        }
       }
       return page.observer.challenge
           ? CloudflareOutcome.needsPerson

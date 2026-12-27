@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/services/http/m_client.dart';
+import 'package:mangayomi/utils/constant.dart';
 
 void main() {
   test('a desktop verification redirect only saves on a source host', () {
@@ -157,5 +158,36 @@ void main() {
 
       expect(request.headers, isEmpty);
     });
+  });
+
+  test('a clearance goes with the user agent it was given to', () {
+    String? sentWith(String cookie) {
+      final request = http.Request('GET', Uri.parse('https://source.example/'))
+        ..headers['User-Agent'] = 'Source browser';
+      applyStoredRequestHeaders(
+        request,
+        cookieHeaders: {HttpHeaders.cookieHeader: cookie},
+        userAgent: 'Checked browser',
+        useDefaultUserAgent: false,
+      );
+      expect(request.headers[HttpHeaders.cookieHeader], cookie);
+      return request.headers[HttpHeaders.userAgentHeader];
+    }
+
+    expect(sentWith('cf_clearance=token'), 'Checked browser');
+    expect(sentWith('session=token'), 'Source browser');
+  });
+
+  test('a site that let the web view in gets its user agent', () async {
+    Future<String?> sentTo(String url) async {
+      final request = await MCookieManager(null)
+          .interceptRequest(request: http.Request('GET', Uri.parse(url)));
+      return request.headers[HttpHeaders.userAgentHeader];
+    }
+
+    MClient.noteOpenToBrowser('https://open.test/search?q=1');
+    expect(await sentTo('https://open.test/other'), defaultUserAgent);
+    expect(await sentTo('https://api.open.test/'), defaultUserAgent);
+    expect(await sentTo('https://elsewhere.test/'), isNull);
   });
 }

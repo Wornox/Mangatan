@@ -173,6 +173,20 @@ class MClient {
     return current;
   }
 
+  /// Hosts that let the web view in since the app started.
+  static final Set<String> _openToBrowser = {};
+
+  /// Notes that [url]'s site let the web view in. Not every such site sets a
+  /// cookie: some challenge the app and never the browser. Requests there
+  /// carry the browser's user agent from then on, as they do with its cookies.
+  static void noteOpenToBrowser(String url) {
+    final host = Uri.tryParse(url)?.host ?? '';
+    if (host.isNotEmpty) _openToBrowser.add(host);
+  }
+
+  static bool isOpenToBrowser(String host) =>
+      _openToBrowser.any((open) => hostsMatch(host, open));
+
   static Map<String, String> getCookiesPref(
     String url, {
     List<MCookie>? cookiesList,
@@ -291,7 +305,8 @@ class MCookieManager extends InterceptorContract {
       userAgent:
           settingsRepository.fieldOrNull((s) => s.userAgentProperty()) ??
           defaultUserAgent,
-      useDefaultUserAgent: useDefaultUserAgent,
+      useDefaultUserAgent:
+          useDefaultUserAgent || MClient.isOpenToBrowser(request.url.host),
     );
     try {
       if (reqcopyWith != null) {
@@ -336,7 +351,8 @@ String normalizeUserAgent(String userAgent) {
 }
 
 /// Applies the configured browser identity as a fallback. Extensions that need
-/// a source-specific user agent keep their explicit header.
+/// a source-specific user agent keep their explicit header, unless a Cloudflare
+/// clearance goes with it (see [applyStoredRequestHeaders]).
 @visibleForTesting
 void applyDefaultUserAgent(BaseRequest request, String? userAgent) {
   if (hasUserAgentHeader(request.headers) || userAgent == null) return;
@@ -361,6 +377,16 @@ void applyStoredRequestHeaders(
   if (cookieHeaders.isNotEmpty &&
       request.headers[HttpHeaders.cookieHeader] == null) {
     request.headers.addAll(cookieHeaders);
+    // Cloudflare accepts a clearance only together with the user agent it was
+    // given to, so a source's own one would make the passed check worthless.
+    if ((cookieHeaders[HttpHeaders.cookieHeader] ?? '').contains(
+          'cf_clearance=',
+        ) &&
+        normalizeUserAgent(userAgent ?? '').isNotEmpty) {
+      request.headers.removeWhere(
+        (key, _) => key.toLowerCase() == HttpHeaders.userAgentHeader,
+      );
+    }
   }
   if (cookieHeaders.isNotEmpty || useDefaultUserAgent) {
     applyDefaultUserAgent(request, userAgent);
@@ -434,6 +460,12 @@ class LoggerInterceptor extends InterceptorContract {
           (cloudflare || response.statusCode == HttpStatus.forbidden) &&
           ChallengeDeferral.note(url, response.statusCode);
       if (listed) _logBlock(response);
+      // 404 is left out: some sites answer a search without results with it.
+      if (!cloudflare &&
+          (response.statusCode == HttpStatus.tooManyRequests ||
+              response.statusCode >= 500)) {
+        ChallengeDeferral.noteError(url, response.statusCode);
+      }
       if (cloudflare && !listed) {
         final scope = Zone.current[_cloudflareAlertScopeKey];
         if (scope is CloudflareAlertScope) {
@@ -465,8 +497,11 @@ void _logBlock(BaseResponse response) {
   AppLogger.log(
     'Blocked by ${response.request?.url.host} (HTTP ${response.statusCode}), '
     'challenge: ${isCloudflare(response)}, clearance sent: $cleared, '
-    'browser user agent: '
-    '${headers[HttpHeaders.userAgentHeader] == browser}',
+    'user agent: ${switch (headers[HttpHeaders.userAgentHeader]) {
+      null => 'none',
+      final sent when sent == browser => 'the browser\'s',
+      _ => 'the source\'s own',
+    }}',
   );
 }
 
