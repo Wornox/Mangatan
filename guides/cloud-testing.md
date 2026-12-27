@@ -16,7 +16,7 @@ personal library, account or address in it**. The app starts empty.
 
 | Field | Meaning |
 | --- | --- |
-| `platform` | `android` or `windows` |
+| `platform` | `android`, `windows`, or `sites` to ask the sites of the recommended manga sources without the app |
 | `steps` | A file in `tool/cloud_try/steps`, without `.txt` |
 | `ref` | Android: the branch or commit to build |
 | `apk-run` | Android: the number of an earlier run, to use its APK again |

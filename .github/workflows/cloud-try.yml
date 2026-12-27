@@ -11,7 +11,7 @@ on:
       platform:
         description: Where to try it
         type: choice
-        options: [android, windows]
+        options: [android, windows, sites]
         default: android
       steps:
         description: File in tool/cloud_try/steps, without .txt
@@ -178,3 +178,17 @@ jobs:
         with:
           name: screenshots
           path: ${{ runner.temp }}/shots
+
+  # Without the app, to compare what it found with the sites themselves.
+  sites:
+    name: Ask the sites directly
+    if: inputs.platform == 'sites'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tool/cloud_try
+      - run: pip install --break-system-packages requests beautifulsoup4
+      - run: python3 tool/cloud_try/sites.py "Solo Leveling" "One Piece" "Naruto" "the"
