@@ -12,6 +12,7 @@ on:
     paths-ignore:
       - "**/*.md"
       - "tool/preview_app/**"
+      - "tool/preview_app_android/**"
 
 permissions:
   contents: read

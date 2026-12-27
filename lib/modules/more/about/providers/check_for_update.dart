@@ -7,6 +7,7 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/services/fetch_sources_list.dart';
 import 'package:mangayomi/services/http/m_client.dart';
+import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -80,7 +81,8 @@ UpdateAsset? pickApk(
 /// `null` otherwise.
 @riverpod
 Future<UpdateInfo?> checkForUpdate(Ref ref) async {
-  if (!ref.read(checkForAppUpdatesProvider)) return null;
+  // Test builds come from Mangatan Builds, not from the releases.
+  if (isPreviewBuild || !ref.read(checkForAppUpdatesProvider)) return null;
   return _getUpdateIfAvailable();
 }
 

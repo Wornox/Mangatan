@@ -4,8 +4,8 @@ name: Preview
 # the public "preview" pre-release, where the Mangatan Builds app
 # (tool/preview_app) lists it with the pull request's "What to test" section.
 #
-# Android is built when something is merged, by "Device builds". A pull request
-# that needs an APK before that can start "Device builds" on its branch.
+# "Android preview" builds an APK of a pull request, only when it is asked for.
+# Every merge builds the real app for both, by "Device builds".
 on:
   pull_request:
     branches:
@@ -15,6 +15,7 @@ on:
       - "docs/**"
       - "test/**"
       - "tool/preview_app/**"
+      - "tool/preview_app_android/**"
 
 permissions:
   contents: read

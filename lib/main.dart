@@ -140,7 +140,7 @@ void main(List<String> args) async {
     WidgetsFlutterBinding.ensureInitialized();
     StartupTrace.mark('bindings');
     _registerBundledLibraryLicenses();
-    if (isPreviewBuild) {
+    if (hasPreviewProfile) {
       // Before anything looks for a folder of the app.
       await PreviewProfile.ofThisUser().open();
       applyPreviewProfile();
@@ -234,7 +234,10 @@ void main(List<String> args) async {
     try {
       isar = await storage.initDB(null, inspector: kDebugMode);
       if (isPreviewBuild) {
-        await cleanPreviewLibrary(isar, PreviewProfile.ofThisUser().library);
+        await cleanPreviewLibrary(
+          isar,
+          hasPreviewProfile ? PreviewProfile.ofThisUser().library : null,
+        );
       }
     } catch (e, st) {
       AppLogger.log('DB init failed: $e\n$st', logLevel: LogLevel.error);

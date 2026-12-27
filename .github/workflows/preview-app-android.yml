@@ -1,0 +1,125 @@
+name: Mangatan Builds for Android
+
+# The Android app that lists the test builds and installs them,
+# tool/preview_app_android. Tried on an emulator, then put on the public
+# "preview" page.
+on:
+  pull_request:
+    branches:
+      - claude/wizardly-darwin-faf2xi
+    paths:
+      - "tool/preview_app_android/**"
+      - "!**/*.md"
+      - ".github/workflows/preview-app-android.yml"
+  push:
+    branches:
+      - claude/wizardly-darwin-faf2xi
+    paths:
+      - "tool/preview_app_android/**"
+      - "!**/*.md"
+      - ".github/workflows/preview-app-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and try the app
+    runs-on: ubuntu-24.04
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      signed: ${{ steps.build.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tool
+
+      - uses: actions/setup-java@v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "9.3.1"
+          # The space for caches is needed for the builds of the app itself.
+          cache-disabled: true
+
+      - name: Build
+        id: build
+        working-directory: tool/preview_app_android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export KEYSTORE="$RUNNER_TEMP/signing.keystore"
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            # Good enough to try it here, but not to publish it.
+            export KEYSTORE_PASSWORD=temporary
+            keytool -genkeypair -keystore "$KEYSTORE" -alias mangatan \
+              -keyalg RSA -validity 10 -dname "CN=Mangatan" \
+              -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD"
+          fi
+          gradle --no-daemon assembleRelease
+          rm "$KEYSTORE"
+          mv build/outputs/apk/release/*-release.apk "$RUNNER_TEMP/MangatanBuilds.apk"
+
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Get what the try needs to shrink screenshots
+        run: pip install --break-system-packages pillow
+
+      - name: Try it with real builds
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 6G
+          disable-animations: true
+          script: python3 tool/preview_app_android/try.py "$RUNNER_TEMP/MangatanBuilds.apk" "$RUNNER_TEMP/shots"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-screenshots
+          path: ${{ runner.temp }}/shots
+
+      - uses: actions/upload-artifact@v7
+        id: upload
+        with:
+          path: ${{ runner.temp }}/MangatanBuilds.apk
+          archive: false
+          if-no-files-found: error
+
+  publish:
+    name: Publish the app
+    needs: build
+    if: >-
+      needs.build.outputs.signed == 'true' &&
+      (github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    # Only this job may write, and it runs no code of the repository.
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+        run: |
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > MangatanBuilds.apk
+          gh release upload preview MangatanBuilds.apk --clobber
