@@ -3074,6 +3074,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get error_no_pages_available => 'エラー：利用可能なページがありません';
 
   @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
+
+  @override
   String get app_ui_scale => 'インターフェーススケール';
 
   @override

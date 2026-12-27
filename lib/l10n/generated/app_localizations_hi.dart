@@ -3151,6 +3151,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get error_no_pages_available => 'त्रुटि: कोई पन्ने उपलब्ध नहीं हैं';
 
   @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
+
+  @override
   String get app_ui_scale => 'इंटरफ़ेस स्केल';
 
   @override

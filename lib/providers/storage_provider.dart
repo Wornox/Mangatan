@@ -63,6 +63,11 @@ class StorageProvider {
   static const _defaultDirectoryName = 'Mangatan';
   static const _legacyDirectoryName = 'Mangayomi';
 
+  /// A test build is installed next to the real app and must not share its
+  /// folder.
+  static String get _androidDirectory =>
+      isPreviewBuild ? androidPreviewFolder : "/storage/emulated/0/Mangayomi/";
+
   static final StorageProvider _instance = StorageProvider._internal();
   StorageProvider._internal() {
     // Compiles to nothing outside a benchmark harness build.
@@ -105,7 +110,7 @@ class StorageProvider {
   Future<Directory?> getDefaultDirectory() async {
     Directory? directory;
     if (Platform.isAndroid) {
-      directory = Directory("/storage/emulated/0/Mangayomi/");
+      directory = Directory(_androidDirectory);
     } else {
       final dir = await _documentsDirectory();
       // The iOS documents directory is already app-specific, so appending an
@@ -195,9 +200,7 @@ class StorageProvider {
       }
     }
     if (Platform.isAndroid) {
-      directory = Directory(
-        dPath.isEmpty ? "/storage/emulated/0/Mangayomi/" : "$dPath/",
-      );
+      directory = Directory(dPath.isEmpty ? _androidDirectory : "$dPath/");
     } else {
       final dir = await _documentsDirectory();
       final p = dPath.isEmpty ? dir.path : dPath;
@@ -333,7 +336,9 @@ class StorageProvider {
   Future<Directory?> getGalleryDirectory() async {
     String gPath;
     if (Platform.isAndroid) {
-      gPath = "/storage/emulated/0/Pictures/Mangayomi/";
+      gPath = isPreviewBuild
+          ? "/storage/emulated/0/Pictures/MangatanPreview/"
+          : "/storage/emulated/0/Pictures/Mangayomi/";
     } else {
       gPath = path.join((await getDirectory())!.path, 'Pictures');
     }

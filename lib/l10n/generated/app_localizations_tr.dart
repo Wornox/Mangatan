@@ -3161,6 +3161,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get error_no_pages_available => 'Hata: kullanılabilir sayfa yok';
 
   @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
+
+  @override
   String get app_ui_scale => 'Arayüz ölçeği';
 
   @override

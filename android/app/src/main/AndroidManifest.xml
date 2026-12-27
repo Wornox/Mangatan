@@ -22,9 +22,9 @@
         android:required="false" />
 
    <application
-        android:label="Mangatan Sync"
+        android:label="${appLabel}"
         android:name="${applicationName}"
-        android:icon="@mipmap/launcher_icon"
+        android:icon="${appIcon}"
         android:banner="@drawable/tv_banner"
         android:usesCleartextTraffic="true">
         <activity
@@ -68,19 +68,21 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="mangayomi" android:host="add-repo" />
+                <data android:scheme="${linkScheme}" android:host="add-repo" />
             </intent-filter>
             <intent-filter android:label="Add custom button">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="mangayomi" android:host="add-button" />
+                <data android:scheme="${linkScheme}" android:host="add-button" />
             </intent-filter>
         </activity>
         <activity
             android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
             android:exported="true">
-            <intent-filter android:label="flutter_web_auth_2">
+            <!-- Trackers send every login back to this scheme, so Android asks
+                 which app to use when more than one is installed. -->
+            <intent-filter android:label="${appLabel}">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />

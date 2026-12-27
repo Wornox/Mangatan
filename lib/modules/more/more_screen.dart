@@ -58,7 +58,7 @@ class MoreScreenState extends ConsumerState<MoreScreen> {
               ),
             ),
             const Divider(height: 1),
-            if (isPreviewBuild) ...[
+            if (hasPreviewProfile) ...[
               ListTileWidget(
                 onTap: () => showCopyLibraryDialog(context),
                 icon: Symbols.content_copy_rounded,

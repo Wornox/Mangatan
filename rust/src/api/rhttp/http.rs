@@ -4,7 +4,9 @@ use reqwest::header::{HeaderName, HeaderValue};
 use reqwest::{Method, Response, Url, Version};
 use std::collections::HashMap;
 use std::error::Error;
+use std::io::ErrorKind;
 use std::str::FromStr;
+use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::api::rhttp::client::{ClientSettings, RequestClient};
@@ -206,6 +208,75 @@ async fn make_http_request_receive_stream_inner(
     Ok(())
 }
 
+/// Waits before each repeat of a request that the server dropped unanswered.
+/// The first repeat covers a reused connection that had gone stale, so it does
+/// not wait; the second gives a server that is shedding load a moment.
+const DROPPED_REQUEST_RETRY_DELAYS: [Duration; 2] = [Duration::ZERO, Duration::from_millis(1000)];
+
+/// Sends [request], repeating it on a new connection when the server closed
+/// the connection without answering.
+///
+/// A server may close a kept-alive connection at any moment, also while the
+/// next request is on its way. The request then fails although nothing is
+/// wrong with the site. HTTP leaves the repeat to the client (RFC 9112, 9.3.1),
+/// and only for methods that are safe to send twice.
+async fn execute_with_retry(
+    client: &RequestClient,
+    request: reqwest::Request,
+) -> Result<Response, reqwest::Error> {
+    let repeatable = matches!(
+        *request.method(),
+        Method::GET | Method::HEAD | Method::OPTIONS
+    );
+    let spare = if repeatable {
+        request.try_clone()
+    } else {
+        None
+    };
+
+    let mut result = client.client.execute(request).await;
+    let Some(spare) = spare else { return result };
+
+    for delay in DROPPED_REQUEST_RETRY_DELAYS {
+        match &result {
+            Err(e) if is_dropped_connection(e) => {}
+            _ => return result,
+        }
+        tokio::time::sleep(delay).await;
+        let Some(repeat) = spare.try_clone() else {
+            return result;
+        };
+        result = client.fresh_client.execute(repeat).await;
+    }
+    result
+}
+
+/// Whether the connection was made but ended before a response arrived.
+fn is_dropped_connection(error: &reqwest::Error) -> bool {
+    if error.is_connect() || error.is_timeout() {
+        return false;
+    }
+    let mut source = error.source();
+    while let Some(cause) = source {
+        if let Some(e) = cause.downcast_ref::<hyper::Error>() {
+            if e.is_incomplete_message() {
+                return true;
+            }
+        }
+        if let Some(e) = cause.downcast_ref::<std::io::Error>() {
+            return matches!(
+                e.kind(),
+                ErrorKind::UnexpectedEof
+                    | ErrorKind::ConnectionReset
+                    | ErrorKind::ConnectionAborted
+                    | ErrorKind::BrokenPipe
+            );
+        }
+        source = cause.source();
+    }
+    false
+}
+
 /// This function is used to make an HTTP request without any response handling.
 async fn make_http_request_helper(
     client: Option<RustAutoOpaque<RequestClient>>,
@@ -271,7 +342,7 @@ async fn make_http_request_helper(
             .map_err(|e| RhttpError::RhttpUnknownError(e.to_string()))?
     };
 
-    let response = client.client.execute(request).await.map_err(|e| {
+    let response = execute_with_retry(&client, request).await.map_err(|e| {
         if e.is_redirect() {
             RhttpError::RhttpRedirectError
         } else if e.is_timeout() {
@@ -289,6 +360,11 @@ async fn make_http_request_helper(
                 RhttpError::RhttpInvalidCertificateError(format!("{:?}", inner.unwrap()))
             } else if e.is_connect() {
                 RhttpError::RhttpConnectionError(format!("{:?}", inner.unwrap()))
+            } else if is_dropped_connection(&e) {
+                RhttpError::RhttpUnknownError(format!(
+                    "The site closed the connection without answering. {:?}",
+                    inner.unwrap()
+                ))
             } else {
                 RhttpError::RhttpUnknownError(match inner {
                     Some(inner) => format!("{inner:?}"),
@@ -339,4 +415,163 @@ fn header_to_vec(headers: &reqwest::header::HeaderMap) -> Vec<(String, String)> 
 
 pub fn cancel_request(token: &CancellationToken) {
     token.cancel();
+}
+
+#[cfg(test)]
+mod dropped_connection_tests {
+    use super::*;
+    use crate::api::rhttp::client::TlsSettings;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+    use tokio::net::TcpListener;
+    use tokio_rustls::TlsAcceptor;
+
+    /// Answers `answers(connection number)` requests on each connection, then
+    /// reads one more and closes without a word.
+    async fn serve(
+        mut stream: impl AsyncRead + AsyncWrite + Unpin,
+        answers: usize,
+        seen: Arc<AtomicUsize>,
+    ) {
+        let mut buffer = [0u8; 4096];
+        for _ in 0..answers {
+            if stream.read(&mut buffer).await.unwrap_or(0) == 0 {
+                return;
+            }
+            seen.fetch_add(1, Ordering::SeqCst);
+            let _ = stream
+                .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok")
+                .await;
+            let _ = stream.flush().await;
+        }
+        if stream.read(&mut buffer).await.unwrap_or(0) > 0 {
+            seen.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    struct TestServer {
+        url: String,
+        seen: Arc<AtomicUsize>,
+    }
+
+    async fn server(tls: bool, answers: fn(usize) -> usize) -> TestServer {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let scheme = if tls { "https" } else { "http" };
+        let url = format!("{scheme}://{}/", listener.local_addr().unwrap());
+        let seen = Arc::new(AtomicUsize::new(0));
+        let acceptor = tls.then(|| {
+            let cert = rcgen::generate_simple_self_signed(["127.0.0.1".to_owned()]).unwrap();
+            let key =
+                rustls::pki_types::PrivateKeyDer::Pkcs8(cert.signing_key.serialize_der().into());
+            let config = rustls::ServerConfig::builder_with_provider(Arc::new(
+                rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert.cert.der().clone()], key)
+            .unwrap();
+            TlsAcceptor::from(Arc::new(config))
+        });
+        let counter = seen.clone();
+        tokio::spawn(async move {
+            for number in 0.. {
+                let (stream, _) = listener.accept().await.unwrap();
+                let (acceptor, seen) = (acceptor.clone(), counter.clone());
+                tokio::spawn(async move {
+                    match acceptor {
+                        // Dropping the stream sends no TLS close_notify.
+                        Some(tls) => {
+                            if let Ok(stream) = tls.accept(stream).await {
+                                serve(stream, answers(number), seen).await
+                            }
+                        }
+                        None => serve(stream, answers(number), seen).await,
+                    }
+                });
+            }
+        });
+        TestServer { url, seen }
+    }
+
+    /// As the app makes it for extensions, which accept any certificate.
+    fn client() -> RequestClient {
+        RequestClient::new(ClientSettings {
+            throw_on_status_code: false,
+            tls_settings: Some(TlsSettings {
+                trust_root_certificates: true,
+                trusted_root_certificates: vec![],
+                verify_certificates: false,
+                client_certificate: None,
+                min_tls_version: None,
+                max_tls_version: None,
+            }),
+            ..Default::default()
+        })
+        .unwrap()
+    }
+
+    async fn send(client: &RequestClient, method: Method, url: &str) -> Result<String, String> {
+        let request = client.client.request(method, url).build().unwrap();
+        match execute_with_retry(client, request).await {
+            Ok(response) => Ok(response.text().await.unwrap()),
+            Err(e) => Err(format!("{:?}", e.source().unwrap())),
+        }
+    }
+
+    #[tokio::test]
+    async fn without_a_repeat_a_dropped_connection_fails_the_request() {
+        for (tls, expected) in [(false, "IncompleteMessage"), (true, "close_notify")] {
+            let server = server(tls, |_| 1).await;
+            let client = client().client;
+            client
+                .get(&server.url)
+                .send()
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap();
+            let error = client.get(&server.url).send().await.unwrap_err();
+            let shown = format!("{:?}", error.source().unwrap());
+            assert!(shown.contains(expected), "{shown}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_page_loads_when_the_reused_connection_was_dropped() {
+        for tls in [false, true] {
+            let server = server(tls, |_| 1).await;
+            let client = client();
+            for _ in 0..4 {
+                assert_eq!(send(&client, Method::GET, &server.url).await.unwrap(), "ok");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_site_that_refuses_twice_gets_a_third_try() {
+        let server = server(false, |number| if number < 2 { 0 } else { 1 }).await;
+        assert_eq!(
+            send(&client(), Method::GET, &server.url).await.unwrap(),
+            "ok"
+        );
+        assert_eq!(server.seen.load(Ordering::SeqCst), 3);
+    }
+
+    #[tokio::test]
+    async fn a_site_that_never_answers_still_fails() {
+        let server = server(false, |_| 0).await;
+        let error = send(&client(), Method::GET, &server.url).await.unwrap_err();
+        assert!(error.contains("IncompleteMessage"), "{error}");
+        assert_eq!(server.seen.load(Ordering::SeqCst), 3);
+    }
+
+    #[tokio::test]
+    async fn a_post_is_never_sent_twice() {
+        let server = server(false, |_| 0).await;
+        assert!(send(&client(), Method::POST, &server.url).await.is_err());
+        assert_eq!(server.seen.load(Ordering::SeqCst), 1);
+    }
 }

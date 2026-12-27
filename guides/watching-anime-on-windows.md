@@ -25,7 +25,7 @@ press a key in the player, it leaves every jump to you, so you can still go
 back to the start.
 
 When this happens, the app writes the reason to its log. To send it, open
-**More > About > Share app logs** before you close the app.
+**More > About > Share logs** before you close the app.
 
 ## Video decoding on Windows
 

@@ -698,7 +698,7 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
         icon: const Icon(Icons.settings_backup_restore, size: 20),
         label: Text(l10n.onboarding_restore),
       ),
-      if (isPreviewBuild) ...[
+      if (hasPreviewProfile) ...[
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () => showCopyLibraryDialog(context),

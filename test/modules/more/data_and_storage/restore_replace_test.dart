@@ -36,6 +36,7 @@ import 'package:mangayomi/modules/more/data_and_storage/providers/proto/BackupSo
 import 'package:mangayomi/modules/more/data_and_storage/providers/restore.dart';
 import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/router/router.dart';
+import 'package:mangayomi/services/preview_profile.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
@@ -74,11 +75,7 @@ Future<void> _restore(WidgetRef ref, String path, BuildContext ctx) async {
   final restore = doRestoreProvider(path: path, context: ctx, merge: false);
   // The error reaches the caller through the future below; a listener
   // without onError would also report it as uncaught.
-  final subscription = ref.listenManual(
-    restore,
-    (_, _) {},
-    onError: (_, _) {},
-  );
+  final subscription = ref.listenManual(restore, (_, _) {}, onError: (_, _) {});
   try {
     await ref.read(restore.future);
   } finally {
@@ -310,6 +307,46 @@ void main() {
     });
 
     expect(_library(), ['New']);
+  });
+
+  testWidgets('a test build takes no logins or folders from a backup', (
+    tester,
+  ) async {
+    debugIsPreviewBuild = true;
+    addTearDown(() => debugIsPreviewBuild = null);
+    final (ctx, ref) = await _pumpShell(tester);
+
+    await tester.runAsync(() async {
+      await isar.writeTxn(() async {
+        await isar.mangas.clear();
+        await isar.mangas.put(_manga('New'));
+        await isar.trackPreferences.put(
+          TrackPreference(syncId: 1, username: 'me', oAuth: 'secret'),
+        );
+        await isar.settings.put(
+          Settings()
+            ..downloadLocation = '/real/downloads'
+            ..autoBackupLocation = '/real/backups',
+        );
+      });
+      final path = await writeMangayomiBackupZip(
+        list: const [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        directory: directory.path,
+        encrypt: false,
+      );
+      await isar.writeTxn(() async {
+        await isar.trackPreferences.clear();
+        await isar.settings.put(Settings());
+      });
+
+      await _restore(ref, path, ctx);
+    });
+
+    expect(_library(), ['New']);
+    expect(isar.trackPreferences.countSync(), 0);
+    final settings = isar.settings.getSync(227)!;
+    expect(settings.downloadLocation, isEmpty);
+    expect(settings.autoBackupLocation ?? '', isEmpty);
   });
 
   testWidgets('replace with a Mihon backup swaps the library', (tester) async {

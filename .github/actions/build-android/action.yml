@@ -23,6 +23,13 @@ inputs:
     required: false
     default: "false"
 
+  preview:
+    description: >-
+      "true" makes a test build that installs next to the real app, with a
+      library of its own (lib/services/preview_profile.dart).
+    required: false
+    default: "false"
+
 outputs:
   apk:
     description: Path of the built APK.
@@ -78,6 +85,20 @@ runs:
       shell: bash
       run: find rust third_party/hoshidicts third_party/libarchive -exec touch -h -d 2020-01-01 {} +
 
+    # After a partial hit cargo runs this crate's build script again, on top of
+    # the CMake folders it left. CMake finds them made with another compiler
+    # path, starts over without the options it was given, and fails. Only this
+    # crate's output goes; the compiled dependencies stay.
+    - name: Drop the old native build of this crate
+      if: steps.rust-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        if [[ -d build/rust_lib_mangayomi/build ]]; then
+          find build/rust_lib_mangayomi/build -mindepth 1 -type d \
+            \( -name 'rust_lib_mangayomi-*' -o -path '*/build/rust_lib_mangayomi' \) \
+            -prune -print -exec rm -rf {} +
+        fi
+
     - name: Install dependencies
       shell: bash
       run: flutter pub get
@@ -112,7 +133,24 @@ runs:
 
     - name: Build release APK
       shell: bash
-      run: flutter build apk --release --target-platform android-arm64 --no-pub
+      env:
+        PREVIEW: ${{ inputs.preview }}
+      run: |
+        flutter build apk --release --target-platform android-arm64 --no-pub \
+          --dart-define="MANGATAN_PREVIEW=$PREVIEW"
+
+    - name: Check which app it installs as
+      shell: bash
+      env:
+        PREVIEW: ${{ inputs.preview }}
+      run: |
+        expected=com.wornox.mangatan
+        if [[ "$PREVIEW" == true ]]; then expected+=.preview; fi
+        aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
+        "$aapt" dump badging build/app/outputs/flutter-apk/app-release.apk \
+          | grep -E "^(package|application):" | tee badging.txt
+        grep -q "^package: name='$expected' " badging.txt
+        rm badging.txt
 
     - name: Check that the native library can load on a device
       shell: bash

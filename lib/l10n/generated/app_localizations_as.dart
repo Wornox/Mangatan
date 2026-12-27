@@ -3151,6 +3151,9 @@ class AppLocalizationsAs extends AppLocalizations {
   String get error_no_pages_available => 'ত্ৰুটি: কোনো পৃষ্ঠা উপলব্ধ নাই';
 
   @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
+
+  @override
   String get app_ui_scale => 'ইন্টারফেস স্কেল';
 
   @override

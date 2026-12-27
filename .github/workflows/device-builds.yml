@@ -12,6 +12,7 @@ on:
     paths-ignore:
       - "**/*.md"
       - "tool/preview_app/**"
+      - "tool/preview_app_android/**"
 
 permissions:
   contents: read
@@ -38,7 +39,8 @@ jobs:
         with:
           keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          save-caches: true
+          # A branch started by hand must not push out the shared caches.
+          save-caches: ${{ github.event_name == 'push' }}
 
       - uses: actions/upload-artifact@v7
         id: upload
@@ -61,7 +63,8 @@ jobs:
       - uses: ./.github/actions/build-windows
         id: build
         with:
-          save-caches: true
+          # A branch started by hand must not push out the shared caches.
+          save-caches: ${{ github.event_name == 'push' }}
 
       - uses: actions/upload-artifact@v7
         id: upload

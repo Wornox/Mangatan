@@ -3184,6 +3184,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get error_no_pages_available => 'Errore: nessuna pagina disponibile';
 
   @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
+
+  @override
   String get app_ui_scale => 'Scala interfaccia';
 
   @override

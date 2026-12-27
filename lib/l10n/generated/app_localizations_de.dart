@@ -3175,6 +3175,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get error_no_pages_available => 'Fehler: keine Seiten verfügbar';
 
   @override
+  String get error_chapter_removed => 'The site no longer has this chapter';
+
+  @override
   String get app_ui_scale => 'Schnittstellenskalierung';
 
   @override

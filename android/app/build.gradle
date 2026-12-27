@@ -28,6 +28,13 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+// Flutter hands over every --dart-define in base64. This one makes a test build
+// that installs next to the real app; lib/services/preview_profile.dart reads
+// the same flag, so the app and its package always agree.
+def isPreview = (project.findProperty('dart-defines') ?: '').tokenize(',')
+    .collect { new String(it.decodeBase64(), 'UTF-8') }
+    .contains('MANGATAN_PREVIEW=true')
+
 android {
     namespace "com.kodjodevf.mangayomi"
     compileSdkVersion 36
@@ -44,18 +51,27 @@ android {
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
+        if (isPreview) main.res.srcDirs += 'src/preview/res'
     }
 
     defaultConfig {
         
         // This fork's own ID, so it installs next to Mangayomi.
-        applicationId "com.wornox.mangatan"
+        applicationId isPreview ? "com.wornox.mangatan.preview" : "com.wornox.mangatan"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
         minSdkVersion flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
+        // Android refuses to go back to a lower number, and test builds are
+        // tried in any order.
+        versionCode = isPreview ? 1 : flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders += [
+            appLabel: isPreview ? "Preview ${flutter.versionCode}" : "Mangatan Sync",
+            appIcon: isPreview ? "@mipmap/preview_icon" : "@mipmap/launcher_icon",
+            // "Add repository" links keep opening the real app.
+            linkScheme: isPreview ? "mangatan-preview" : "mangayomi",
+        ]
     }
 
     packagingOptions {
