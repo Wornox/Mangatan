@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/services/app_log_export.dart';
 import 'package:mangayomi/services/crash_report.dart';
@@ -196,4 +198,44 @@ ChapterRecognition: no number detected in "private" (manga: "private")
       expect(text, contains('ChapterRecognition: no number detected'));
     },
   );
+
+  test('saves the export where the reader chooses, or nowhere', () async {
+    final picker = _FakePicker();
+    final previous = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = previous);
+    await saved.writeAsString('the log');
+
+    picker.target = p.join(root.path, 'my logs é.txt');
+    expect(await saveAppLogExport(saved), picker.target);
+    expect(picker.offeredName, 'logs.txt');
+    expect(File(picker.target!).readAsStringSync(), 'the log');
+
+    picker.target = null;
+    expect(await saveAppLogExport(saved), isNull);
+  });
+}
+
+class _FakePicker extends FilePickerPlatform {
+  String? target;
+  String? offeredName;
+
+  @override
+  Future<Uri?> saveFile({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+    String? dialogTitle,
+    String? initialDirectory,
+    Function(FilePickerStatus)? onFileSaving,
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    offeredName = fileName;
+    final path = target;
+    if (path == null) return null;
+    await File(path).writeAsBytes(bytes);
+    return Uri.file(path);
+  }
 }

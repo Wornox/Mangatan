@@ -771,6 +771,11 @@ class AppLocalizationsFa extends AppLocalizations {
       'اشتراک‌گذاری گزارش‌ها ممکن نشد. دوباره تلاش کنید.';
 
   @override
+  String logs_saved(String path) {
+    return 'Logs saved to $path';
+  }
+
+  @override
   String get failed => 'ناموفق بود!';
 
   @override

@@ -778,6 +778,11 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível partilhar os registos. Tente novamente.';
 
   @override
+  String logs_saved(String path) {
+    return 'Logs saved to $path';
+  }
+
+  @override
   String get failed => 'Falhou!';
 
   @override

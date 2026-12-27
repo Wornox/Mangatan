@@ -15,7 +15,8 @@
 
 - **About > Error reports** keeps errors the app caught, with a likely cause.
   Copy one.
-- **About > Share logs** sends recent activity, version and device details.
+- **About > Share logs** sends recent activity, version and device details. On
+  Windows it asks where to save them as a text file, which you can then attach.
   Turn on **Save logs across restarts** first for a crash.
 - Note the build number, the device and the steps that lead to the problem.
   Check logs for private information before posting them anywhere public.

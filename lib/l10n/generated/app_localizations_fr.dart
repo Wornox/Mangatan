@@ -782,6 +782,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de partager les journaux. Réessayez.';
 
   @override
+  String logs_saved(String path) {
+    return 'Logs saved to $path';
+  }
+
+  @override
   String get failed => 'Échoué !';
 
   @override

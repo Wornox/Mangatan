@@ -784,6 +784,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّرت مشاركة السجلات. يُرجى إعادة المحاولة.';
 
   @override
+  String logs_saved(String path) {
+    return 'Logs saved to $path';
+  }
+
+  @override
   String get failed => 'فشل!';
 
   @override

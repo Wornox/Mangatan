@@ -748,6 +748,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get share_logs_failed => '无法分享日志，请重试。';
 
   @override
+  String logs_saved(String path) {
+    return 'Logs saved to $path';
+  }
+
+  @override
   String get failed => '失败！';
 
   @override

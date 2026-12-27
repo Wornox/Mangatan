@@ -379,6 +379,14 @@
   "share_app_logs": "Share logs",
   "share_app_logs_subtitle": "Includes recent activity, errors, app version and device details.",
   "share_logs_failed": "Couldn’t share logs. Please try again.",
+  "logs_saved": "Logs saved to {path}",
+  "@logs_saved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "failed": "Failed!",
   "n_days_ago": "{days} days ago",
   "today": "Today",

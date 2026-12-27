@@ -776,6 +776,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Protokolle konnten nicht geteilt werden. Bitte erneut versuchen.';
 
   @override
+  String logs_saved(String path) {
+    return 'Logs saved to $path';
+  }
+
+  @override
   String get failed => 'Fehlgeschlagen!';
 
   @override

@@ -1419,6 +1419,12 @@ abstract class AppLocalizations {
   /// **'Couldn’t share logs. Please try again.'**
   String get share_logs_failed;
 
+  /// No description provided for @logs_saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs saved to {path}'**
+  String logs_saved(String path);
+
   /// No description provided for @failed.
   ///
   /// In en, this message translates to:

@@ -771,6 +771,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get share_logs_failed => 'แชร์บันทึกไม่ได้ โปรดลองอีกครั้ง';
 
   @override
+  String logs_saved(String path) {
+    return 'Logs saved to $path';
+  }
+
+  @override
   String get failed => 'ล้มเหลว!';
 
   @override

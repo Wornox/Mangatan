@@ -788,6 +788,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось поделиться журналами. Повторите попытку.';
 
   @override
+  String logs_saved(String path) {
+    return 'Logs saved to $path';
+  }
+
+  @override
   String get failed => 'Не удалось!';
 
   @override

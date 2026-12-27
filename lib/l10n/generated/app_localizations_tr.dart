@@ -770,6 +770,11 @@ class AppLocalizationsTr extends AppLocalizations {
       'Günlükler paylaşılamadı. Lütfen tekrar deneyin.';
 
   @override
+  String logs_saved(String path) {
+    return 'Logs saved to $path';
+  }
+
+  @override
   String get failed => 'Başarısız!';
 
   @override
