@@ -44,6 +44,7 @@ is also seen as one line, joined with ` / `.
 | `tapat 50 80` | Taps at 50 % of the width and 80 % of the height |
 | `wait Library` | Waits up to two minutes for it |
 | `scroll`, `scroll up` | Scrolls once |
+| `readall results` | Screenshots from here to the bottom of the page |
 | `scrollto About` | Scrolls until it is on the screen |
 | `install MangaDex` | Presses Install in that row of the extension list |
 | `type One Piece`, `enter`, `back` | Keys |

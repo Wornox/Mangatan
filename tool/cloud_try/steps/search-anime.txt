@@ -1,21 +1,41 @@
-# Searches all anime sources at once.
+# Searches all anime sources at once for popular titles.
 include anime-sources
 tap Global search
-
 pause 2
 type Frieren
 network start
 enter
-film 40 frieren
+film 30 frieren
 pause 30
 network stop
-shot frieren-results
-scrollto .* sources? blocked the request
-shot frieren-blocked
-scrollto .* sources? with no results
-tap .* sources? with no results
+applog Cloudflare check|Search on
+readall frieren-results
+tap? .* sources? with no results.*
+pause 2
+readall frieren-nothing
+tap Clear text
 pause 1
-shot frieren-nothing
-scroll
-shot frieren-nothing-2
-applog Cloudflare check|after its check|HTTP 403
+type Demon Slayer
+network start
+enter
+film 30 demon-slayer
+pause 30
+network stop
+applog Cloudflare check|Search on
+readall demon-slayer-results
+tap? .* sources? with no results.*
+pause 2
+readall demon-slayer-nothing
+tap Clear text
+pause 1
+type One Piece
+network start
+enter
+film 30 one-piece
+pause 30
+network stop
+applog Cloudflare check|Search on
+readall one-piece-results
+tap? .* sources? with no results.*
+pause 2
+readall one-piece-nothing

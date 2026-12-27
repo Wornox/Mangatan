@@ -1,21 +1,41 @@
-# Searches all manga sources at once.
+# Searches all manga sources at once for popular titles.
 include manga-sources
 tap Global search
-
 pause 2
 type One Piece
 network start
 enter
-film 40 one-piece
+film 30 one-piece
 pause 30
 network stop
-shot one-piece-results
-scrollto .* sources? blocked the request
-shot one-piece-blocked
-scrollto .* sources? with no results
-tap .* sources? with no results
+applog Cloudflare check|Search on
+readall one-piece-results
+tap? .* sources? with no results.*
+pause 2
+readall one-piece-nothing
+tap Clear text
 pause 1
-shot one-piece-nothing
-scroll
-shot one-piece-nothing-2
-applog Cloudflare check|after its check|HTTP 403
+type Naruto
+network start
+enter
+film 30 naruto
+pause 30
+network stop
+applog Cloudflare check|Search on
+readall naruto-results
+tap? .* sources? with no results.*
+pause 2
+readall naruto-nothing
+tap Clear text
+pause 1
+type Solo Leveling
+network start
+enter
+film 30 solo-leveling
+pause 30
+network stop
+applog Cloudflare check|Search on
+readall solo-leveling-results
+tap? .* sources? with no results.*
+pause 2
+readall solo-leveling-nothing

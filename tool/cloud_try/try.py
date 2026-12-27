@@ -299,6 +299,17 @@ class Walk:
             if not button or abs(button[1] - y) > 120:
                 raise Failed(f"{rest!r} has no Install button")
             self.device.tap(*button)
+        elif verb == "readall":
+            before = None
+            for _ in range(40):
+                texts = self.device.texts()
+                if texts == before:
+                    break
+                before = texts
+                self.shot(rest)
+                self.scroll()
+                self.scroll()
+                time.sleep(1)
         elif verb == "scrollto":
             self.scroll_to(rest)
         elif verb == "film":
