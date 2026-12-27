@@ -52,7 +52,9 @@ install from a repository you choose.
 
 1. Open **Settings > Browse**.
 2. Open **Manage Manga Repo URLs** (or Anime, or Novel), press **+** and
-   paste the repository's address. It ends in `.json` or `.pb`.
+   paste the repository's address. It ends in `.json` or `.pb`. Or press
+   **+ Add recommended**: see
+   [Recommended repositories](recommended-repositories.md).
 3. Open **Browse > Extensions** and install what you want.
 4. The source now shows under **Browse > Sources**. Pin the ones you use.
 

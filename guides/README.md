@@ -6,6 +6,7 @@ English ones.
 | Guide | What it covers |
 | --- | --- |
 | [Getting started](getting-started.md) | Installing a build, first run, adding repositories and extensions |
+| [Recommended repositories](recommended-repositories.md) | Adding the known working repositories with one button, keeping the list current |
 | [Try a test build](try-a-test-build.md) | The Mangatan Builds apps for Windows and Android |
 | [The preview's library](preview-library.md) | What a preview keeps apart, getting your library into it |
 | [Library and title pages](library.md) | Library, categories, filters, chapter lists, tracking button, updates, history, migration |

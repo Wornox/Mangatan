@@ -809,6 +809,24 @@
   "sources_cleared": "Sources cleared!!!",
   "repo_added": "Source repository added!",
   "repo_already_exists": "Repository already exists!",
+  "add_recommended_repos": "Add recommended",
+  "recommended_repos_added": "Added: {names}",
+  "@recommended_repos_added": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "recommended_repos_failed": "Could not be read, try again later: {names}",
+  "@recommended_repos_failed": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "recommended_repos_none_new": "All recommended repositories are already added.",
   "add_repo": "Add Repository?",
   "add_repo_sources_to_add": "Extension lists that will be added:",
   "add_repo_warning": "Extensions from these repositories run inside the app. Only add repositories you trust.",

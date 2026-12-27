@@ -2074,6 +2074,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get repo_already_exists => '저장소가 이미 존재합니다!';
 
   @override
+  String get add_recommended_repos => 'Add recommended';
+
+  @override
+  String recommended_repos_added(String names) {
+    return 'Added: $names';
+  }
+
+  @override
+  String recommended_repos_failed(String names) {
+    return 'Could not be read, try again later: $names';
+  }
+
+  @override
+  String get recommended_repos_none_new =>
+      'All recommended repositories are already added.';
+
+  @override
   String get add_repo => '저장소를 추가하시겠습니까?';
 
   @override
