@@ -187,6 +187,42 @@ class MClient {
   static bool isOpenToBrowser(String host) =>
       _openToBrowser.any((open) => hostsMatch(host, open));
 
+  /// Hosts whose site moved, to the host it sent the web view to.
+  static final Map<String, String> _movedHosts = {};
+
+  /// The page [asked] ended on when its site only moved to another host:
+  /// [shown] is the same page there. Null when it is another page, such as a
+  /// login or an advertisement.
+  static Uri? movedPage(String asked, String? shown) {
+    final from = Uri.tryParse(asked);
+    final to = Uri.tryParse(shown ?? '');
+    if (from == null ||
+        to == null ||
+        from.host.isEmpty ||
+        to.host.isEmpty ||
+        from.host == to.host ||
+        to.scheme != 'https' ||
+        to.hasPort ||
+        to.userInfo.isNotEmpty) {
+      return null;
+    }
+    String page(Uri uri) => [
+      ...uri.pathSegments.where((segment) => segment.isNotEmpty),
+      Uri.decodeQueryComponent(uri.query),
+    ].join('/');
+    return page(from) == page(to) ? to : null;
+  }
+
+  /// Sends later requests for [from] straight to [to]. A redirect loses the
+  /// cookies on the way, so a check passed at the new host did not count.
+  static void noteMoved(String from, String to) {
+    _movedHosts
+      ..remove(to)
+      ..[from] = to;
+  }
+
+  static String currentHost(String host) => _movedHosts[host] ?? host;
+
   static Map<String, String> getCookiesPref(
     String url, {
     List<MCookie>? cookiesList,
@@ -291,6 +327,7 @@ class MCookieManager extends InterceptorContract {
 
   @override
   Future<BaseRequest> interceptRequest({required BaseRequest request}) async {
+    request = followMove(request);
     // Two fields, not the whole settings row: it holds lists that grow with
     // the library, and this runs for every request.
     final cookie = MClient.getCookiesPref(
@@ -333,6 +370,25 @@ class MCookieManager extends InterceptorContract {
   }) async {
     return response;
   }
+}
+
+/// [request] at the host its site moved to, if it did. One that carries
+/// credentials of its own stays: they were meant for the old host.
+@visibleForTesting
+BaseRequest followMove(BaseRequest request) {
+  final host = MClient.currentHost(request.url.host);
+  if (host == request.url.host) return request;
+  const own = {
+    HttpHeaders.authorizationHeader,
+    HttpHeaders.cookieHeader,
+    HttpHeaders.hostHeader,
+  };
+  if (request.headers.keys.any((key) => own.contains(key.toLowerCase()))) {
+    return request;
+  }
+  return request.copyWith(
+    url: request.url.replace(scheme: 'https', host: host),
+  );
 }
 
 /// Linux WebViews can persist `navigator.userAgent` as a JSON string, including

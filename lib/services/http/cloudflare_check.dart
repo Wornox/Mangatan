@@ -110,7 +110,12 @@ class ChallengeDeferral {
     final host = Uri.tryParse(url)?.host ?? '';
     return [
       for (final deferral in _open)
-        if (deferral.hosts.any((h) => MClient.hostsMatch(h, host))) deferral,
+        if (deferral.hosts.any(
+          (h) =>
+              MClient.hostsMatch(h, host) ||
+              MClient.hostsMatch(MClient.currentHost(h), host),
+        ))
+          deferral,
     ];
   }
 }
@@ -249,8 +254,16 @@ class CloudflareObserver {
     final ua = await controller.evaluateJavascript(
       source: 'navigator.userAgent',
     );
-    await MClient.setCookie(url, ua is String ? ua : '', controller);
+    final agent = ua is String ? ua : '';
+    await MClient.setCookie(url, agent, controller);
     MClient.noteOpenToBrowser(url);
+    final moved = MClient.movedPage(url, '${await controller.getUrl()}');
+    if (moved == null) return;
+    await MClient.setCookie('$moved', agent, controller);
+    MClient.noteOpenToBrowser('$moved');
+    final from = Uri.parse(url).host;
+    MClient.noteMoved(from, moved.host);
+    AppLogger.log('$from has moved to ${moved.host}');
   }
 }
 

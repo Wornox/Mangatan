@@ -160,6 +160,38 @@ void main() {
     });
   });
 
+  test('a moved site is told from a redirect to another page', () {
+    String? moved(String asked, String? shown) =>
+        MClient.movedPage(asked, shown)?.host;
+    const asked = 'https://old.test/?s=mr+zombie&page=1';
+
+    expect(moved(asked, 'https://new.test//?s=mr%20zombie&page=1'), 'new.test');
+    expect(moved(asked, asked), isNull);
+    expect(moved(asked, 'https://new.test/login'), isNull);
+    expect(moved(asked, 'https://new.test/'), isNull);
+    expect(moved(asked, 'http://new.test/?s=mr+zombie&page=1'), isNull);
+    expect(moved(asked, 'null'), isNull);
+  });
+
+  test('requests follow a site that moved, without credentials', () async {
+    MClient.noteMoved('before.test', 'after.test');
+    http.BaseRequest request([Map<String, String> headers = const {}]) =>
+        http.Request('POST', Uri.parse('https://before.test/a?b=c'))
+          ..body = 'text'
+          ..headers.addAll(headers);
+
+    final sent = await MCookieManager(
+      null,
+    ).interceptRequest(request: request({'Referer': 'https://before.test/'}));
+    expect('${sent.url}', 'https://after.test/a?b=c');
+    expect((sent as http.Request).body, 'text');
+    expect(sent.headers['Referer'], 'https://before.test/');
+
+    for (final own in ['Cookie', 'Authorization']) {
+      expect(followMove(request({own: 'x'})).url.host, 'before.test');
+    }
+  });
+
   test('a clearance goes with the user agent it was given to', () {
     String? sentWith(String cookie) {
       final request = http.Request('GET', Uri.parse('https://source.example/'))
