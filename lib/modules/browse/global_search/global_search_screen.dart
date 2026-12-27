@@ -8,6 +8,7 @@ import 'package:mangayomi/utils/log/logger.dart';
 import 'package:mangayomi/modules/widgets/in_library_badge.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/modules/browse/sources/widgets/source_list_tile.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/eval/model/m_manga.dart';
@@ -41,16 +42,45 @@ import 'package:mangayomi/utils/platform_utils.dart';
 class GlobalSearchScreen extends ConsumerStatefulWidget {
   final String? search;
   final ItemType itemType;
-  const GlobalSearchScreen({this.search, required this.itemType, super.key});
+
+  /// Whether this is the Search tab of Browse rather than a page of its own.
+  final bool inBrowse;
+
+  /// Whether the Search tab is on show. It asks no source anything before
+  /// the first time it is, and catches up with changed sources when it is
+  /// again.
+  final bool active;
+
+  const GlobalSearchScreen({this.search, required this.itemType, super.key})
+    : inBrowse = false,
+      active = true;
+
+  const GlobalSearchScreen.inBrowse({
+    required this.itemType,
+    required this.active,
+    super.key,
+  }) : inBrowse = true,
+       search = null;
 
   @override
   ConsumerState<GlobalSearchScreen> createState() => _GlobalSearchScreenState();
 }
 
-class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
+/// The sources a search asks, by id and version, for the Search tab: it stays
+/// open while sources are installed, updated, pinned and hidden beside it.
+final _searchableSourcesProvider = StreamProvider.autoDispose
+    .family<List<(int, String?)>, ItemType>(
+      (ref, itemType) => sourceRepository.watchSearchable(
+        itemType,
+        pinnedOnly: ref.watch(onlyIncludePinnedSourceStateProvider),
+        includeNsfw: ref.watch(showNSFWStateProvider),
+      ),
+    );
+
+class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen>
+    with AutomaticKeepAliveClientMixin {
   late String _query;
   final _textEditingController = TextEditingController();
-  late final bool _showNSFW = ref.read(showNSFWStateProvider);
   final _fetchGate = FetchGate();
 
   final _popularRefresh = _PopularRefresh();
@@ -59,7 +89,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   /// How many rows pulse while they load: what a window shows at first.
   static const _pulsingRows = 4;
 
-  late final bool _pinnedOnly = ref.read(onlyIncludePinnedSourceStateProvider);
+  bool _pinnedOnly = false;
 
   /// The sources searched: installed, enabled in Browse (a source hidden
   /// there, its language turned off or the source itself, is not searched,
@@ -67,11 +97,41 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   /// shown. Only these rows are read: every source carries its whole APK,
   /// and reading all installed ones to filter them made opening the screen
   /// take a third of a second.
-  late final List<Source> sourceList = sourceRepository.getSearchableByItemType(
-    widget.itemType,
-    pinnedOnly: _pinnedOnly,
-    includeNsfw: _showNSFW,
-  );
+  List<Source> sourceList = const [];
+
+  /// Counts the times [sourceList] was read, so that its rows are built anew.
+  int _sourcesRevision = 0;
+
+  /// Whether the sources changed since [sourceList] was read.
+  bool _sourcesChanged = true;
+
+  void _readSources() {
+    _sourcesChanged = false;
+    _sourcesRevision++;
+    _pinnedOnly = ref.read(onlyIncludePinnedSourceStateProvider);
+    sourceList = sourceRepository.getSearchableByItemType(
+      widget.itemType,
+      pinnedOnly: _pinnedOnly,
+      includeNsfw: ref.read(showNSFWStateProvider),
+    );
+    _nothingToShow.clear();
+    _blocked.value = const {};
+  }
+
+  void _onSourcesChanged(List<(int, String?)> sources) {
+    final read = [for (final s in sourceList) (s.id!, s.version)];
+    _sourcesChanged = _sourcesRevision == 0 || !listEquals(read, sources);
+    if (_sourcesChanged && widget.active) setState(_readSources);
+  }
+
+  @override
+  bool get wantKeepAlive => widget.inBrowse;
+
+  @override
+  void didUpdateWidget(GlobalSearchScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && _sourcesChanged) _readSources();
+  }
 
   /// Sources that finished with nothing to show, id to the reason and whether
   /// they failed rather than answered without a match.
@@ -167,6 +227,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     super.initState();
     _query = widget.search ?? '';
     _textEditingController.text = _query;
+    if (widget.active) _readSources();
     // A source listed at the bottom can get its list on its own page.
     _popularUpdates = ref.read(popularSnapshotsProvider).updates.listen((id) {
       if (_query.trim().isEmpty && _nothingToShow.remove(id) != null) {
@@ -246,7 +307,36 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final query = _query;
+    super.build(context);
+    if (widget.inBrowse) {
+      ref.listen(_searchableSourcesProvider(widget.itemType), (_, sources) {
+        if (sources.value case final sources?) _onSourcesChanged(sources);
+      });
+      if (_sourcesRevision == 0) return const SizedBox.shrink();
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: ShioriSpace.s4),
+            child: Row(
+              children: [
+                ListenableBuilder(
+                  listenable: _textEditingController,
+                  builder: (context, _) => SeachFormTextField(
+                    autofocus: false,
+                    onChanged: (value) {},
+                    onPressed: null,
+                    onFieldSubmitted: _submitQuery,
+                    onSuffixPressed: _clearQuery,
+                    controller: _textEditingController,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: _results(context)),
+        ],
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -258,74 +348,86 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
               Navigator.pop(context);
             },
             onFieldSubmitted: _submitQuery,
-            onSuffixPressed: () {
-              _textEditingController.clear();
-              _submitQuery('');
-            },
+            onSuffixPressed: _clearQuery,
             controller: _textEditingController,
           ),
         ],
       ),
-      body: sourceList.isEmpty
-          // Without this the screen is a search field over a blank page, which
-          // reads as "nothing matched" when the truth is that nothing was
-          // searched.
-          ? _noSources(context)
-          // Every row is built rather than lazily. A source that fails or finds
-          // nothing collapses to zero height, and a lazy list that estimates
-          // extents cannot cope with that: scrolling up builds more rows, they
-          // resolve, they collapse, and the content shrinks under the scroll
-          // position, so the view fights the finger and never reaches the top.
-          // Building all of them keeps the extent stable. There is one row per
-          // installed source, and a global search queries all of them anyway.
-          //
-          // No query yet (fresh open, or cleared) shows each source's Popular
-          // list as it was last loaded. Only a source without a saved list is
-          // asked for it, until Refresh is pressed.
-          : SingleChildScrollView(
-              padding: pageBottomInsets(context),
-              child: Column(
-                children: [
-                  if (query.trim().isEmpty) _popularHeader(context),
-                  _ProgressiveRows(
-                    key: ValueKey(query),
-                    count: sourceList.length,
-                    row: (index) {
-                      final source = sourceList[index];
-                      return SourceSearchScreen(
-                        // Keyed per source as well as per query. They
-                        // previously all shared one key, which is not a valid
-                        // sibling key.
-                        key: ValueKey('$query#${source.id}'),
-                        query: query,
-                        source: source,
-                        fetchGate: _fetchGate,
-                        popularRefresh: _popularRefresh,
-                        pulses: index < _pulsingRows,
-                        onNothingToShow: (reason, {required failed}) =>
-                            _reportNothingToShow(query, source, reason, failed),
-                        onBlocked: (blocked) =>
-                            _reportBlocked(query, source, blocked),
-                      );
-                    },
-                  ),
-                  ValueListenableBuilder(
-                    valueListenable: _blocked,
-                    builder: (context, _, _) => _blockedGroup(context),
-                  ),
-                  ValueListenableBuilder<int>(
-                    valueListenable: _nothingToShowRevision,
-                    builder: (context, _, _) => Column(
-                      children: [
-                        _nothingToShowGroup(context, failed: true),
-                        _nothingToShowGroup(context, failed: false),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+      body: _results(context),
     );
+  }
+
+  void _clearQuery() {
+    _textEditingController.clear();
+    _submitQuery('');
+  }
+
+  Widget _results(BuildContext context) {
+    final query = _query;
+    return sourceList.isEmpty
+        // Without this the screen is a search field over a blank page, which
+        // reads as "nothing matched" when the truth is that nothing was
+        // searched.
+        ? _noSources(context)
+        // Every row is built rather than lazily. A source that fails or finds
+        // nothing collapses to zero height, and a lazy list that estimates
+        // extents cannot cope with that: scrolling up builds more rows, they
+        // resolve, they collapse, and the content shrinks under the scroll
+        // position, so the view fights the finger and never reaches the top.
+        // Building all of them keeps the extent stable. There is one row per
+        // installed source, and a global search queries all of them anyway.
+        //
+        // No query yet (fresh open, or cleared) shows each source's Popular
+        // list as it was last loaded. Only a source without a saved list is
+        // asked for it, until Refresh is pressed.
+        : SingleChildScrollView(
+            // The field shares the screen with Browse's tabs, so the
+            // keyboard goes away as soon as the results are looked at.
+            keyboardDismissBehavior: widget.inBrowse
+                ? ScrollViewKeyboardDismissBehavior.onDrag
+                : null,
+            padding: pageBottomInsets(context),
+            child: Column(
+              children: [
+                if (query.trim().isEmpty) _popularHeader(context),
+                _ProgressiveRows(
+                  key: ValueKey((query, _sourcesRevision)),
+                  count: sourceList.length,
+                  row: (index) {
+                    final source = sourceList[index];
+                    return SourceSearchScreen(
+                      // Keyed per source as well as per query. They
+                      // previously all shared one key, which is not a valid
+                      // sibling key.
+                      key: ValueKey('$query#${source.id}'),
+                      query: query,
+                      source: source,
+                      fetchGate: _fetchGate,
+                      popularRefresh: _popularRefresh,
+                      pulses: index < _pulsingRows,
+                      onNothingToShow: (reason, {required failed}) =>
+                          _reportNothingToShow(query, source, reason, failed),
+                      onBlocked: (blocked) =>
+                          _reportBlocked(query, source, blocked),
+                    );
+                  },
+                ),
+                ValueListenableBuilder(
+                  valueListenable: _blocked,
+                  builder: (context, _, _) => _blockedGroup(context),
+                ),
+                ValueListenableBuilder<int>(
+                  valueListenable: _nothingToShowRevision,
+                  builder: (context, _, _) => Column(
+                    children: [
+                      _nothingToShowGroup(context, failed: true),
+                      _nothingToShowGroup(context, failed: false),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
   }
 
   /// Why a search over no sources found nothing.
@@ -336,13 +438,11 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   /// worse than saying nothing.
   Widget _noSources(BuildContext context) {
     final l10n = l10nLocalizations(context)!;
-    final pinnedOnly = ref.read(onlyIncludePinnedSourceStateProvider);
-
     // Counted, not read: only needed to say why nothing was searched.
     final installed = sourceRepository.countAddedByItemType(widget.itemType);
     final (String message, String hint) = switch (noSourcesReason(
       installed: installed,
-      pinnedOnly: pinnedOnly,
+      pinnedOnly: _pinnedOnly,
       candidates: sourceRepository.countAddedByItemType(
         widget.itemType,
         pinnedOnly: _pinnedOnly,
@@ -381,9 +481,14 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 
   /// The error of a source in words that help. Opening the source still shows
   /// the whole error.
-  String _shortError(String error) => isConnectionError(error)
-      ? l10nLocalizations(context)!.source_unreachable
-      : error.replaceFirst(_bridgePreamble, '');
+  String _shortError(String error) {
+    final l10n = l10nLocalizations(context)!;
+    if (isConnectionError(error)) return l10n.source_unreachable;
+    if (extensionErrorMessage(error) case final message?) {
+      return l10n.source_extension_error(message);
+    }
+    return error.replaceFirst(_bridgePreamble, '');
+  }
 
   static final _bridgePreamble = RegExp(
     r'^.*?rejected the extension request \(HTTP \d+ at [^)]*\)\.\s*',
@@ -427,8 +532,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
               ListTile(
                 dense: true,
                 onTap: () {
-                  Navigator.push(
-                    context,
+                  Navigator.of(context, rootNavigator: true).push(
                     createRoute(
                       page: MangaHomeScreen(
                         query: _query,
@@ -755,10 +859,20 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
         await _retry(block.url);
       case CloudflareOutcome.pageMissing:
         await _retry(block.url, ifBlocked: BlockState.pageMissing);
-      case CloudflareOutcome.unreachable:
-        _reportBlock(BlockState.unreachable, block.url);
-      case CloudflareOutcome.needsPerson:
-        _reportBlock(BlockState.needsPerson, block.url);
+      case CloudflareOutcome.unreachable || CloudflareOutcome.needsPerson:
+        _reportBlock(
+          outcome == CloudflareOutcome.needsPerson
+              ? BlockState.needsPerson
+              : BlockState.unreachable,
+          block.url,
+        );
+        // Several pages at once are slow, and a check often passes the second
+        // time. This waits behind the other first checks, and the source can
+        // be opened by hand in the meantime.
+        final again = await CloudflareChecks.instance.check(block.url);
+        if (_blocked && again == CloudflareOutcome.passed) {
+          await _retry(block.url);
+        }
       case CloudflareOutcome.refused:
         _reportBlock(BlockState.refused, block.url);
     }
@@ -818,8 +932,7 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
     final header = ListTile(
       dense: true,
       onTap: () {
-        Navigator.push(
-          context,
+        Navigator.of(context, rootNavigator: true).push(
           createRoute(
             page: MangaHomeScreen(
               query: widget.query,

@@ -5,7 +5,9 @@ source answers, so a slow or blocked site does not hold up the others.
 
 ## How to use it
 
-1. Open **Browse** and tap the global search button.
+1. Open **Browse**. It starts on the **Search** tab, next to **Sources** and
+   **Extensions**. Pick manga, anime or novels above the tabs. On a TV, use the
+   global search button instead.
 2. Type a title and submit it. Until you search, you see the **Populars** of
    each source, see below.
 3. Sources whose site blocked the request are listed under the results, see
@@ -39,6 +41,16 @@ searches only its originals. To find fan series, open Webtoons and set its
 
 There is nothing to set up. **Migrate** and a source's own search page still
 show everything the source returns.
+
+## The Search tab
+
+- Swipe or tap to move between **Search**, **Sources** and **Extensions**. Your
+  search and its results stay while you look at the other tabs.
+- The keyboard opens when you tap the search field, not before.
+- A source you install, update, hide or turn on is taken in when you return to
+  the tab. If you had searched for a title, all sources are searched again.
+- Manga, anime and novels each have their own search. A media's sources are
+  asked only once you open that media.
 
 ## Populars
 
@@ -87,7 +99,8 @@ tried once more by itself.
 | The site could not be reached | It is offline, moved, or blocked on your network. If it stays that way for days, uninstall the source |
 | The site answered with an error (HTTP 500 and up) | The site is broken or overloaded. Try later |
 | The site answered with an error (HTTP 429) | Too many requests. Wait a few minutes |
-| Anything else | The extension's own message, such as a server address that is not set. An update of the extension may help |
+| The extension may need an update | The site changed or moved, and the extension no longer understands it. Update it, or use another source |
+| Anything else | The extension's own message, such as a server address that is not set |
 
 Tap a source to open it and see the whole error.
 

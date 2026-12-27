@@ -4,7 +4,9 @@ import 'package:mangayomi/providers/l10n_providers.dart';
 
 class SeachFormTextField extends StatelessWidget {
   final Function(String)? onChanged;
-  final VoidCallback onPressed;
+
+  /// Leaves the search. Without it there is no back arrow, only a search icon.
+  final VoidCallback? onPressed;
   final VoidCallback onSuffixPressed;
   final TextEditingController controller;
   final Function(String)? onFieldSubmitted;
@@ -37,11 +39,13 @@ class SeachFormTextField extends StatelessWidget {
           hintText: l10n.search,
           filled: true,
           fillColor: Colors.transparent,
-          prefixIcon: IconButton(
-            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-            onPressed: onPressed,
-            icon: const Icon(Symbols.arrow_back_rounded, fill: 1),
-          ),
+          prefixIcon: onPressed == null
+              ? const Icon(Symbols.search_rounded)
+              : IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: onPressed,
+                  icon: const Icon(Symbols.arrow_back_rounded, fill: 1),
+                ),
           suffixIcon: controller.text.isEmpty
               ? null
               : IconButton(

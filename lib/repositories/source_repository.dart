@@ -174,6 +174,27 @@ class SourceRepository {
     activeOnly: true,
   ).optional(!includeNsfw, (q) => q.not().isNsfwEqualTo(true)).findAllSync();
 
+  /// The id and version of what [getSearchableByItemType] returns, each time
+  /// the sources change. Only those two fields are read, see
+  /// [watchInstalledVersions].
+  Stream<List<(int, String?)>> watchSearchable(
+    ItemType itemType, {
+    required bool pinnedOnly,
+    required bool includeNsfw,
+  }) => isar.sources.watchLazy(fireImmediately: true).asyncMap((_) async {
+    final query = _installed(
+      itemType,
+      pinnedOnly: pinnedOnly,
+      activeOnly: true,
+    ).optional(!includeNsfw, (q) => q.not().isNsfwEqualTo(true));
+    final ids = await query.idProperty().findAll();
+    final versions = await query.versionProperty().findAll();
+    return [
+      for (var i = 0; i < ids.length && i < versions.length; i++)
+        (ids[i], versions[i]),
+    ];
+  });
+
   /// How many installed sources of [itemType] there are, optionally only the
   /// pinned and the enabled ones, without reading them.
   int countAddedByItemType(

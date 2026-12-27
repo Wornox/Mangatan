@@ -70,12 +70,19 @@ Future<MPages?> fetchNotingBlocks(
 
 final _connectionError = RegExp(
   r'RhttpConnectionException|RhttpUnknownException|SocketException'
-  r'|Unable to resolve host|Failed to connect to|Connection (reset|refused)',
+  r'|Failed to fetch|Unable to resolve host|Failed to connect to|Connection (reset|refused)',
 );
 
 /// Whether [error] says that the site could not be reached, rather than that
 /// it answered something unexpected.
 bool isConnectionError(String error) => _connectionError.hasMatch(error);
+
+/// The message of an error thrown by an extension's own script, without the
+/// place in that script. Null for any other error.
+String? extensionErrorMessage(String error) => RegExp(
+  r'^(?:\w*Error:\s*)?(.+?)\s+at\s+\S+\s+\(<eval>',
+  dotAll: true,
+).firstMatch(error)?.group(1);
 
 Future<MPages?> _fetchOnce(
   Source source,

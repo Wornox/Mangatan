@@ -5943,6 +5943,12 @@ abstract class AppLocalizations {
   /// **'The site could not be reached. It may be offline, or blocked on this network'**
   String get source_unreachable;
 
+  /// No description provided for @source_extension_error.
+  ///
+  /// In en, this message translates to:
+  /// **'The extension may need an update: {message}'**
+  String source_extension_error(String message);
+
   /// Header of the collapsed group in global search holding every source that gave an error instead of an answer.
   ///
   /// In en, this message translates to:
