@@ -1811,6 +1811,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String library_update_finished(int checked, int total, int failed) {
+    return 'Library update finished: $checked of $total checked, $failed failed';
+  }
+
+  @override
+  String library_update_stopped(int checked, int total, int failed) {
+    return 'Library update stopped: $checked of $total checked, $failed failed';
+  }
+
+  @override
   String get next_chapter => 'Sonraki bölüm';
 
   @override

@@ -153,7 +153,10 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(seconds: 10));
     }
-    expect(find.text('Updating library (1 / 4) - Failed: 1'), findsOneWidget);
+    expect(
+      find.text('Updating library (1 / 4) - Failed: 1\nTitle 2 • Source 2'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Updating library'), findsOneWidget);
 
     final container = ProviderScope.containerOf(context);
@@ -163,9 +166,33 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('Updating library'), findsNothing);
+    expect(
+      find.text('Library update stopped: 1 of 4 checked, 1 failed'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(done, isTrue);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // Only the source that answers, so this one ends by itself.
+    unawaited(
+      updateLibrary(
+        ref: ref,
+        context: context,
+        mangaList: [entries.first, entries.last],
+        itemType: ItemType.manga,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.text('Library update finished: 2 of 2 checked, 2 failed'),
+      findsOneWidget,
+    );
+
     // Lets the request that was left behind reach its limit.
     await tester.pump(sourceAnswerLimit);
   });

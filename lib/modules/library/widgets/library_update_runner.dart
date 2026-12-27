@@ -33,12 +33,18 @@ Future<void> updateLibrary({
   void Function()? closeProgress;
   // Shown until the next step replaces it: one slow source must not make a
   // running update look finished.
-  void showProgress(int done, int failed, int total) {
+  void showProgress(int done, int failed, int total, [Manga? checking]) {
     final closePrevious = closeProgress;
     closeProgress = !context.mounted
         ? null
         : botToast(
-            context.l10n.updating_library(done, failed, total),
+            [
+              context.l10n.updating_library(done, failed, total),
+              // Which title is being waited for, and from where.
+              if (checking != null)
+                [checking.name, checking.source].nonNulls.join(' • '),
+            ].join('\n'),
+            maxLines: 3,
             fontSize:
                 13, // shiori: compact toast typography for library update HUD
             second: null,
@@ -58,6 +64,8 @@ Future<void> updateLibrary({
       mangaList: mangaList,
       itemtype: itemtype,
       wholeLibrary: wholeLibrary,
+      onStart: (manga, done, failed, total) =>
+          showProgress(done, failed, total, manga),
       onProgress: showProgress,
     );
   } catch (_) {
@@ -74,6 +82,16 @@ Future<void> updateLibrary({
   }
   await Future.delayed(const Duration(seconds: 1));
   closeProgress?.call();
+  if (context.mounted) {
+    final l10n = context.l10n;
+    botToast(
+      (result.done < result.total
+          ? l10n.library_update_stopped
+          : l10n.library_update_finished)(result.done, result.total, failed),
+      second: 5,
+      alignY: !context.isTablet ? 0.85 : 1,
+    );
+  }
   // Persist this run's failures (empty list clears any previous ones) so they
   // can be reviewed and migrated away later from the Updates tab's error
   // screen, in addition to the dialog below.

@@ -3297,6 +3297,18 @@ abstract class AppLocalizations {
   /// **'Updating library ({cur} / {max}) - Failed: {failed}'**
   String updating_library(Object cur, Object failed, Object max);
 
+  /// No description provided for @library_update_finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Library update finished: {checked} of {total} checked, {failed} failed'**
+  String library_update_finished(int checked, int total, int failed);
+
+  /// No description provided for @library_update_stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Library update stopped: {checked} of {total} checked, {failed} failed'**
+  String library_update_stopped(int checked, int total, int failed);
+
   /// No description provided for @next_chapter.
   ///
   /// In en, this message translates to:

@@ -34,7 +34,12 @@ class LibraryUpdateState {
 
 /// What a library update did.
 class LibraryUpdateResult {
-  const LibraryUpdateResult({this.failures = const [], this.queued = 0});
+  const LibraryUpdateResult({
+    this.failures = const [],
+    this.queued = 0,
+    this.done = 0,
+    this.total = 0,
+  });
 
   /// The entries that failed to update.
   final List<UpdateError> failures;
@@ -42,7 +47,15 @@ class LibraryUpdateResult {
   /// New chapters added to the download queue; the queue itself is started
   /// by the caller.
   final int queued;
+
+  /// Entries that were finished, failed ones included, out of [total]. Fewer
+  /// when the user pressed Stop.
+  final int done;
+  final int total;
 }
+
+/// Entries that take at least this long are logged, to find slow sources.
+const _slowEntry = Duration(seconds: 5);
 
 class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
   @override
@@ -65,7 +78,7 @@ class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
   void end() => state = const LibraryUpdateState();
 
   /// Refreshes every entry in [mangaList], reporting progress through
-  /// [onProgress] rather than touching the UI, so the same loop can run both
+  /// [onStart] and [onProgress] rather than touching the UI, so the same loop can run both
   /// behind the library's update button and unattended on launch.
   ///
   /// Returns the entries that failed and the new chapters queued for
@@ -79,6 +92,7 @@ class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
     required String itemtype,
     bool wholeLibrary = false,
     void Function(int done, int failed, int total)? onProgress,
+    void Function(Manga manga, int done, int failed, int total)? onStart,
   }) async {
     mangaList = filterForUpdate(mangaList, wholeLibrary: wholeLibrary);
     final settings = settingsRepository.current;
@@ -88,12 +102,15 @@ class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
     // each wait just as long, so they fail without being asked.
     final silent = <(int?, String?, String?), SourceSilentException>{};
     var queued = 0;
+    var done = 0;
     BackgroundWork.begin(BackgroundWorkKind.libraryUpdate);
     try {
       for (var i = 0; i < mangaList.length; i++) {
         // Stop early if the user pressed Stop.
         if (state.cancelRequested) break;
         final manga = mangaList[i];
+        onStart?.call(manga, i, failures.length, mangaList.length);
+        final clock = Stopwatch()..start();
         final sourceKey = (manga.sourceId, manga.source, manga.lang);
         try {
           if (silent[sourceKey] case final error?) throw error;
@@ -146,7 +163,14 @@ class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
             ),
           );
         }
-        onProgress?.call(i + 1, failures.length, mangaList.length);
+        done = i + 1;
+        if (clock.elapsed >= _slowEntry) {
+          AppLogger.log(
+            'Library update: "${manga.name}" from ${manga.source} took '
+            '${clock.elapsed.inSeconds} s',
+          );
+        }
+        onProgress?.call(done, failures.length, mangaList.length);
         BackgroundWork.report(
           BackgroundWorkKind.libraryUpdate,
           BackgroundWorkProgress(
@@ -159,7 +183,12 @@ class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
     } finally {
       BackgroundWork.end(BackgroundWorkKind.libraryUpdate);
     }
-    return LibraryUpdateResult(failures: failures, queued: queued);
+    return LibraryUpdateResult(
+      failures: failures,
+      queued: queued,
+      done: done,
+      total: mangaList.length,
+    );
   }
 
   /// Queues the unread chapters of [manga] that are not in [before], oldest
