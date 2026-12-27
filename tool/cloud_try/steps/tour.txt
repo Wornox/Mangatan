@@ -9,12 +9,13 @@ tap? Next
 tap Skip for now
 pause 5
 shot library
-tap Browse
+tap Browse / Tab.*
 pause 3
 shot browse
-tap More
+tap More / Tab.*
 pause 2
 shot more
+scrollto Settings
 tap Settings
 pause 2
 shot settings

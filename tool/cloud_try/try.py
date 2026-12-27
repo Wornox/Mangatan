@@ -197,9 +197,13 @@ class Walk:
         self.device, self.shots, self.count = device, shots, 0
 
     def find(self, pattern):
-        """The middle of the first text with a line that is exactly [pattern]."""
+        """The middle of the first text that is [pattern], or has it as a line.
+
+        A text of several lines is also seen as one, joined with " / ".
+        """
         for text, place in self.device.texts():
-            if any(re.fullmatch(pattern, line.strip(), re.I) for line in text.splitlines()):
+            lines = [line.strip() for line in text.splitlines()]
+            if any(re.fullmatch(pattern, line, re.I) for line in [" / ".join(lines), *lines]):
                 return place
         return None
 
