@@ -33,6 +33,10 @@ reorder and delete categories. A category can be left out of library updates.
 - **Settings > General > Automatic library updates** sets a schedule, with
   **Only on Wi-Fi** and rules for skipping completed, unread or unstarted
   series. **Check every entry when the app starts** is there too.
+- While it runs, a message at the bottom counts the checked titles. It stays
+  until the update ends. The **Stop** button at the top ends it at once.
+- A source that gives no answer for two minutes counts as failed, and its other
+  titles are skipped in that update. The rest of the library is still checked.
 - **Updates** lists what was found. **Update errors** lists titles that could
   not be checked.
 - **Calendar** guesses the next release from earlier ones.

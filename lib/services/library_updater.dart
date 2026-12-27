@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
@@ -14,8 +16,8 @@ import 'package:mangayomi/services/update_manga_detail_providers.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 
 /// Tracks whether a library update is running and lets the UI request its
-/// cancellation. The update loop checks [LibraryUpdateState.cancelRequested]
-/// between entries and stops early.
+/// cancellation. A cancelled update stops at once, without waiting for the
+/// entry it is on.
 class LibraryUpdateState {
   final bool running;
   final bool cancelRequested;
@@ -45,9 +47,19 @@ class LibraryUpdateResult {
 class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
   @override
   LibraryUpdateState build() => const LibraryUpdateState();
-  void begin() => state = const LibraryUpdateState(running: true);
+
+  /// Completes when the user presses Stop.
+  var _cancelled = Completer<void>();
+
+  void begin() {
+    _cancelled = Completer<void>();
+    state = const LibraryUpdateState(running: true);
+  }
+
   void requestCancel() {
-    if (state.running) state = state.copyWith(cancelRequested: true);
+    if (!state.running) return;
+    state = state.copyWith(cancelRequested: true);
+    if (!_cancelled.isCompleted) _cancelled.complete();
   }
 
   void end() => state = const LibraryUpdateState();
@@ -58,7 +70,7 @@ class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
   ///
   /// Returns the entries that failed and the new chapters queued for
   /// download. Honours the Stop button: the caller has already marked the run
-  /// as started, and this checks for a cancellation between entries.
+  /// as started, and a cancellation leaves the current entry behind.
   ///
   /// Entries the update restrictions leave out are dropped first; with
   /// [wholeLibrary], so are those in a category set to skip updates.
@@ -72,6 +84,9 @@ class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
     final settings = settingsRepository.current;
     final downloadNew = settings.downloadNewChapters ?? false;
     final failures = <UpdateError>[];
+    // Sources that let a request run out of time. Their other entries would
+    // each wait just as long, so they fail without being asked.
+    final silent = <(int?, String?, String?), SourceSilentException>{};
     var queued = 0;
     BackgroundWork.begin(BackgroundWorkKind.libraryUpdate);
     try {
@@ -79,7 +94,9 @@ class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
         // Stop early if the user pressed Stop.
         if (state.cancelRequested) break;
         final manga = mangaList[i];
+        final sourceKey = (manga.sourceId, manga.source, manga.lang);
         try {
+          if (silent[sourceKey] case final error?) throw error;
           // The chapters known before the update, to tell the new ones apart.
           // An entry with none yet is new to the library: its whole list is
           // "new", and downloading all of it is not what was asked.
@@ -100,17 +117,22 @@ class LibraryUpdateNotifier extends Notifier<LibraryUpdateState> {
                     chapter.id,
                 }
               : const <int?>{};
-          await ref.read(
-            updateMangaDetailProvider(
-              mangaId: manga.id,
-              isInit: false,
-              showToast: false,
-            ).future,
-          );
+          await Future.any<void>([
+            ref.read(
+              updateMangaDetailProvider(
+                mangaId: manga.id,
+                isInit: false,
+                showToast: false,
+              ).future,
+            ),
+            _cancelled.future,
+          ]);
+          if (state.cancelRequested) break;
           if (before.isNotEmpty) {
             queued += await _queueNewChapters(manga, before);
           }
         } catch (e) {
+          if (e is SourceSilentException) silent[sourceKey] = e;
           AppLogger.log(
             "Failed to update $itemtype:",
             logLevel: LogLevel.error,

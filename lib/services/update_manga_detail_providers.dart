@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:mangayomi/utils/chapter_recognition.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/update.dart';
@@ -18,6 +20,24 @@ import 'package:mangayomi/main.dart';
 import 'package:mangayomi/services/anime_seasons.dart';
 import 'package:mangayomi/services/download_manager/download_gate.dart';
 part 'update_manga_detail_providers.g.dart';
+
+/// How long a source may take to answer for one title. Longer than any
+/// automatic Cloudflare check and its retry, so only a source that has gone
+/// silent reaches it.
+const sourceAnswerLimit = Duration(minutes: 2);
+
+/// A source gave no answer within [sourceAnswerLimit].
+class SourceSilentException extends TimeoutException {
+  SourceSilentException(String? source)
+    : super(
+        '${source ?? 'The source'} did not answer within '
+        '${sourceAnswerLimit.inMinutes} minutes',
+        sourceAnswerLimit,
+      );
+
+  @override
+  String toString() => message!;
+}
 
 @riverpod
 Future<dynamic> updateMangaDetail(
@@ -63,9 +83,12 @@ Future<dynamic> updateMangaDetail(
     final requestedLang = manga.lang;
     final requestedItemType = manga.itemType;
 
-    final getManga = await ref.read(
-      getDetailProvider(url: manga.link!, source: source).future,
-    );
+    final getManga = await ref
+        .read(getDetailProvider(url: manga.link!, source: source).future)
+        .timeout(
+          sourceAnswerLimit,
+          onTimeout: () => throw SourceSilentException(source.name),
+        );
     if (!ref.mounted) return;
 
     final genre =

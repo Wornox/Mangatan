@@ -310,9 +310,13 @@ class CloudflareChecks {
 
   static const _timeout = Duration(seconds: 15);
 
+  /// How long one call to the web view may take. Android can leave a call
+  /// unanswered, and a check that never ends would block those in the queue.
+  static const _callTimeout = Duration(seconds: 5);
+
   static Future<CloudflareOutcome> _runWebView(String url) async {
     final page = CloudflareCheckPage(url);
-    await page.observer.prepare();
+    await page.observer.prepare().timeout(_callTimeout);
     HeadlessInAppWebView? headless;
     // Android's headless web view is an invisible view, and a page that is
     // told it is hidden may never finish a challenge. There the page is drawn
@@ -336,17 +340,19 @@ class CloudflareChecks {
           onReceivedHttpError: page.httpError,
           onLoadStop: page.loadStopped,
         );
-        await headless.run();
+        await headless.run().timeout(_timeout);
       }
       final clock = Stopwatch()..start();
       while (clock.elapsed < _timeout) {
         await Future<void>.delayed(const Duration(milliseconds: 300));
         final controller = page.controller;
         if (controller == null) continue;
-        final outcome = await page.observer.poll(controller);
+        final outcome = await page.observer
+            .poll(controller)
+            .timeout(_callTimeout, onTimeout: () => null);
         if (outcome == null) continue;
         if (outcome.keepsCookies) {
-          await page.observer.save(controller);
+          await page.observer.save(controller).timeout(_callTimeout);
         }
         return outcome;
       }
@@ -370,7 +376,7 @@ class CloudflareChecks {
         ];
       }
       try {
-        await headless?.dispose();
+        await headless?.dispose().timeout(_callTimeout);
       } catch (_) {}
     }
   }
