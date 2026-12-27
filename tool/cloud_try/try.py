@@ -64,6 +64,8 @@ class Android:
         found = []
         for node in nodes:
             text = node.get("text") or node.get("content-desc") or node.get("hint")
+            if not text and node.get("clickable") == "true":
+                text = "(button)"  # So that "shot" lists it.
             if text:
                 x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.get("bounds")))
                 found.append((text, ((x1 + x2) // 2, (y1 + y2) // 2)))
@@ -86,6 +88,23 @@ class Android:
 
     def back(self):
         self.shell("input keyevent BACK")
+
+    def record(self, on):
+        """Records which sites are asked and when, not what is sent."""
+        if on:
+            self.adb("root")
+            self.adb("wait-for-device")
+            self.capture = subprocess.Popen(
+                ["adb", "shell", "tcpdump -i any -U -s 2000 -w /data/local/tmp/net.pcap 'port 443 or port 53'"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            return
+        self.shell("pkill -INT tcpdump")
+        self.capture.wait(20)
+        self.adb("pull", "/data/local/tmp/net.pcap", "net.pcap")
+        import network
+
+        print(network.table("net.pcap"), flush=True)
 
     def log(self):
         crash = self.shell("logcat -d -b crash -t 150")
@@ -181,6 +200,22 @@ class Walk:
                 raise Failed(f"Nothing on the screen says {pattern!r}")
             time.sleep(1)
 
+    def scroll(self, up=False):
+        width, height = self.device.size()
+        low, high = int(height * 0.7), int(height * 0.35)
+        start, end = (high, low) if up else (low, high)
+        self.device.drag(width // 2, start, width // 2, end)
+
+    def scroll_to(self, pattern):
+        for _ in range(80):
+            place = self.find(pattern)
+            # Not behind the bar at the bottom.
+            if place and place[1] < self.device.size()[1] * 0.88:
+                return place
+            self.scroll()
+            time.sleep(0.7)
+        raise Failed(f"Scrolled down without finding {pattern!r}")
+
     def shot(self, name):
         self.count += 1
         name = f"{self.count:02}-{re.sub(r'[^A-Za-z0-9-]+', '-', name)}"
@@ -191,7 +226,9 @@ class Walk:
         small = io.BytesIO()
         picture.save(small, "JPEG", quality=75)
         print(f"::group::{name}.jpg\n{base64.b64encode(small.getvalue()).decode()}\n::endgroup::")
-        words = " | ".join(t.replace("\n", " / ") for t, _ in self.device.texts())
+        words = " | ".join(
+            t.replace("\n", " / ") if t != "(button)" else f"(button {x},{y})" for t, (x, y) in self.device.texts()
+        )
         print(f"[{name}] {words}", flush=True)
 
     def step(self, line):
@@ -212,10 +249,21 @@ class Walk:
             width, height = self.device.size()
             self.device.tap(int(width * across), int(height * down))
         elif verb == "scroll":
-            width, height = self.device.size()
-            low, high = int(height * 0.7), int(height * 0.35)
-            start, end = (low, high) if rest != "up" else (high, low)
-            self.device.drag(width // 2, start, width // 2, end)
+            self.scroll(up=rest == "up")
+        elif verb == "beside":
+            # A button without a name, at the right of the row that says this.
+            across, _, name = rest.partition(" ")
+            _, y = self.scroll_to(name)
+            self.device.tap(int(self.device.size()[0] * float(across) / 100), y)
+        elif verb == "scrollto":
+            self.scroll_to(rest)
+        elif verb == "film":
+            seconds, _, name = rest.partition(" ")
+            start = time.time()
+            while time.time() - start < float(seconds):
+                self.shot(f"{name}-{time.time() - start:.0f}s")
+        elif verb == "network":
+            self.device.record(rest == "start")
         elif verb == "type":
             self.device.type(rest)
         elif verb == "back":

@@ -1,0 +1,29 @@
+# Installs sources from the recommended repositories, then searches them all at
+# once and films which answer when.
+tap Next
+pause 2
+tap Skip for now
+pause 3
+tap More
+tap Settings
+scrollto Browse
+tap Browse
+scrollto Manage Manga Repo URLs
+shot browse-settings
+tap Manage Manga Repo URLs
+pause 2
+shot repositories
+tap Add recommended
+pause 15
+shot repositories-added
+back
+back
+back
+tap Browse
+tap Extensions
+pause 10
+shot extensions
+scroll
+shot extensions-2
+scroll
+shot extensions-3
