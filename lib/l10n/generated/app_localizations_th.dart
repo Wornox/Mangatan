@@ -972,6 +972,25 @@ class AppLocalizationsTh extends AppLocalizations {
   String get current_episode => 'Current episode';
 
   @override
+  String get jump => 'Jump';
+
+  @override
+  String get jump_to_chapter => 'Jump to chapter';
+
+  @override
+  String get jump_to_episode => 'Jump to episode';
+
+  @override
+  String no_chapter_with_number(String number) {
+    return 'There is no chapter $number';
+  }
+
+  @override
+  String no_episode_with_number(String number) {
+    return 'There is no episode $number';
+  }
+
+  @override
   String get current_hidden => 'Hidden by your filters';
 
   @override

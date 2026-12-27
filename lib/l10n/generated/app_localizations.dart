@@ -1803,6 +1803,36 @@ abstract class AppLocalizations {
   /// **'Current episode'**
   String get current_episode;
 
+  /// No description provided for @jump.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump'**
+  String get jump;
+
+  /// No description provided for @jump_to_chapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to chapter'**
+  String get jump_to_chapter;
+
+  /// No description provided for @jump_to_episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to episode'**
+  String get jump_to_episode;
+
+  /// No description provided for @no_chapter_with_number.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no chapter {number}'**
+  String no_chapter_with_number(String number);
+
+  /// No description provided for @no_episode_with_number.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no episode {number}'**
+  String no_episode_with_number(String number);
+
   /// No description provided for @current_hidden.
   ///
   /// In en, this message translates to:
