@@ -17,6 +17,7 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:http/io_client.dart';
 import 'package:mangayomi/services/http/rhttp/src/model/settings.dart';
 import 'package:mangayomi/utils/log/log.dart';
+import 'package:mangayomi/utils/log/logger.dart';
 import 'package:mangayomi/services/http/rhttp/rhttp.dart' as rhttp;
 import 'package:mangayomi/services/http/doh/doh_resolver.dart';
 import 'package:mangayomi/services/http/doh/doh_providers.dart';
@@ -461,8 +462,7 @@ void _logBlock(BaseResponse response) {
   final browser = normalizeUserAgent(
     settingsRepository.fieldOrNull((s) => s.userAgentProperty()) ?? '',
   );
-  Logger.add(
-    LoggerLevel.info,
+  AppLogger.log(
     'Blocked by ${response.request?.url.host} (HTTP ${response.statusCode}), '
     'challenge: ${isCloudflare(response)}, clearance sent: $cleared, '
     'browser user agent: '

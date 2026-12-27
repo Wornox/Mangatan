@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/services/http/cloudflare_check.dart';
+import 'package:mangayomi/utils/log/logger.dart';
 
 void main() {
   group('judgeCloudflareCheck', () {
@@ -93,6 +94,11 @@ void main() {
 
       running['https://a.test/1']!.complete(CloudflareOutcome.passed);
       expect(await a, CloudflareOutcome.passed);
+      // What Share logs takes.
+      expect(
+        AppLogger.snapshot(),
+        contains('Cloudflare check on a.test: passed'),
+      );
       expect(await again, CloudflareOutcome.passed);
       await pumpEventQueue();
       expect(running.keys, contains('https://c.test/'));

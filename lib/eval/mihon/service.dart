@@ -30,7 +30,7 @@ import 'models.dart';
 
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/utils/constant.dart';
-import 'package:mangayomi/utils/log/log.dart';
+import 'package:mangayomi/utils/log/logger.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 
 /// Some Mihon sources return memo data without repeating the requested slug.
@@ -117,8 +117,7 @@ class MihonExtensionService implements ExtensionService {
     final outcome = await _passCheck(url);
     final retried = outcome?.keepsCookies ?? false ? await attempt() : null;
     if (outcome?.keepsCookies ?? false) {
-      Logger.add(
-        LoggerLevel.info,
+      AppLogger.log(
         '${source.name} after its check: '
         '${retried == null ? 'still blocked' : 'answered'}',
       );

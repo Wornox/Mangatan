@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mangayomi/modules/browse/global_search/blocked_source.dart';
 import 'package:mangayomi/services/http/cloudflare_check.dart';
-import 'package:mangayomi/utils/log/log.dart';
+import 'package:mangayomi/utils/log/logger.dart';
 import 'package:mangayomi/modules/widgets/in_library_badge.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/modules/browse/sources/widgets/source_list_tile.dart';
@@ -581,10 +581,7 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
       result = 'failed';
       _show(null, error: e.toString());
     }
-    Logger.add(
-      LoggerLevel.info,
-      'Search on ${widget.source.name} after its check: $result',
-    );
+    AppLogger.log('Search on ${widget.source.name} after its check: $result');
   }
 
   @override

@@ -7,7 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:mangayomi/services/http/cf_proxy_store.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/utils/error_toast.dart';
-import 'package:mangayomi/utils/log/log.dart';
+import 'package:mangayomi/utils/log/logger.dart';
 
 /// How opening a blocked page in a web view ended.
 enum CloudflareOutcome {
@@ -266,10 +266,7 @@ class CloudflareChecks {
     }
     try {
       final outcome = await _runner(url);
-      Logger.add(
-        LoggerLevel.info,
-        'Cloudflare check on $host: ${outcome.name}',
-      );
+      AppLogger.log('Cloudflare check on $host: ${outcome.name}');
       return outcome;
     } catch (e, stackTrace) {
       recordError(e, stack: stackTrace, source: 'cloudflare check');
