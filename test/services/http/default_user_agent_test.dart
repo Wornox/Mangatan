@@ -160,6 +160,24 @@ void main() {
     });
   });
 
+  test('a clearance goes with the user agent it was given to', () {
+    String? sentWith(String cookie) {
+      final request = http.Request('GET', Uri.parse('https://source.example/'))
+        ..headers['User-Agent'] = 'Source browser';
+      applyStoredRequestHeaders(
+        request,
+        cookieHeaders: {HttpHeaders.cookieHeader: cookie},
+        userAgent: 'Checked browser',
+        useDefaultUserAgent: false,
+      );
+      expect(request.headers[HttpHeaders.cookieHeader], cookie);
+      return request.headers[HttpHeaders.userAgentHeader];
+    }
+
+    expect(sentWith('cf_clearance=token'), 'Checked browser');
+    expect(sentWith('session=token'), 'Source browser');
+  });
+
   test('a site that let the web view in gets its user agent', () async {
     Future<String?> sentTo(String url) async {
       final request = await MCookieManager(null)

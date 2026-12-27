@@ -351,7 +351,8 @@ String normalizeUserAgent(String userAgent) {
 }
 
 /// Applies the configured browser identity as a fallback. Extensions that need
-/// a source-specific user agent keep their explicit header.
+/// a source-specific user agent keep their explicit header, unless a Cloudflare
+/// clearance goes with it (see [applyStoredRequestHeaders]).
 @visibleForTesting
 void applyDefaultUserAgent(BaseRequest request, String? userAgent) {
   if (hasUserAgentHeader(request.headers) || userAgent == null) return;
@@ -376,6 +377,16 @@ void applyStoredRequestHeaders(
   if (cookieHeaders.isNotEmpty &&
       request.headers[HttpHeaders.cookieHeader] == null) {
     request.headers.addAll(cookieHeaders);
+    // Cloudflare accepts a clearance only together with the user agent it was
+    // given to, so a source's own one would make the passed check worthless.
+    if ((cookieHeaders[HttpHeaders.cookieHeader] ?? '').contains(
+          'cf_clearance=',
+        ) &&
+        normalizeUserAgent(userAgent ?? '').isNotEmpty) {
+      request.headers.removeWhere(
+        (key, _) => key.toLowerCase() == HttpHeaders.userAgentHeader,
+      );
+    }
   }
   if (cookieHeaders.isNotEmpty || useDefaultUserAgent) {
     applyDefaultUserAgent(request, userAgent);
