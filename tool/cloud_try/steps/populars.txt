@@ -33,8 +33,20 @@ network stop
 back
 pause 2
 readall after-restart
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+network start
 tap Refresh
 film 10 refresh
 pause 30
+network stop
 shot refreshed
 applog .
