@@ -49,7 +49,7 @@ readall solo-leveling-failed
 tap? .* sources? with no results.*
 pause 2
 readall solo-leveling-nothing
-applog Cloudflare|Blocked by|Search on
+applog Cloudflare|Blocked by|Search on|has moved to
 tap Clear text
 pause 1
 tapat 40 8.4
@@ -64,4 +64,4 @@ readall one-piece-failed
 tap? .* sources? with no results.*
 pause 2
 readall one-piece-nothing
-applog Cloudflare|Blocked by|Search on
+applog Cloudflare|Blocked by|Search on|has moved to
