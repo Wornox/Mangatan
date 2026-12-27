@@ -45,6 +45,29 @@ void main() {
     ));
   });
 
+  test('an extension error is told apart from others', () {
+    expect(
+      extensionErrorMessage(
+        'Error: Unable to locate main script at loadKey (<eval>:19:25)',
+      ),
+      'Unable to locate main script',
+    );
+    expect(
+      extensionErrorMessage(
+        "TypeError: cannot read property 'values' of undefined "
+        'at search (<eval>:46:1)',
+      ),
+      "cannot read property 'values' of undefined",
+    );
+    expect(extensionErrorMessage('OPDS URL required'), isNull);
+    expect(
+      isConnectionError(
+        'Error: MangaFire: Failed to fetch at runInSite (<eval>:129:38)',
+      ),
+      isTrue,
+    );
+  });
+
   test('another error is not', () async {
     const broken = 'TypeError: cannot read property';
     expect(await failingWith(broken, times: 9), (

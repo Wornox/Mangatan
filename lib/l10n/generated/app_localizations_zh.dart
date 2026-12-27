@@ -3161,6 +3161,11 @@ class AppLocalizationsZh extends AppLocalizations {
       'The site could not be reached. It may be offline, or blocked on this network';
 
   @override
+  String source_extension_error(String message) {
+    return 'The extension may need an update: $message';
+  }
+
+  @override
   String sources_failed(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
