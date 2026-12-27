@@ -3,6 +3,9 @@ include manga-sources
 tap Global search
 film 20 first-time
 pause 60
+# Closes the keyboard, which would take the swipes for typing.
+back
+pause 2
 readall loaded
 back
 pause 2
@@ -12,9 +15,11 @@ film 5 again
 pause 5
 network stop
 back
+pause 1
+back
 pause 2
 restart
-pause 12
+pause 15
 tap? Browse / Tab.*
 pause 3
 tap Browse / Tab.*
@@ -25,6 +30,8 @@ tap Global search
 film 5 after-restart
 pause 5
 network stop
+back
+pause 2
 readall after-restart
 tap Refresh
 film 10 refresh
