@@ -89,6 +89,13 @@ class Android:
     def back(self):
         self.shell("input keyevent BACK")
 
+    def enter(self):
+        self.shell("input keyevent ENTER")
+
+    def app_log(self):
+        """Needs "Save logs across restarts" under More > About."""
+        return self.shell(f"cat {self.folder}/logs.txt")
+
     def record(self, on):
         """Records which sites are asked and when, not what is sent."""
         if on:
@@ -168,6 +175,9 @@ class Windows:
 
     def back(self):
         self.keyboard.send_keys("{ESC}")
+
+    def enter(self):
+        self.keyboard.send_keys("{ENTER}")
 
     def log(self):
         return subprocess.run(
@@ -266,6 +276,11 @@ class Walk:
             self.device.record(rest == "start")
         elif verb == "type":
             self.device.type(rest)
+        elif verb == "enter":
+            self.device.enter()
+        elif verb == "applog":
+            lines = [line for line in self.device.app_log().splitlines() if re.search(rest, line)]
+            print("\n".join(["The app's log:", *lines[-200:]]))
         elif verb == "back":
             self.device.back()
         elif verb == "pause":
