@@ -87,7 +87,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
       if (_checking || controller == null) return;
       _checking = true;
       try {
-        if (await check.poll(controller) != CloudflareOutcome.passed) return;
+        if (!((await check.poll(controller))?.keepsCookies ?? false)) return;
         await check.save(controller);
         // Not again when the user is closing it at the same moment.
         if (!mounted || _routePopped) return;
@@ -463,8 +463,8 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
                       onWebViewCreated: (controller) async {
                         _webViewController = controller;
                       },
-                      onReceivedHttpError: (_, request, _) =>
-                          _check?.httpError(request),
+                      onReceivedHttpError: (_, request, response) =>
+                          _check?.httpError(request, response),
                       onLoadStart: (controller, url) async {
                         _check?.loadStarted();
                         setState(() {
@@ -575,7 +575,8 @@ class MyInAppBrowser extends InAppBrowser {
   void onLoadStart(url) => check?.loadStarted();
 
   @override
-  void onReceivedHttpError(request, errorResponse) => check?.httpError(request);
+  void onReceivedHttpError(request, errorResponse) =>
+      check?.httpError(request, errorResponse);
 
   @override
   void onLoadStop(url) async {

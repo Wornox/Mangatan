@@ -3186,11 +3186,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get blocked_refused =>
-      'The site refused the request. Tap to open the page';
+      'The site itself blocks this connection. A VPN can cause that';
+
+  @override
+  String get blocked_unreachable =>
+      'The site\'s page did not open in time. Tap to try it yourself';
+
+  @override
+  String get blocked_page_missing =>
+      'The site has no page at this address (404). The source may be out of date';
 
   @override
   String get blocked_after_check =>
-      'Passed the check, but the site still blocks the app';
+      'The page opens in a browser, but the site still blocks the app';
 
   @override
   String sources_with_no_results(int count) {

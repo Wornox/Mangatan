@@ -17,8 +17,21 @@ enum CloudflareOutcome {
   /// A challenge was still on the page when the time ran out.
   needsPerson,
 
-  /// The site refused the page without a challenge, or did not open at all.
+  /// The page answered without a challenge, but the site does not have it.
+  /// Its cookies are saved all the same.
+  pageMissing,
+
+  /// The site refused the browser too, without offering a challenge.
   refused,
+
+  /// The page did not open in time.
+  unreachable,
+}
+
+extension CloudflareOutcomeCookies on CloudflareOutcome {
+  /// The site let the browser in, so asking again with its cookies can help.
+  bool get keepsCookies =>
+      this == CloudflareOutcome.passed || this == CloudflareOutcome.pageMissing;
 }
 
 /// A site answered a source's request with a block instead of content.
@@ -86,19 +99,26 @@ class ChallengeDeferral {
 ///
 /// [before] and [now] are the `cf_clearance` cookie. One left from an earlier
 /// check is no sign of a pass: it is still there when it has stopped working.
+/// A new one is, but the page that follows it tells more, so that is waited
+/// for until [outOfPatience]. [status] is that page's HTTP status.
 @visibleForTesting
 CloudflareOutcome? judgeCloudflareCheck({
   required String? before,
   required String? now,
   required bool loaded,
   required bool challenge,
-  required bool httpError,
+  required int? status,
+  bool outOfPatience = false,
 }) {
-  if (now != null && now.isNotEmpty && now != before) {
-    return CloudflareOutcome.passed;
+  if (!loaded || challenge) {
+    final cleared = now != null && now.isNotEmpty && now != before;
+    return cleared && outOfPatience ? CloudflareOutcome.passed : null;
   }
-  if (!loaded || challenge) return null;
-  return httpError ? CloudflareOutcome.refused : CloudflareOutcome.passed;
+  return switch (status) {
+    null || < 400 => CloudflareOutcome.passed,
+    404 || 410 => CloudflareOutcome.pageMissing,
+    _ => CloudflareOutcome.refused,
+  };
 }
 
 /// Follows one web view through a check. Shared by the check in the
@@ -106,11 +126,17 @@ CloudflareOutcome? judgeCloudflareCheck({
 class CloudflareObserver {
   CloudflareObserver(this.url);
 
+  /// How long the page after a passed challenge may take to load.
+  static const _patience = Duration(seconds: 5);
+
   final String url;
   String? _before;
   bool _ready = false;
   bool _loaded = false;
-  bool _httpError = false;
+  @visibleForTesting
+  int? errorStatus;
+  int? _status;
+  Stopwatch? _cleared;
   bool challenge = false;
 
   Future<String?> _clearance(InAppWebViewController? controller) async {
@@ -133,16 +159,19 @@ class CloudflareObserver {
     }
   }
 
-  void loadStarted() {
-    _loaded = false;
-    _httpError = false;
-  }
+  void loadStarted() => _loaded = false;
 
-  void httpError(WebResourceRequest request) {
-    if (request.isForMainFrame ?? false) _httpError = true;
+  /// May come before or after [loadStarted] for the same page, so it is kept
+  /// until that page has loaded.
+  void httpError(WebResourceRequest request, WebResourceResponse response) {
+    if (request.isForMainFrame ?? false) {
+      errorStatus = response.statusCode ?? 400;
+    }
   }
 
   Future<void> loadStopped(InAppWebViewController controller) async {
+    var status = errorStatus;
+    errorStatus = null;
     try {
       // Cloudflare's own challenge page defines this; the site's pages do not.
       challenge =
@@ -151,8 +180,18 @@ class CloudflareObserver {
           ) ==
           true;
     } catch (_) {
-      challenge = _httpError;
+      challenge = status != null;
     }
+    try {
+      // The page's own record of its status, where the web view keeps one.
+      final own = await controller.evaluateJavascript(
+        source:
+            "(performance.getEntriesByType('navigation')[0] || {})"
+            ".responseStatus || 0",
+      );
+      if (own is num && own > 0) status = own.toInt();
+    } catch (_) {}
+    _status = status;
     _loaded = true;
   }
 
@@ -167,12 +206,14 @@ class CloudflareObserver {
       _before = now;
       _ready = true;
     }
+    if (now != null && now != _before) _cleared ??= Stopwatch()..start();
     return judgeCloudflareCheck(
       before: _before,
       now: now,
       loaded: _loaded,
       challenge: challenge,
-      httpError: _httpError,
+      status: _status,
+      outOfPatience: (_cleared?.elapsed ?? Duration.zero) > _patience,
     );
   }
 
@@ -232,7 +273,7 @@ class CloudflareChecks {
       return outcome;
     } catch (e, stackTrace) {
       recordError(e, stack: stackTrace, source: 'cloudflare check');
-      return CloudflareOutcome.refused;
+      return CloudflareOutcome.unreachable;
     } finally {
       if (_queue.isEmpty) {
         _active--;
@@ -279,14 +320,14 @@ class CloudflareChecks {
         if (controller == null) continue;
         final outcome = await page.observer.poll(controller);
         if (outcome == null) continue;
-        if (outcome == CloudflareOutcome.passed) {
+        if (outcome.keepsCookies) {
           await page.observer.save(controller);
         }
         return outcome;
       }
       return page.observer.challenge
           ? CloudflareOutcome.needsPerson
-          : CloudflareOutcome.refused;
+          : CloudflareOutcome.unreachable;
     } finally {
       if (beneathApp) {
         CloudflareCheckHost._pages.value = [
@@ -315,8 +356,8 @@ class CloudflareCheckPage {
   void httpError(
     InAppWebViewController _,
     WebResourceRequest request,
-    WebResourceResponse _,
-  ) => observer.httpError(request);
+    WebResourceResponse response,
+  ) => observer.httpError(request, response);
   void loadStopped(InAppWebViewController value, WebUri? _) =>
       unawaited(observer.loadStopped(value));
 }

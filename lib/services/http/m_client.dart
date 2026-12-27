@@ -426,11 +426,14 @@ class LoggerInterceptor extends InterceptorContract {
         print(content);
         Logger.add(LoggerLevel.info, content);
       }
-      if (cloudflare &&
-          !ChallengeDeferral.note(
-            response.request?.url.toString() ?? '',
-            response.statusCode,
-          )) {
+      final url = response.request?.url.toString() ?? '';
+      // A search lists a plain refusal as well. Elsewhere that stays what it
+      // was, the source's own error.
+      final listed =
+          (cloudflare || response.statusCode == HttpStatus.forbidden) &&
+          ChallengeDeferral.note(url, response.statusCode);
+      if (listed) _logBlock(response);
+      if (cloudflare && !listed) {
         final scope = Zone.current[_cloudflareAlertScopeKey];
         if (scope is CloudflareAlertScope) {
           scope._record(response);
@@ -442,6 +445,29 @@ class LoggerInterceptor extends InterceptorContract {
 
     return response;
   }
+}
+
+/// Whether a blocked request looked like the browser that passed the check.
+/// Only yes or no: the values themselves must not reach a shared log.
+void _logBlock(BaseResponse response) {
+  final headers = {
+    for (final MapEntry(:key, :value)
+        in response.request?.headers.entries ??
+            const <MapEntry<String, String>>[])
+      key.toLowerCase(): value,
+  };
+  final cleared =
+      headers[HttpHeaders.cookieHeader]?.contains('cf_clearance=') ?? false;
+  final browser = normalizeUserAgent(
+    settingsRepository.fieldOrNull((s) => s.userAgentProperty()) ?? '',
+  );
+  Logger.add(
+    LoggerLevel.info,
+    'Blocked by ${response.request?.url.host} (HTTP ${response.statusCode}), '
+    'challenge: ${isCloudflare(response)}, clearance sent: $cleared, '
+    'browser user agent: '
+    '${headers[HttpHeaders.userAgentHeader] == browser}',
+  );
 }
 
 final _cloudflareAlertScopeKey = Object();
@@ -703,7 +729,7 @@ Future<void> _handleResolveCf(HttpRequest request) async {
     final outcome = await CloudflareChecks.instance.check(url);
     request.response
       ..headers.contentType = ContentType.json
-      ..write(jsonEncode({'result': outcome == CloudflareOutcome.passed}))
+      ..write(jsonEncode({'result': outcome.keepsCookies}))
       ..close();
   } catch (e) {
     request.response

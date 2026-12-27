@@ -26,7 +26,15 @@ import '../test_utils/isar_library.dart';
 /// to the results once their check has passed.
 void main() {
   late Directory directory;
-  const names = ['Works', 'Passes', 'Person', 'Stubborn', 'Empty'];
+  const names = [
+    'Works',
+    'Passes',
+    'Person',
+    'Stubborn',
+    'Empty',
+    'Refused',
+    'Gone',
+  ];
   final original = CloudflareChecks.instance;
 
   setUpAll(() async {
@@ -64,12 +72,15 @@ void main() {
     );
     final gate = Completer<void>();
     CloudflareChecks.instance = CloudflareChecks(
-      maxConcurrent: 5,
+      maxConcurrent: 9,
       runner: (url) async {
         await gate.future;
-        return url.contains('person')
-            ? CloudflareOutcome.needsPerson
-            : CloudflareOutcome.passed;
+        return switch (Uri.parse(url).host) {
+          'person.test' => CloudflareOutcome.needsPerson,
+          'refused.test' => CloudflareOutcome.refused,
+          'gone.test' => CloudflareOutcome.pageMissing,
+          _ => CloudflareOutcome.passed,
+        };
       },
     );
     final asked = <String, int>{};
@@ -105,7 +116,12 @@ void main() {
               ChallengeDeferral.note('$url/search', 403);
               return MPages(list: []);
             }
-            if (name == 'Person' || name == 'Stubborn') {
+            if (const {
+              'Person',
+              'Stubborn',
+              'Refused',
+              'Gone',
+            }.contains(name)) {
               throw SourceBlockedException(url);
             }
             return MPages(
@@ -124,8 +140,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('Works found'), findsOneWidget);
-    expect(find.text('3 sources blocked the request'), findsOneWidget);
-    expect(find.text('Checking the page in the background'), findsNWidgets(3));
+    expect(find.text('5 sources blocked the request'), findsOneWidget);
+    expect(find.text('Checking the page in the background'), findsNWidgets(5));
     expect(find.text('1 source with no results'), findsOneWidget);
 
     gate.complete();
@@ -133,15 +149,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('Passes found'), findsOneWidget);
-    expect(find.text('2 sources blocked the request'), findsOneWidget);
+    expect(find.text('4 sources blocked the request'), findsOneWidget);
     expect(find.textContaining('Cloudflare wants a person'), findsOneWidget);
     expect(find.textContaining('still blocks the app'), findsOneWidget);
+    expect(find.textContaining('itself blocks this'), findsOneWidget);
+    expect(find.textContaining('(404)'), findsOneWidget);
     expect(asked, {
       'Works': 1,
       'Passes': 2,
       'Person': 1,
       'Stubborn': 2,
       'Empty': 1,
+      'Refused': 1,
+      'Gone': 2,
     });
   });
 }

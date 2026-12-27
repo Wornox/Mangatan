@@ -115,10 +115,8 @@ class MihonExtensionService implements ExtensionService {
     if (ChallengeDeferral.note(url, 403)) throw SourceBlockedException(url);
 
     final outcome = await _passCheck(url);
-    final retried = outcome == CloudflareOutcome.passed
-        ? await attempt()
-        : null;
-    if (outcome == CloudflareOutcome.passed) {
+    final retried = outcome?.keepsCookies ?? false ? await attempt() : null;
+    if (outcome?.keepsCookies ?? false) {
       Logger.add(
         LoggerLevel.info,
         '${source.name} after its check: '

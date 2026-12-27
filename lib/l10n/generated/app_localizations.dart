@@ -5886,13 +5886,25 @@ abstract class AppLocalizations {
   /// No description provided for @blocked_refused.
   ///
   /// In en, this message translates to:
-  /// **'The site refused the request. Tap to open the page'**
+  /// **'The site itself blocks this connection. A VPN can cause that'**
   String get blocked_refused;
+
+  /// No description provided for @blocked_unreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The site\'s page did not open in time. Tap to try it yourself'**
+  String get blocked_unreachable;
+
+  /// No description provided for @blocked_page_missing.
+  ///
+  /// In en, this message translates to:
+  /// **'The site has no page at this address (404). The source may be out of date'**
+  String get blocked_page_missing;
 
   /// No description provided for @blocked_after_check.
   ///
   /// In en, this message translates to:
-  /// **'Passed the check, but the site still blocks the app'**
+  /// **'The page opens in a browser, but the site still blocks the app'**
   String get blocked_after_check;
 
   /// Header of the collapsed group in global search holding every source that failed or found nothing.

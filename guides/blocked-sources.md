@@ -16,8 +16,10 @@ that found nothing. The rest of the search does not wait for them.
 | --- | --- | --- |
 | Checking the page in the background | The automatic check is running, two sites at a time | Wait. The source moves to the results when it passes |
 | Cloudflare wants a person to check | The check did not pass within 15 seconds | Tap it and do what the page asks. The page closes by itself and the source is asked again |
-| The site refused the request | The site blocks without offering a check | Tap to look at the page. A sign-in may help. Go back to ask the source again |
-| Passed the check, but the site still blocks the app | The page opens in a browser, but the site turns the app away | Try later, or use another source |
+| The site itself blocks this connection | The site shows "you have been blocked" or a similar page instead of a check, so there is nothing to pass | Turn off a VPN or change the network, then search again. The app does not get around such a block |
+| The site has no page at this address (404) | The site is there, but not the page the source asked for | Update the extension. The site may have changed, or it answers a search without results this way |
+| The site's page did not open in time | Nothing loaded within 15 seconds | Tap it to try it yourself, or search again later |
+| The page opens in a browser, but the site still blocks the app | The check passed or was not needed, and the site turns the app away all the same | Try later, or use another source |
 
 ## Outside a search
 
@@ -35,4 +37,4 @@ that found nothing. The rest of the search does not wait for them.
   the app.
 - On Linux the app cannot check pages by itself, so only the proxy works.
 - **About > Share logs** has a line for each check with how it ended, and
-  whether the source answered after it.
+  whether the source answered after it. It names the site, but holds no cookies.

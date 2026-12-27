@@ -11,8 +11,14 @@ enum BlockState {
   /// Its page wants a person.
   needsPerson,
 
-  /// Its page refuses without offering a check.
+  /// Its site refuses the browser too, without offering a check.
   refused,
+
+  /// Its page did not open in time.
+  unreachable,
+
+  /// It still blocks the app, and has no page at the address it was asked for.
+  pageMissing,
 
   /// Its check passed, yet it blocked the request that followed.
   afterCheck,
@@ -31,8 +37,9 @@ class BlockedSource {
   /// The page to open to get past the block.
   final String url;
 
-  /// Asks the source again, once its page has been opened.
-  final Future<void> Function() retry;
+  /// Asks the source again once its page has been opened, given whether that
+  /// page's check passed.
+  final Future<void> Function(bool passed) retry;
 }
 
 /// Runs [fetch] without waiting for a check when [source]'s site blocks it.

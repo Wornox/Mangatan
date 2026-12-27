@@ -92,7 +92,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   }
 
   Future<void> _openBlocked(BlockedSource blocked) async {
-    await context.push<Object?>(
+    final passed = await context.push<Object?>(
       '/mangawebview',
       extra: {
         'url': blocked.url,
@@ -101,7 +101,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         'closeWhenPassed': blocked.state == BlockState.needsPerson,
       },
     );
-    await blocked.retry();
+    await blocked.retry(passed == true);
   }
 
   /// The sources whose site blocked the search. Open by default: unlike the
@@ -139,6 +139,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                   BlockState.checking => l10n.blocked_checking,
                   BlockState.needsPerson => l10n.blocked_needs_person,
                   BlockState.refused => l10n.blocked_refused,
+                  BlockState.unreachable => l10n.blocked_unreachable,
+                  BlockState.pageMissing => l10n.blocked_page_missing,
                   BlockState.afterCheck => l10n.blocked_after_check,
                 }),
                 trailing: entry.state == BlockState.checking
@@ -521,7 +523,13 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
       _isLoading = false;
     });
     widget.onBlocked?.call(
-      BlockedSource(state: state, url: url, retry: () => _retry(url)),
+      BlockedSource(
+        state: state,
+        url: url,
+        // Without a pass, a block that stays keeps its reason.
+        retry: (passed) =>
+            _retry(url, ifBlocked: passed ? BlockState.afterCheck : state),
+      ),
     );
   }
 
@@ -532,6 +540,10 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
     switch (outcome) {
       case CloudflareOutcome.passed:
         await _retry(block.url);
+      case CloudflareOutcome.pageMissing:
+        await _retry(block.url, ifBlocked: BlockState.pageMissing);
+      case CloudflareOutcome.unreachable:
+        _reportBlock(BlockState.unreachable, block.url);
       case CloudflareOutcome.needsPerson:
         _reportBlock(BlockState.needsPerson, block.url);
       case CloudflareOutcome.refused:
@@ -540,7 +552,10 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
   }
 
   /// Asks again after the source's page has been opened.
-  Future<void> _retry(String url) async {
+  Future<void> _retry(
+    String url, {
+    BlockState ifBlocked = BlockState.afterCheck,
+  }) async {
     if (!mounted) return;
     _reportBlock(BlockState.checking, url);
     if (widget.query.trim().isEmpty) {
@@ -561,7 +576,7 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
       result = '${found?.list.length ?? 0} titles';
       _show(found);
     } on SourceBlockedException {
-      _reportBlock(BlockState.afterCheck, url);
+      _reportBlock(ifBlocked, url);
     } catch (e) {
       result = 'failed';
       _show(null, error: e.toString());

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/services/http/cloudflare_check.dart';
 
@@ -10,35 +11,71 @@ void main() {
       String? now,
       bool loaded = true,
       bool challenge = false,
-      bool httpError = false,
+      int? status,
+      bool outOfPatience = false,
     }) => judgeCloudflareCheck(
       before: before,
       now: now,
       loaded: loaded,
       challenge: challenge,
-      httpError: httpError,
+      status: status,
+      outOfPatience: outOfPatience,
     );
 
     test('an old clearance cookie is not a pass', () {
-      expect(
-        judge(before: 'old', now: 'old', challenge: true, httpError: true),
-        isNull,
-      );
-      expect(judge(before: 'old', now: 'old', loaded: false), isNull);
+      for (final loaded in [true, false]) {
+        expect(
+          judge(
+            before: 'old',
+            now: 'old',
+            loaded: loaded,
+            challenge: true,
+            outOfPatience: true,
+          ),
+          isNull,
+        );
+      }
     });
 
-    test('a new clearance cookie is a pass', () {
+    test('after a new clearance cookie the next page decides', () {
+      expect(judge(before: 'old', now: 'new', challenge: true), isNull);
+      expect(judge(now: 'new', status: 200), CloudflareOutcome.passed);
+      expect(judge(now: 'new', status: 403), CloudflareOutcome.refused);
       expect(
-        judge(before: 'old', now: 'new', challenge: true),
+        judge(now: 'new', loaded: false, outOfPatience: true),
         CloudflareOutcome.passed,
       );
-      expect(judge(now: 'new', loaded: false), CloudflareOutcome.passed);
     });
 
-    test('a page that opens is a pass, one that errors is refused', () {
+    test('a page without a challenge is told apart by its status', () {
       expect(judge(), CloudflareOutcome.passed);
-      expect(judge(httpError: true), CloudflareOutcome.refused);
+      expect(judge(status: 200), CloudflareOutcome.passed);
+      expect(judge(status: 403), CloudflareOutcome.refused);
+      expect(judge(status: 404), CloudflareOutcome.pageMissing);
     });
+  });
+
+  // On a phone, pages showing 403 and 404 were counted as passed. An error
+  // reported before the page is said to start used to be forgotten.
+  test('keeps an error reported before the page starts', () async {
+    final observer = CloudflareObserver('https://blocked.test/')
+      ..httpError(
+        WebResourceRequest(
+          url: WebUri('https://blocked.test/'),
+          isForMainFrame: true,
+        ),
+        WebResourceResponse(statusCode: 403),
+      )
+      ..loadStarted();
+    expect(observer.errorStatus, 403);
+    observer.httpError(
+      WebResourceRequest(
+        url: WebUri('https://blocked.test/image'),
+        isForMainFrame: false,
+      ),
+      WebResourceResponse(statusCode: 404),
+    );
+    expect(observer.errorStatus, 403);
   });
 
   group('CloudflareChecks', () {
@@ -62,7 +99,7 @@ void main() {
 
       // A failing check gives its place back too.
       running['https://b.test/']!.completeError(StateError('no web view'));
-      expect(await b, CloudflareOutcome.refused);
+      expect(await b, CloudflareOutcome.unreachable);
       running['https://c.test/']!.complete(CloudflareOutcome.needsPerson);
       expect(await c, CloudflareOutcome.needsPerson);
 
