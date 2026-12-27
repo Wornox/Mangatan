@@ -1,0 +1,44 @@
+# Typed searches of all manga sources: only matching titles, and the sources
+# that failed apart from those without results.
+include manga-sources
+tap Global search
+pause 2
+type mr zombie
+enter
+pause 90
+readall mr-zombie
+tap? .* sources? failed.*
+pause 2
+readall mr-zombie-failed
+tap? .* sources? with no results.*
+pause 2
+readall mr-zombie-nothing
+tap Clear text
+pause 1
+# The field, which has no name while it is empty.
+tapat 40 8.4
+type One Piece
+enter
+pause 90
+readall one-piece
+tap? .* sources? failed.*
+pause 2
+readall one-piece-failed
+tap? .* sources? with no results.*
+pause 2
+readall one-piece-nothing
+tap Clear text
+pause 1
+# The field, which has no name while it is empty.
+tapat 40 8.4
+type Solo Leveling
+enter
+pause 90
+readall solo-leveling
+tap? .* sources? failed.*
+pause 2
+readall solo-leveling-failed
+tap? .* sources? with no results.*
+pause 2
+readall solo-leveling-nothing
+applog .

@@ -6,7 +6,7 @@ type Solo Leveling
 enter
 pause 240
 readall solo-leveling
-tap .* sources? with no results.*
+tap? .* sources? with no results.*
 pause 2
 readall solo-leveling-nothing
 tap Clear text
@@ -16,7 +16,7 @@ type One Piece
 enter
 pause 120
 readall one-piece
-tap .* sources? with no results.*
+tap? .* sources? with no results.*
 pause 2
 readall one-piece-nothing
 tap Clear text
@@ -26,7 +26,7 @@ type the
 enter
 pause 120
 readall the
-tap .* sources? with no results.*
+tap? .* sources? with no results.*
 pause 2
 readall the-nothing
 applog .
