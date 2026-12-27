@@ -169,16 +169,22 @@ class CloudflareObserver {
     }
   }
 
+  /// Looks for a challenge on the page as it is now. Also of use on a page
+  /// that never finished loading: one can stop at its challenge.
+  Future<void> readChallenge(InAppWebViewController controller) async {
+    // Cloudflare's own challenge page defines this; the site's pages do not.
+    challenge =
+        await controller.evaluateJavascript(
+          source: "typeof window._cf_chl_opt !== 'undefined'",
+        ) ==
+        true;
+  }
+
   Future<void> loadStopped(InAppWebViewController controller) async {
     var status = errorStatus;
     errorStatus = null;
     try {
-      // Cloudflare's own challenge page defines this; the site's pages do not.
-      challenge =
-          await controller.evaluateJavascript(
-            source: "typeof window._cf_chl_opt !== 'undefined'",
-          ) ==
-          true;
+      await readChallenge(controller);
     } catch (_) {
       challenge = status != null;
     }
@@ -321,6 +327,15 @@ class CloudflareChecks {
           await page.observer.save(controller);
         }
         return outcome;
+      }
+      if (page.controller case final controller?) {
+        try {
+          await page.observer
+              .readChallenge(controller)
+              .timeout(const Duration(seconds: 2));
+        } catch (_) {
+          // What the page showed last still stands.
+        }
       }
       return page.observer.challenge
           ? CloudflareOutcome.needsPerson
