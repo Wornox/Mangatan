@@ -8,7 +8,7 @@ enter
 film 30 frieren
 pause 30
 network stop
-applog Cloudflare check|Search on
+applog Cloudflare|Blocked by|Search on|403
 readall frieren-results
 tap? .* sources? with no results.*
 pause 2
@@ -23,7 +23,7 @@ enter
 film 30 demon-slayer
 pause 30
 network stop
-applog Cloudflare check|Search on
+applog Cloudflare|Blocked by|Search on|403
 readall demon-slayer-results
 tap? .* sources? with no results.*
 pause 2
@@ -38,7 +38,7 @@ enter
 film 30 one-piece
 pause 30
 network stop
-applog Cloudflare check|Search on
+applog Cloudflare|Blocked by|Search on|403
 readall one-piece-results
 tap? .* sources? with no results.*
 pause 2

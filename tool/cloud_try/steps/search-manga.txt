@@ -8,7 +8,7 @@ enter
 film 30 one-piece
 pause 30
 network stop
-applog Cloudflare check|Search on
+applog Cloudflare|Blocked by|Search on|403
 readall one-piece-results
 tap? .* sources? with no results.*
 pause 2
@@ -23,7 +23,7 @@ enter
 film 30 naruto
 pause 30
 network stop
-applog Cloudflare check|Search on
+applog Cloudflare|Blocked by|Search on|403
 readall naruto-results
 tap? .* sources? with no results.*
 pause 2
@@ -38,7 +38,7 @@ enter
 film 30 solo-leveling
 pause 30
 network stop
-applog Cloudflare check|Search on
+applog Cloudflare|Blocked by|Search on|403
 readall solo-leveling-results
 tap? .* sources? with no results.*
 pause 2

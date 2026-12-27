@@ -27,6 +27,8 @@ install Coffee Manga
 pause 2
 install Comix
 pause 2
+install DragonTea
+pause 2
 install MangaDex
 pause 2
 install MangaEffect
