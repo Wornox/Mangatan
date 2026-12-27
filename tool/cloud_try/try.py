@@ -49,6 +49,11 @@ class Android:
         self.shell(f"pm grant {self.app} android.permission.POST_NOTIFICATIONS")
         self.shell(f"mkdir -p {self.folder}/local")
         self.adb("push", SAMPLE + "/.", f"{self.folder}/local/")
+        # A slow machine makes Android's own home screen hang and say so on top.
+        self.shell("settings put global hide_error_dialogs 1")
+        for text, (x, y) in self.texts():
+            if text == "Wait":
+                self.tap(x, y)
         self.shell("logcat -c")
         self.shell(f"monkey -p {self.app} -c android.intent.category.LAUNCHER 1")
 
