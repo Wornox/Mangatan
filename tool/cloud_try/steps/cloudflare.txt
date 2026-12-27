@@ -1,0 +1,28 @@
+# Searches many sources, watches the list of blocked ones and opens one of
+# them. It never answers a check: that is for a person.
+include manga-sources
+tap Global search
+pause 2
+type One Piece
+enter
+pause 3
+scroll
+scroll
+scroll
+scroll
+scroll
+scroll
+film 50 checking
+pause 20
+shot checked
+applog Cloudflare|Search on|403
+scrollto Cloudflare wants a person to check.*
+tap Cloudflare wants a person to check.*
+pause 5
+shot page
+pause 20
+shot page-later
+back
+pause 25
+shot back
+applog Cloudflare|Search on|403

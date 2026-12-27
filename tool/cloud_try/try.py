@@ -45,7 +45,7 @@ class Android:
         if installed.returncode:
             raise Failed("The build does not install")
         # Android's own screens for these are not what is tried here.
-        self.shell(f"appops set {self.app} MANAGE_EXTERNAL_STORAGE allow")
+        self.shell(f"appops set --uid {self.app} MANAGE_EXTERNAL_STORAGE allow")
         self.shell(f"pm grant {self.app} android.permission.POST_NOTIFICATIONS")
         self.shell(f"mkdir -p {self.folder}/local")
         self.adb("push", SAMPLE + "/.", f"{self.folder}/local/")
@@ -101,7 +101,7 @@ class Android:
 
     def app_log(self):
         """Needs "Save logs across restarts" under More > About."""
-        return self.shell(f"cat {self.folder}/logs.txt")
+        return self.shell(f"cat {self.folder}/logs.txt || ls -la {self.folder} 2>&1")
 
     def record(self, on):
         """Records which sites are asked and when, not what is sent."""
@@ -326,7 +326,8 @@ class Walk:
             self.device.enter()
         elif verb == "applog":
             lines = [line for line in self.device.app_log().splitlines() if re.search(rest, line)]
-            print("\n".join(["The app's log:", *lines[-200:]]))
+            whole = self.device.app_log().count("\n")
+            print("\n".join([f"The app's log, {len(lines)} of {whole} lines:", *lines[-200:]]))
         elif verb == "back":
             self.device.back()
         elif verb == "pause":

@@ -15,6 +15,8 @@ pause 2
 readall one-piece-nothing
 tap Clear text
 pause 1
+# The field, which has no name while it is empty.
+tapat 40 8.4
 type Naruto
 network start
 enter
@@ -28,6 +30,8 @@ pause 2
 readall naruto-nothing
 tap Clear text
 pause 1
+# The field, which has no name while it is empty.
+tapat 40 8.4
 type Solo Leveling
 network start
 enter

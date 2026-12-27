@@ -15,6 +15,8 @@ pause 2
 readall frieren-nothing
 tap Clear text
 pause 1
+# The field, which has no name while it is empty.
+tapat 40 8.4
 type Demon Slayer
 network start
 enter
@@ -28,6 +30,8 @@ pause 2
 readall demon-slayer-nothing
 tap Clear text
 pause 1
+# The field, which has no name while it is empty.
+tapat 40 8.4
 type One Piece
 network start
 enter
