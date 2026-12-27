@@ -33,6 +33,10 @@ English one, the app cannot tell it from a wrong result and hides it. The same
 goes for searching by author. Open the source from the list at the bottom, or
 search the other name.
 
+Each source is searched with its own default filters. Webtoons, for example,
+searches only its originals. To find fan series, open Webtoons and set its
+**Search Type** filter to Canvas.
+
 There is nothing to set up. **Migrate** and a source's own search page still
 show everything the source returns.
 
