@@ -381,9 +381,14 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 
   /// The error of a source in words that help. Opening the source still shows
   /// the whole error.
-  String _shortError(String error) => isConnectionError(error)
-      ? l10nLocalizations(context)!.source_unreachable
-      : error.replaceFirst(_bridgePreamble, '');
+  String _shortError(String error) {
+    final l10n = l10nLocalizations(context)!;
+    if (isConnectionError(error)) return l10n.source_unreachable;
+    if (extensionErrorMessage(error) case final message?) {
+      return l10n.source_extension_error(message);
+    }
+    return error.replaceFirst(_bridgePreamble, '');
+  }
 
   static final _bridgePreamble = RegExp(
     r'^.*?rejected the extension request \(HTTP \d+ at [^)]*\)\.\s*',
@@ -755,10 +760,20 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
         await _retry(block.url);
       case CloudflareOutcome.pageMissing:
         await _retry(block.url, ifBlocked: BlockState.pageMissing);
-      case CloudflareOutcome.unreachable:
-        _reportBlock(BlockState.unreachable, block.url);
-      case CloudflareOutcome.needsPerson:
-        _reportBlock(BlockState.needsPerson, block.url);
+      case CloudflareOutcome.unreachable || CloudflareOutcome.needsPerson:
+        _reportBlock(
+          outcome == CloudflareOutcome.needsPerson
+              ? BlockState.needsPerson
+              : BlockState.unreachable,
+          block.url,
+        );
+        // Several pages at once are slow, and a check often passes the second
+        // time. This waits behind the other first checks, and the source can
+        // be opened by hand in the meantime.
+        final again = await CloudflareChecks.instance.check(block.url);
+        if (_blocked && again == CloudflareOutcome.passed) {
+          await _retry(block.url);
+        }
       case CloudflareOutcome.refused:
         _reportBlock(BlockState.refused, block.url);
     }

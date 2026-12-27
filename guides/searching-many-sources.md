@@ -87,7 +87,8 @@ tried once more by itself.
 | The site could not be reached | It is offline, moved, or blocked on your network. If it stays that way for days, uninstall the source |
 | The site answered with an error (HTTP 500 and up) | The site is broken or overloaded. Try later |
 | The site answered with an error (HTTP 429) | Too many requests. Wait a few minutes |
-| Anything else | The extension's own message, such as a server address that is not set. An update of the extension may help |
+| The extension may need an update | The site changed or moved, and the extension no longer understands it. Update it, or use another source |
+| Anything else | The extension's own message, such as a server address that is not set |
 
 Tap a source to open it and see the whole error.
 
