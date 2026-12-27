@@ -468,6 +468,8 @@
   "read": "Read",
   "watch": "Watch",
   "popular": "Popular",
+  "populars": "Populars",
+  "popular_not_refreshed": "Could not refresh, showing the saved list",
   "open_in_browser": "Open in browser",
   "clear_cookie": "Clear cookie",
   "show_page_number": "Show page number",

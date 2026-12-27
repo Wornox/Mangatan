@@ -16,6 +16,7 @@ import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/browse/global_search/global_search_screen.dart';
 import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
 import 'package:mangayomi/services/get_popular.dart';
+import 'package:mangayomi/services/popular_snapshots.dart';
 import 'package:mangayomi/services/search.dart';
 import 'package:mangayomi/utils/headers.dart';
 
@@ -83,6 +84,9 @@ void main() {
           showNSFWStateProvider.overrideWithValue(true),
           onlyIncludePinnedSourceStateProvider.overrideWithValue(false),
           headersProvider.overrideWith((ref, args) => const {}),
+          popularSnapshotsProvider.overrideWithValue(
+            PopularSnapshots(directory: () async => directory),
+          ),
           getPopularProvider.overrideWith((ref, args) async {
             requests?.add('popular');
             return MPages(list: []);

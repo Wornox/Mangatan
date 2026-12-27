@@ -988,6 +988,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get popular => '流行';
 
   @override
+  String get populars => 'Populars';
+
+  @override
+  String get popular_not_refreshed =>
+      'Could not refresh, showing the saved list';
+
+  @override
   String get open_in_browser => '在浏览器中打开';
 
   @override

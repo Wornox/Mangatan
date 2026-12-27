@@ -1011,6 +1011,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get popular => 'Popüler';
 
   @override
+  String get populars => 'Populars';
+
+  @override
+  String get popular_not_refreshed =>
+      'Could not refresh, showing the saved list';
+
+  @override
   String get open_in_browser => 'Tarayıcıda Aç';
 
   @override

@@ -1014,6 +1014,13 @@ class AppLocalizationsAs extends AppLocalizations {
   String get popular => 'জনপ্ৰিয়';
 
   @override
+  String get populars => 'Populars';
+
+  @override
+  String get popular_not_refreshed =>
+      'Could not refresh, showing the saved list';
+
+  @override
   String get open_in_browser => 'ব্ৰাউজাৰত খোলক';
 
   @override

@@ -995,6 +995,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get popular => '인기';
 
   @override
+  String get populars => 'Populars';
+
+  @override
+  String get popular_not_refreshed =>
+      'Could not refresh, showing the saved list';
+
+  @override
   String get open_in_browser => '브라우저에서 열기';
 
   @override

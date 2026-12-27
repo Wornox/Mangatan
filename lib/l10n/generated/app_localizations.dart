@@ -1869,6 +1869,18 @@ abstract class AppLocalizations {
   /// **'Popular'**
   String get popular;
 
+  /// No description provided for @populars.
+  ///
+  /// In en, this message translates to:
+  /// **'Populars'**
+  String get populars;
+
+  /// No description provided for @popular_not_refreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh, showing the saved list'**
+  String get popular_not_refreshed;
+
   /// No description provided for @open_in_browser.
   ///
   /// In en, this message translates to:

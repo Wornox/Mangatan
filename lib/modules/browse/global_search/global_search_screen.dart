@@ -22,6 +22,7 @@ import 'package:mangayomi/router/router.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/services/fetch_gate.dart';
 import 'package:mangayomi/services/get_popular.dart';
+import 'package:mangayomi/services/popular_snapshots.dart';
 import 'package:mangayomi/services/search.dart';
 import 'package:mangayomi/utils/cached_network.dart';
 import 'package:mangayomi/utils/item_type_localization.dart';
@@ -50,6 +51,9 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   final _textEditingController = TextEditingController();
   late final bool _showNSFW = ref.read(showNSFWStateProvider);
   final _fetchGate = FetchGate();
+
+  final _popularRefresh = _PopularRefresh();
+  late final StreamSubscription<int> _popularUpdates;
 
   /// How many rows pulse while they load: what a window shows at first.
   static const _pulsingRows = 4;
@@ -160,6 +164,53 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     super.initState();
     _query = widget.search ?? '';
     _textEditingController.text = _query;
+    // A source listed at the bottom can get its list on its own page.
+    _popularUpdates = ref.read(popularSnapshotsProvider).updates.listen((id) {
+      if (_query.trim().isEmpty && _nothingToShow.remove(id) != null) {
+        _nothingToShowRevision.value++;
+      }
+    });
+  }
+
+  void _refreshPopular() {
+    _nothingToShow.clear();
+    _nothingToShowRevision.value++;
+    _blocked.value = const {};
+    unawaited(_popularRefresh.run());
+  }
+
+  /// "Populars" and the button that asks every source for its list again.
+  Widget _popularHeader(BuildContext context) {
+    final l10n = l10nLocalizations(context)!;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: ShioriSpace.s16,
+        end: ShioriSpace.s8,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              l10n.populars,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          ListenableBuilder(
+            listenable: _popularRefresh,
+            builder: (context, _) => TextButton.icon(
+              onPressed: _popularRefresh.isRunning ? null : _refreshPopular,
+              icon: _popularRefresh.isRunning
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Symbols.refresh_rounded, size: 18),
+              label: Text(l10n.refresh),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _submitQuery(String query) {
@@ -219,15 +270,14 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
           // Building all of them keeps the extent stable. There is one row per
           // installed source, and a global search queries all of them anyway.
           //
-          // No query yet (fresh open, or cleared) shows each source's normal
-          // Popular page instead of nothing — SourceSearchScreen picks
-          // getPopular vs search based on whether query is empty, so this is
-          // the same per-source request every source's own Popular tab makes,
-          // not extra work invented just for this screen.
+          // No query yet (fresh open, or cleared) shows each source's Popular
+          // list as it was last loaded. Only a source without a saved list is
+          // asked for it, until Refresh is pressed.
           : SingleChildScrollView(
               padding: pageBottomInsets(context),
               child: Column(
                 children: [
+                  if (query.trim().isEmpty) _popularHeader(context),
                   _ProgressiveRows(
                     key: ValueKey(query),
                     count: sourceList.length,
@@ -241,6 +291,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                         query: query,
                         source: source,
                         fetchGate: _fetchGate,
+                        popularRefresh: _popularRefresh,
                         pulses: index < _pulsingRows,
                         onNothingToShow: (reason) =>
                             _reportNothingToShow(query, source, reason),
@@ -372,9 +423,33 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 
   @override
   void dispose() {
+    _popularUpdates.cancel();
+    _popularRefresh.dispose();
     _textEditingController.dispose();
     _nothingToShowRevision.dispose();
     _blocked.dispose();
+    super.dispose();
+  }
+}
+
+/// Asks every row for its Popular list again, and knows when all are done.
+class _PopularRefresh extends ChangeNotifier {
+  final rows = <Future<void> Function()>{};
+  bool isRunning = false;
+  bool _disposed = false;
+
+  Future<void> run() async {
+    if (isRunning) return;
+    isRunning = true;
+    notifyListeners();
+    await Future.wait([for (final row in rows.toList()) row()]);
+    isRunning = false;
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
     super.dispose();
   }
 }
@@ -431,6 +506,9 @@ class SourceSearchScreen extends ConsumerStatefulWidget {
 
   final FetchGate fetchGate;
 
+  /// Runs the Refresh button's request on this row, too.
+  final _PopularRefresh _popularRefresh;
+
   /// Whether the placeholder covers pulse while this row loads.
   final bool pulses;
 
@@ -447,6 +525,7 @@ class SourceSearchScreen extends ConsumerStatefulWidget {
     required this.query,
     required this.source,
     required this.fetchGate,
+    required this._popularRefresh,
     this.pulses = true,
     this.onNothingToShow,
     this.onBlocked,
@@ -457,11 +536,69 @@ class SourceSearchScreen extends ConsumerStatefulWidget {
 }
 
 class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
+  late final PopularSnapshots _snapshots = ref.read(popularSnapshotsProvider);
+  StreamSubscription<int>? _updates;
+
+  bool get _isPopular => widget.query.trim().isEmpty;
+  bool get _hasTitles => pages?.list.isNotEmpty ?? false;
+
   @override
   void initState() {
     super.initState();
-    _init();
+    if (_isPopular) {
+      widget._popularRefresh.rows.add(_refreshPopular);
+      // The source's own page loads the list again when it is opened.
+      _updates = _snapshots.updates.listen((id) async {
+        if (id != widget.source.id) return;
+        final saved = await _snapshots.load(widget.source);
+        if (saved != null) _show(saved);
+      });
+      _showSavedPopular();
+    } else {
+      _init();
+    }
   }
+
+  @override
+  void dispose() {
+    widget._popularRefresh.rows.remove(_refreshPopular);
+    _updates?.cancel();
+    super.dispose();
+  }
+
+  /// Shows the saved list, and asks the source only when there is none and it
+  /// was not asked in vain since the app started.
+  Future<void> _showSavedPopular() async {
+    final saved = await _snapshots.load(widget.source);
+    if (!mounted) return;
+    if (saved != null) return _show(saved);
+    switch (_snapshots.missOf(widget.source)) {
+      case PopularFailed(:final error):
+        _show(null, error: error);
+      case PopularBlocked<BlockState>(:final state, :final url):
+        _reportBlock(state, url);
+      default:
+        await _init();
+    }
+  }
+
+  Future<void> _refreshPopular() async {
+    // Still loading for the first time.
+    if (!mounted || _isLoading) return _asking;
+    setState(() {
+      _isLoading = !_hasTitles;
+      _blocked = false;
+      _errorMessage = '';
+      _refreshFailed = false;
+    });
+    ref.invalidate(getPopularProvider(source: widget.source, page: 1));
+    await _init();
+  }
+
+  /// Whether the titles shown are older than the last attempt to load them.
+  bool _refreshFailed = false;
+
+  Future<void>? _asking;
 
   String _errorMessage = "";
   bool _isLoading = true;
@@ -493,34 +630,48 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
     isCancelled: () => !mounted,
   );
 
-  Future<void> _init() async {
+  Future<void> _init() => _asking = _ask();
+
+  Future<void> _ask() async {
     try {
       final found = await _fetch();
       _show(found);
     } on SourceBlockedException catch (block) {
       // Out of the search's way at once: the check runs beside it.
-      await _passCheck(block);
+      unawaited(_passCheck(block));
     } catch (e) {
       _show(null, error: e.toString());
     }
   }
 
   void _show(MPages? found, {String error = ''}) {
+    final missed = error.isNotEmpty || (found?.list.isEmpty ?? true);
+    if (_isPopular && missed) {
+      _snapshots.noteMiss(widget.source, PopularFailed(error));
+    }
     if (!mounted) return;
+    // A Popular list that could not be loaded again stays as it was.
+    final keepsOld = _isPopular && missed && _hasTitles;
     setState(() {
       _blocked = false;
+      _isLoading = false;
+      _refreshFailed = keepsOld;
+      if (keepsOld) return;
       pages = found;
       _errorMessage = error;
-      _isLoading = false;
     });
     widget.onBlocked?.call(null);
   }
 
   void _reportBlock(BlockState state, String url) {
+    if (_isPopular && state != BlockState.checking) {
+      _snapshots.noteMiss(widget.source, PopularBlocked(state, url));
+    }
     if (!mounted) return;
     setState(() {
       _blocked = true;
       _isLoading = false;
+      _refreshFailed = _hasTitles;
     });
     widget.onBlocked?.call(
       BlockedSource(
@@ -558,7 +709,7 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
   }) async {
     if (!mounted) return;
     _reportBlock(BlockState.checking, url);
-    if (widget.query.trim().isEmpty) {
+    if (_isPopular) {
       ref.invalidate(getPopularProvider(source: widget.source, page: 1));
     } else {
       ref.invalidate(
@@ -591,12 +742,12 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
     // A source with nothing to show should not hold a full height slot. Failed
     // and empty sources collapse to a single line, so the sources that did
     // return results stay on screen instead of being pushed off by errors.
-    final hasResults =
-        _errorMessage.isEmpty && (pages?.list.isNotEmpty ?? false);
+    final hasResults = _errorMessage.isEmpty && _hasTitles;
     final collapsed = !_isLoading && !hasResults;
 
-    // Listed by the parent, apart from the sources that found nothing.
-    if (_blocked) return const SizedBox.shrink();
+    // Listed by the parent, apart from the sources that found nothing. A saved
+    // Popular list stays on screen beside that.
+    if (_blocked && !hasResults) return const SizedBox.shrink();
 
     // Nothing to show is nothing to show. A source that errored and a source
     // that returned no match are the same non-event to someone scanning
@@ -633,7 +784,11 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
       // found by its look as well as its name.
       leading: SourceIcon(iconUrl: widget.source.iconUrl),
       title: Text(widget.source.name!),
-      subtitle: Text(languageName(context, widget.source.lang!)),
+      subtitle: Text(
+        _refreshFailed
+            ? l10n.popular_not_refreshed
+            : languageName(context, widget.source.lang!),
+      ),
       trailing: const Icon(Symbols.chevron_forward_rounded),
     );
 

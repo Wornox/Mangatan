@@ -1021,6 +1021,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get popular => 'Popular';
 
   @override
+  String get populars => 'Populars';
+
+  @override
+  String get popular_not_refreshed =>
+      'Could not refresh, showing the saved list';
+
+  @override
   String get open_in_browser => 'Abrir en navegador';
 
   @override
