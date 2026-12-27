@@ -136,7 +136,8 @@ void main() {
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 10));
     }
-    expect(find.text('3 sources with no results'), findsOneWidget);
+    expect(find.text('2 sources failed'), findsOneWidget);
+    expect(find.text('1 source with no results'), findsOneWidget);
     expect(requests, List.filled(names.length, 'query'));
 
     Future<void> submit(String text) async {
@@ -162,7 +163,9 @@ void main() {
     expect(find.text('5 sources with no results'), findsOneWidget);
   });
 
-  testWidgets('results, the no-results group and its order', (tester) async {
+  testWidgets('results, the failed and no-results groups and their order', (
+    tester,
+  ) async {
     await pumpScreen(tester);
     // A frame per 10 ms, so each source finishes in a frame of its own. In
     // one long pump they all finish together and are reported in rebuild
@@ -180,11 +183,13 @@ void main() {
       }
     }
     expect(find.byType(MangaGlobalImageCard), findsNWidgets(6));
-    expect(find.text('3 sources with no results'), findsOneWidget);
+    expect(find.text('2 sources failed'), findsOneWidget);
+    expect(find.text('1 source with no results'), findsOneWidget);
     // Collapsed: the failed sources are not listed yet.
     expect(find.text('Broken B'), findsNothing);
 
-    await tester.tap(find.text('3 sources with no results'));
+    await tester.tap(find.text('2 sources failed'));
+    await tester.tap(find.text('1 source with no results'));
     await tester.pumpAndSettle();
     final listed = [
       for (final tile in tester.widgetList<ListTile>(
@@ -196,11 +201,12 @@ void main() {
         if (tile.subtitle != null)
           ((tile.title as Text).data, (tile.subtitle as Text).data),
     ];
-    // In the order the sources finished, with the error on one line.
+    // The failed ones first, each group in the order the sources finished and
+    // with the line breaks taken out of the error.
     expect(listed, [
-      ('Broken B', 'Failed! Exception: Broken B failed: HTTP 500'),
+      ('Broken B', 'Exception: Broken B failed: HTTP 500'),
+      ('Broken E', 'Exception: Broken E failed: HTTP 500'),
       ('Empty D', 'No result'),
-      ('Broken E', 'Failed! Exception: Broken E failed: HTTP 500'),
     ]);
   });
 

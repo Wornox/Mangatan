@@ -1343,13 +1343,22 @@
   },
   "blocked_checking": "Checking the page in the background",
   "blocked_needs_person": "Cloudflare wants a person to check. Tap to open the page",
-  "blocked_refused": "The site itself blocks this connection. A VPN can cause that",
+  "blocked_refused": "The site itself blocks this connection. Another network may work",
   "blocked_unreachable": "The site's page did not open in time. Tap to try it yourself",
   "blocked_page_missing": "The site has no page at this address (404). The source may be out of date",
   "blocked_after_check": "The page opens in a browser, but the site still blocks the app",
+  "sources_failed": "{count, plural, =1{1 source failed} other{{count} sources failed}}",
+  "@sources_failed": {
+    "description": "Header of the collapsed group in global search holding every source that gave an error instead of an answer.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "sources_with_no_results": "{count, plural, =1{1 source with no results} other{{count} sources with no results}}",
   "@sources_with_no_results": {
-    "description": "Header of the collapsed group in global search holding every source that failed or found nothing.",
+    "description": "Header of the collapsed group in global search holding every source that answered and found nothing.",
     "placeholders": {
       "count": {
         "type": "int"

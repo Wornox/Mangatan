@@ -3269,7 +3269,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get blocked_refused =>
-      'The site itself blocks this connection. A VPN can cause that';
+      'The site itself blocks this connection. Another network may work';
 
   @override
   String get blocked_unreachable =>
@@ -3282,6 +3282,17 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get blocked_after_check =>
       'The page opens in a browser, but the site still blocks the app';
+
+  @override
+  String sources_failed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sources failed',
+      one: '1 source failed',
+    );
+    return '$_temp0';
+  }
 
   @override
   String sources_with_no_results(int count) {

@@ -10,7 +10,9 @@ source answers, so a slow or blocked site does not hold up the others.
    each source.
 3. Sources whose site blocked the request are listed under the results, see
    [blocked sources](blocked-sources.md).
-4. Sources that failed or found nothing are listed together at the bottom.
+4. At the bottom are two more lists. **Failed** holds sources that gave an
+   error, with the error under the name. **No results** holds sources that
+   answered and do not have the title. Tap a source to open its own search.
 
 There is nothing to set up. The same applies when you **Migrate** a title: the
 sources you can see on the screen are searched together.

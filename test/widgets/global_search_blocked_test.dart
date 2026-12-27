@@ -32,6 +32,7 @@ void main() {
     'Person',
     'Stubborn',
     'Empty',
+    'Broken',
     'Refused',
     'Gone',
   ];
@@ -111,6 +112,7 @@ void main() {
             final url = args.source.baseUrl!;
             final times = asked[name] = (asked[name] ?? 0) + 1;
             if (name == 'Empty') return MPages(list: []);
+            if (name == 'Broken') throw StateError('no filters');
             // This extension reads the block page as an empty result.
             if (name == 'Passes' && times == 1) {
               ChallengeDeferral.note('$url/search', 403);
@@ -143,6 +145,7 @@ void main() {
     expect(find.text('5 sources blocked the request'), findsOneWidget);
     expect(find.text('Checking the page in the background'), findsNWidgets(5));
     expect(find.text('1 source with no results'), findsOneWidget);
+    expect(find.text('1 source failed'), findsOneWidget);
 
     gate.complete();
     for (var i = 0; i < 10; i++) {
@@ -160,6 +163,7 @@ void main() {
       'Person': 1,
       'Stubborn': 2,
       'Empty': 1,
+      'Broken': 1,
       'Refused': 1,
       'Gone': 2,
     });
