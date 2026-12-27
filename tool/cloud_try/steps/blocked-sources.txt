@@ -43,6 +43,12 @@ type Solo Leveling
 enter
 pause 100
 readall solo-leveling
+tap? .* sources? failed.*
+pause 2
+readall solo-leveling-failed
+tap? .* sources? with no results.*
+pause 2
+readall solo-leveling-nothing
 applog Cloudflare|Blocked by|Search on
 tap Clear text
 pause 1
@@ -52,4 +58,10 @@ type One Piece
 enter
 pause 100
 readall one-piece
+tap? .* sources? failed.*
+pause 2
+readall one-piece-failed
+tap? .* sources? with no results.*
+pause 2
+readall one-piece-nothing
 applog Cloudflare|Blocked by|Search on

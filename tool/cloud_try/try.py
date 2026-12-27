@@ -91,7 +91,16 @@ class Android:
         self.shell(f"input swipe {x1} {y1} {x2} {y2} 300")
 
     def type(self, text):
-        self.shell("input text '%s'" % text.replace("'", "").replace(" ", "%s"))
+        text = text.replace("'", "")
+        for _ in range(3):
+            self.shell("input text '%s'" % text.replace(" ", "%s"))
+            time.sleep(1)
+            fields = [found[8:] for found, _ in self.texts() if found.startswith("(field) ")]
+            if not fields or text in fields:
+                return
+            # A field that has just been tapped can miss the first letter.
+            print(f"(the field says {fields}, typing again)")
+            self.shell("input keyevent KEYCODE_MOVE_END; input keyevent " + "KEYCODE_DEL " * 60)
 
     def back(self):
         self.shell("input keyevent BACK")
