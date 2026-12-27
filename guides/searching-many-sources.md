@@ -5,7 +5,9 @@ source answers, so a slow or blocked site does not hold up the others.
 
 ## How to use it
 
-1. Open **Browse** and tap the global search button.
+1. Open **Browse**. It starts on the **Search** tab, next to **Sources** and
+   **Extensions**. Pick manga, anime or novels above the tabs. On a TV, use the
+   global search button instead.
 2. Type a title and submit it. Until you search, you see the **Populars** of
    each source, see below.
 3. Sources whose site blocked the request are listed under the results, see
@@ -39,6 +41,16 @@ searches only its originals. To find fan series, open Webtoons and set its
 
 There is nothing to set up. **Migrate** and a source's own search page still
 show everything the source returns.
+
+## The Search tab
+
+- Swipe or tap to move between **Search**, **Sources** and **Extensions**. Your
+  search and its results stay while you look at the other tabs.
+- The keyboard opens when you tap the search field, not before.
+- A source you install, update, hide or turn on is taken in when you return to
+  the tab. If you had searched for a title, all sources are searched again.
+- Manga, anime and novels each have their own search. A media's sources are
+  asked only once you open that media.
 
 ## Populars
 

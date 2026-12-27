@@ -47,6 +47,7 @@ Future<void> openLocalSource(Journey j) async {
   await j.go('/MangaLibrary');
   await j.tapText('Browse');
   // "Local source Manga": the tile names the item type too.
+  await j.tap(find.text('Sources').last);
   await j.tap(find.textContaining('Local source'));
   await j.wait(const Duration(seconds: 1));
 }
