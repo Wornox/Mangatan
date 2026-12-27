@@ -362,4 +362,59 @@ void main() {
       expect(shouldSave(30, from: 600, opened: 30), isTrue);
     });
   });
+
+  group('staying where the video was resumed', () {
+    late ResumeGuard guard;
+    bool lost(num position, {required int after}) => guard.lostAt(
+      Duration(milliseconds: (position * 1000).round()),
+      sinceOpened: Duration(seconds: after),
+    );
+    setUp(() => guard = ResumeGuard()..arm(const Duration(minutes: 10)));
+
+    test('a jump back to the beginning is undone', () {
+      expect(lost(0, after: 0), isFalse);
+      expect(lost(600, after: 1), isFalse);
+      expect(lost(0.04, after: 2), isTrue);
+      // The seek back is on its way.
+      expect(lost(0.08, after: 2), isFalse);
+      expect(lost(600, after: 3), isFalse);
+      expect(lost(0.04, after: 4), isTrue);
+    });
+
+    test('a video that never got there is sent there', () {
+      expect(lost(1, after: 2), isFalse);
+      expect(lost(5, after: 6), isTrue);
+    });
+
+    test('it gives up after three tries', () {
+      for (var i = 0; i < 3; i++) {
+        expect(lost(600, after: 1), isFalse);
+        expect(lost(0.04, after: 2), isTrue);
+      }
+      expect(lost(600, after: 3), isFalse);
+      expect(lost(0.04, after: 3), isFalse);
+    });
+
+    test('playback and the nearest frame are left alone', () {
+      expect(lost(595, after: 1), isFalse);
+      expect(lost(612, after: 12), isFalse);
+    });
+
+    test('jumps by the viewer are left alone', () {
+      expect(lost(600, after: 1), isFalse);
+      guard.disarm();
+      expect(lost(0.04, after: 2), isFalse);
+    });
+
+    test('later jumps are left alone', () {
+      expect(lost(620, after: 20), isFalse);
+      expect(lost(0.04, after: 21), isFalse);
+    });
+
+    test('an episode opened at its beginning is not watched', () {
+      guard.arm(Duration.zero);
+      expect(guard.armed, isFalse);
+      expect(lost(0.04, after: 6), isFalse);
+    });
+  });
 }
