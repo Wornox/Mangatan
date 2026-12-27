@@ -75,6 +75,10 @@ are. On Windows and other desktops they need the proxy server bundle:
 3. The server starts with the app. **Start** and **Stop** are on the same
    screen.
 
+The installed server starts straight away. A newer version is looked for and
+downloaded in the background, and used the next time the app starts. To have it
+at once, press **Update files** on the same screen.
+
 ## A synced title says "Source is not installed!"
 
 Sync copies your library, not your extensions. Press **Add source** on the

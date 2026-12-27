@@ -21,7 +21,9 @@ See [what each engine sends](../docs/ocr_engines.md).
 
 ## Options
 
-- **Recognition trigger:** automatic in the background, or on demand.
+- **Recognition trigger:** **Automatic** in the background, or **On tap**. With
+  **On tap** a page is only read when you ask for it. Pages read before still
+  show their text, and switching to it stops the pages that were waiting.
 - **Parallel OCR tasks:** more is faster, uses more power and may hit online
   rate limits.
 - **Use Mokuro website OCR:** prefer saved text when a Mokuro source has it.

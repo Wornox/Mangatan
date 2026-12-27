@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show AppLifecycleState;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/services/m_extension_server.dart';
@@ -26,6 +27,43 @@ void main() {
 
     await writeExtensionServerAgent(directory.path, 'agent.jar', [3]);
     expect(await file.readAsBytes(), [3]);
+  });
+
+  test('a reader retry cannot restart the listener after suspension', () {
+    for (final state in AppLifecycleState.values) {
+      expect(
+        canStartIosMihonBridge(
+          state,
+          foregroundRequest: true,
+          wasForeground: false,
+        ),
+        state == AppLifecycleState.resumed,
+        reason: 'scene is $state',
+      );
+    }
+    for (final state in [
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.detached,
+    ]) {
+      expect(
+        canStartIosMihonBridge(
+          state,
+          foregroundRequest: true,
+          wasForeground: true,
+        ),
+        isFalse,
+      );
+    }
+    expect(
+      canStartIosMihonBridge(
+        AppLifecycleState.inactive,
+        foregroundRequest: true,
+        wasForeground: true,
+      ),
+      isTrue,
+      reason: 'visible reader restoration can race a stale inactive state',
+    );
   });
 
   group('embedded iOS Mihon bridge response', () {
@@ -183,12 +221,17 @@ void main() {
     );
     expect(
       serviceSource,
-      contains('MExtensionServerPlatform._iosBridgeIsReady'),
+      contains('MExtensionServerPlatform._verifiedIosBaseUrl'),
       reason: 'a failed launch must not suppress the next reader wake-up',
     );
     expect(
       serviceSource,
-      contains('!await server._supportsMangatanMihonBridge(baseUrl)'),
+      contains('await _supportsMangatanMihonBridge(runningBaseUrl)'),
+      reason: 'the shared launch must check HTTP health after suspension',
+    );
+    expect(
+      serviceSource,
+      contains('MExtensionServerPlatform._verifiedIosBaseUrl != baseUrl'),
       reason: 'a dead saved loopback address must never be returned as ready',
     );
     final imageProviderSource = _readNormalized(

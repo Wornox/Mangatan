@@ -65,7 +65,11 @@ Missing source after syncing? See
 ## Chimahon-compatible sync
 
 - **Google Drive** (desktop): sign in through the browser. Linux needs a
-  keyring, see [requirements](../docs/linux_google_drive_sync.md).
+  keyring, see [requirements](../docs/linux_google_drive_sync.md). Chimahon's
+  current sync format and its older single backup file both work. Use the same
+  Google account as Chimahon and choose two-way sync: download-only stops when
+  Chimahon has stored changes in the current format. See
+  [what is synced](../docs/chimahon_sync_compatibility.md).
 - **WebDAV** (desktop): address, user name and app password. The server must
   support strong ETags, see [WebDAV sync](../docs/webdav_chimahon_sync.md).
 - **SyncYomi:** server address and API token.

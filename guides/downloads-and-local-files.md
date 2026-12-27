@@ -23,6 +23,10 @@ and the site refuses it, the chapter is saved without it and a notice says so.
 A page missing further in fails the download, and the message names the page
 and the reason.
 
+A page that arrives incomplete, or that is an error message instead of a
+picture, counts as missing and is not saved. Retry the download to fetch only
+the missing pages.
+
 ## Local files
 
 - **Import:** from the library menu, or drag files onto the window. Manga:
