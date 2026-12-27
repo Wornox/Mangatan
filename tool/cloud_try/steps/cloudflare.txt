@@ -14,7 +14,7 @@ scroll
 scroll
 film 50 checking
 pause 20
-shot checked
+readall checked
 applog .
 scrollto Cloudflare wants a person to check.*
 tap Cloudflare wants a person to check.*
@@ -24,5 +24,5 @@ pause 20
 shot page-later
 back
 pause 25
-shot back
+readall back
 applog .
