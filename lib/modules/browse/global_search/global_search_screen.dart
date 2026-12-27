@@ -595,6 +595,13 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
         _reportBlock(BlockState.unreachable, block.url);
       case CloudflareOutcome.needsPerson:
         _reportBlock(BlockState.needsPerson, block.url);
+        // Several pages at once are slow, and a check often passes the second
+        // time. This waits behind the other first checks, and the source can
+        // be opened by hand in the meantime.
+        final again = await CloudflareChecks.instance.check(block.url);
+        if (_blocked && again == CloudflareOutcome.passed) {
+          await _retry(block.url);
+        }
       case CloudflareOutcome.refused:
         _reportBlock(BlockState.refused, block.url);
     }

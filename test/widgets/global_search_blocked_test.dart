@@ -30,6 +30,7 @@ void main() {
     'Works',
     'Passes',
     'Person',
+    'Second',
     'Stubborn',
     'Empty',
     'Broken',
@@ -73,10 +74,16 @@ void main() {
       ]),
     );
     final gate = Completer<void>();
+    final secondTry = Completer<void>();
+    var checksOfSecond = 0;
     CloudflareChecks.instance = CloudflareChecks(
       maxConcurrent: 9,
       runner: (url) async {
         await gate.future;
+        if (url.contains('second')) {
+          if (++checksOfSecond == 1) return CloudflareOutcome.needsPerson;
+          await secondTry.future;
+        }
         return switch (Uri.parse(url).host) {
           'person.test' => CloudflareOutcome.needsPerson,
           'refused.test' => CloudflareOutcome.refused,
@@ -126,6 +133,9 @@ void main() {
               ChallengeDeferral.note('$url/search', 403);
               return MPages(list: []);
             }
+            if (name == 'Second' && times == 1) {
+              throw SourceBlockedException(url);
+            }
             if (const {
               'Person',
               'Stubborn',
@@ -150,8 +160,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('Works found'), findsOneWidget);
-    expect(find.text('5 sources blocked the request'), findsOneWidget);
-    expect(find.text('Checking the page in the background'), findsNWidgets(5));
+    expect(find.text('6 sources blocked the request'), findsOneWidget);
+    expect(find.text('Checking the page in the background'), findsNWidgets(6));
     expect(find.text('1 source with no results'), findsOneWidget);
     expect(find.text('2 sources failed'), findsOneWidget);
 
@@ -160,6 +170,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('Passes found'), findsOneWidget);
+    expect(find.text('5 sources blocked the request'), findsOneWidget);
+    expect(find.textContaining('Cloudflare wants a person'), findsNWidgets(2));
+
+    // Its check is tried again behind the scenes, and passes this time.
+    secondTry.complete();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('Second found'), findsOneWidget);
     expect(find.text('4 sources blocked the request'), findsOneWidget);
     expect(find.textContaining('Cloudflare wants a person'), findsOneWidget);
     expect(find.textContaining('still blocks the app'), findsOneWidget);
@@ -169,6 +188,7 @@ void main() {
       'Works': 1,
       'Passes': 2,
       'Person': 1,
+      'Second': 2,
       'Stubborn': 2,
       'Empty': 1,
       'Broken': 1,
