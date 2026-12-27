@@ -88,7 +88,7 @@ class Android:
         self.shell(f"input tap {x} {y}")
 
     def drag(self, x1, y1, x2, y2):
-        self.shell(f"input swipe {x1} {y1} {x2} {y2} 500")
+        self.shell(f"input swipe {x1} {y1} {x2} {y2} 300")
 
     def type(self, text):
         self.shell("input text '%s'" % text.replace("'", "").replace(" ", "%s"))

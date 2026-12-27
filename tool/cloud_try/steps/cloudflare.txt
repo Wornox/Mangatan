@@ -16,8 +16,8 @@ film 50 checking
 pause 20
 readall checked
 applog .
-scrollto Cloudflare wants a person to check.*
-tap Cloudflare wants a person to check.*
+# Depends on what the sites think of the machine.
+tap? Cloudflare wants a person to check.*
 pause 5
 shot page
 pause 20

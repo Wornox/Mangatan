@@ -2,8 +2,11 @@
 tap Next
 pause 2
 tap Skip for now
-pause 3
+pause 8
 tap More / Tab.*
+pause 3
+# The first tap can get lost while a slow machine is still starting.
+tap? More / Tab.*
 scrollto About
 tap About
 scrollto Save logs across restarts.*
