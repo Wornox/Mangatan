@@ -229,6 +229,7 @@ class CloudflareObserver {
       source: 'navigator.userAgent',
     );
     await MClient.setCookie(url, ua is String ? ua : '', controller);
+    MClient.noteOpenToBrowser(url);
   }
 }
 

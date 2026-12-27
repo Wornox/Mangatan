@@ -173,6 +173,20 @@ class MClient {
     return current;
   }
 
+  /// Hosts that let the web view in since the app started.
+  static final Set<String> _openToBrowser = {};
+
+  /// Notes that [url]'s site let the web view in. Not every such site sets a
+  /// cookie: some challenge the app and never the browser. Requests there
+  /// carry the browser's user agent from then on, as they do with its cookies.
+  static void noteOpenToBrowser(String url) {
+    final host = Uri.tryParse(url)?.host ?? '';
+    if (host.isNotEmpty) _openToBrowser.add(host);
+  }
+
+  static bool isOpenToBrowser(String host) =>
+      _openToBrowser.any((open) => hostsMatch(host, open));
+
   static Map<String, String> getCookiesPref(
     String url, {
     List<MCookie>? cookiesList,
@@ -291,7 +305,8 @@ class MCookieManager extends InterceptorContract {
       userAgent:
           settingsRepository.fieldOrNull((s) => s.userAgentProperty()) ??
           defaultUserAgent,
-      useDefaultUserAgent: useDefaultUserAgent,
+      useDefaultUserAgent:
+          useDefaultUserAgent || MClient.isOpenToBrowser(request.url.host),
     );
     try {
       if (reqcopyWith != null) {
@@ -465,8 +480,11 @@ void _logBlock(BaseResponse response) {
   AppLogger.log(
     'Blocked by ${response.request?.url.host} (HTTP ${response.statusCode}), '
     'challenge: ${isCloudflare(response)}, clearance sent: $cleared, '
-    'browser user agent: '
-    '${headers[HttpHeaders.userAgentHeader] == browser}',
+    'user agent: ${switch (headers[HttpHeaders.userAgentHeader]) {
+      null => 'none',
+      final sent when sent == browser => 'the browser\'s',
+      _ => 'the source\'s own',
+    }}',
   );
 }
 
