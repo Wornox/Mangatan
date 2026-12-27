@@ -186,14 +186,14 @@ void main() {
     install(ItemType.manga);
     answers['B'] = () => throw Exception('down');
     await openDiscovery(tester, ItemType.manga);
-    expect(find.text('1 source with no results'), findsOneWidget);
+    expect(find.text('1 source failed'), findsOneWidget);
 
     // Not at every visit.
     requests.clear();
     await close(tester);
     await openDiscovery(tester, ItemType.manga);
     expect(requests, isEmpty);
-    expect(find.text('1 source with no results'), findsOneWidget);
+    expect(find.text('1 source failed'), findsOneWidget);
 
     answers = {
       'A': () => throw Exception('down'),
@@ -207,7 +207,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('B1'), findsOneWidget);
-    expect(find.text('1 source with no results'), findsNothing);
+    expect(find.text('1 source failed'), findsNothing);
   });
 
   testWidgets('a blocked source keeps its list and stays listed', (

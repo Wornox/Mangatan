@@ -5904,7 +5904,7 @@ abstract class AppLocalizations {
   /// No description provided for @blocked_refused.
   ///
   /// In en, this message translates to:
-  /// **'The site itself blocks this connection. A VPN can cause that'**
+  /// **'The site itself blocks this connection. Another network may work'**
   String get blocked_refused;
 
   /// No description provided for @blocked_unreachable.
@@ -5925,7 +5925,13 @@ abstract class AppLocalizations {
   /// **'The page opens in a browser, but the site still blocks the app'**
   String get blocked_after_check;
 
-  /// Header of the collapsed group in global search holding every source that failed or found nothing.
+  /// Header of the collapsed group in global search holding every source that gave an error instead of an answer.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 source failed} other{{count} sources failed}}'**
+  String sources_failed(int count);
+
+  /// Header of the collapsed group in global search holding every source that answered and found nothing.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 source with no results} other{{count} sources with no results}}'**

@@ -73,15 +73,17 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     includeNsfw: _showNSFW,
   );
 
-  /// Sources that finished with nothing to show, id to the reason.
+  /// Sources that finished with nothing to show, id to the reason and whether
+  /// they failed rather than answered without a match.
   ///
-  /// They are hidden from the list and gathered into one group at the bottom,
-  /// so the results are not interleaved with a dozen dead extensions.
-  final Map<int, String> _nothingToShow = {};
+  /// They are hidden from the list and gathered into two groups at the bottom,
+  /// so the results are not interleaved with a dozen dead extensions, and a
+  /// source that failed does not look like one without the title.
+  final Map<int, ({String reason, bool failed})> _nothingToShow = {};
 
-  /// Bumped whenever [_nothingToShow] changes. Only the group at the bottom
-  /// listens: a report used to rebuild the whole screen, every source row and
-  /// every result card in it, to change that one group.
+  /// Bumped whenever [_nothingToShow] changes. Only the groups at the bottom
+  /// listen: a report used to rebuild the whole screen, every source row and
+  /// every result card in it, to change them.
   final _nothingToShowRevision = ValueNotifier<int>(0);
 
   /// Sources whose site blocked the search, by id.
@@ -225,13 +227,19 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     });
   }
 
-  void _reportNothingToShow(String query, Source source, String reason) {
+  void _reportNothingToShow(
+    String query,
+    Source source,
+    String reason,
+    bool failed,
+  ) {
     final id = source.id;
-    if (id == null || _nothingToShow[id] == reason) return;
+    final entry = (reason: reason, failed: failed);
+    if (id == null || _nothingToShow[id] == entry) return;
     // Reported from the child's build, so defer the parent rebuild a frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || query != _query) return;
-      _nothingToShow[id] = reason;
+      _nothingToShow[id] = entry;
       _nothingToShowRevision.value++;
     });
   }
@@ -294,8 +302,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                         fetchGate: _fetchGate,
                         popularRefresh: _popularRefresh,
                         pulses: index < _pulsingRows,
-                        onNothingToShow: (reason) =>
-                            _reportNothingToShow(query, source, reason),
+                        onNothingToShow: (reason, {required failed}) =>
+                            _reportNothingToShow(query, source, reason, failed),
                         onBlocked: (blocked) =>
                             _reportBlocked(query, source, blocked),
                       );
@@ -307,7 +315,12 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                   ),
                   ValueListenableBuilder<int>(
                     valueListenable: _nothingToShowRevision,
-                    builder: (context, _, _) => _nothingToShowGroup(context),
+                    builder: (context, _, _) => Column(
+                      children: [
+                        _nothingToShowGroup(context, failed: true),
+                        _nothingToShowGroup(context, failed: false),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -366,13 +379,18 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     );
   }
 
-  /// Collapsed group of every source that failed or found nothing.
+  /// Collapsed group of every source that [failed], or that found nothing.
   ///
   /// Collapsed by default: it is the part of the screen nobody came for. The
-  /// reason is kept on each row, since it is the only clue about which
+  /// error is kept on each row, since it is the only clue about which
   /// extension is broken.
-  Widget _nothingToShowGroup(BuildContext context) {
-    if (_nothingToShow.isEmpty) return const SizedBox.shrink();
+  Widget _nothingToShowGroup(BuildContext context, {required bool failed}) {
+    final entries = [
+      for (final entry in _nothingToShow.entries)
+        if (entry.value.failed == failed) entry,
+    ];
+    if (entries.isEmpty) return const SizedBox.shrink();
+    final l10n = l10nLocalizations(context)!;
     final byId = {for (final s in sourceList) s.id: s};
     final theme = Theme.of(context);
     return Theme(
@@ -383,17 +401,18 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         shape: const Border(),
         collapsedShape: const Border(),
         leading: Icon(
-          Symbols.error_rounded,
+          failed ? Symbols.error_rounded : Symbols.search_off_rounded,
           size: 18,
           color: context.shiori.color.fgMuted,
         ),
         title: Text(
-          l10nLocalizations(context)!
-              .sources_with_no_results(_nothingToShow.length),
+          failed
+              ? l10n.sources_failed(entries.length)
+              : l10n.sources_with_no_results(entries.length),
           style: context.shiori.caption,
         ),
         children: [
-          for (final entry in _nothingToShow.entries)
+          for (final entry in entries)
             if (byId[entry.key] != null)
               ListTile(
                 dense: true,
@@ -411,8 +430,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                 },
                 title: Text(byId[entry.key]!.name!),
                 subtitle: Text(
-                  entry.value,
-                  maxLines: 1,
+                  entry.value.reason,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: const Icon(Symbols.chevron_forward_rounded, size: 18),
@@ -513,9 +532,10 @@ class SourceSearchScreen extends ConsumerStatefulWidget {
   /// Whether the placeholder covers pulse while this row loads.
   final bool pulses;
 
-  /// Called when this source finishes with nothing to show, with the reason.
-  /// The parent gathers these into one collapsed group at the bottom.
-  final void Function(String reason)? onNothingToShow;
+  /// Called when this source finishes with nothing to show, with the reason
+  /// and whether it failed. The parent gathers these into collapsed groups at
+  /// the bottom.
+  final void Function(String reason, {required bool failed})? onNothingToShow;
 
   /// Called when this source's site blocks the search, each time that
   /// changes, and with null once the source has answered.
@@ -762,17 +782,17 @@ class _SourceSearchScreenState extends ConsumerState<SourceSearchScreen> {
     // Popular list stays on screen beside that.
     if (_blocked && !hasResults) return const SizedBox.shrink();
 
-    // Nothing to show is nothing to show. A source that errored and a source
-    // that returned no match are the same non-event to someone scanning
-    // results, so both are handed to the parent and drawn once, together, at
-    // the bottom rather than each taking a slot in the middle of the results.
+    // A source that errored and a source that returned no match are both a
+    // non-event to someone scanning results, so both are handed to the parent
+    // and drawn at the bottom rather than each taking a slot in the middle.
     if (collapsed) {
       widget.onNothingToShow?.call(
         _errorMessage.isNotEmpty
-            ? "${l10n.failed} ${_errorMessage.replaceAll(RegExp(r'\s+'), ' ').trim()}"
+            ? _errorMessage.replaceAll(RegExp(r'\s+'), ' ').trim()
             : _otherTitles > 0
             ? l10n.no_good_match(_otherTitles)
             : l10n.no_result,
+        failed: _errorMessage.isNotEmpty,
       );
       return const SizedBox.shrink();
     }
