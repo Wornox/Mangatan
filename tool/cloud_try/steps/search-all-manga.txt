@@ -11,7 +11,16 @@ readall solo-leveling
 tap? .* sources? with no results.*
 pause 2
 readall solo-leveling-nothing
-# The bar with the field comes back on the way up.
+# At the top the field is where the next step taps.
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
 scroll up
 scroll up
 scroll up
@@ -26,7 +35,16 @@ readall one-piece
 tap? .* sources? with no results.*
 pause 2
 readall one-piece-nothing
-# The bar with the field comes back on the way up.
+# At the top the field is where the next step taps.
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
 scroll up
 scroll up
 scroll up

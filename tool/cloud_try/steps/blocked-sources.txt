@@ -52,7 +52,16 @@ tap? .* sources? with no results.*
 pause 2
 readall solo-leveling-nothing
 applog Cloudflare|Blocked by|Search on|has moved to
-# The bar with the field comes back on the way up.
+# At the top the field is where the next step taps.
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
 scroll up
 scroll up
 scroll up

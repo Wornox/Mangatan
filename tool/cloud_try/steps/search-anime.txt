@@ -15,7 +15,16 @@ readall frieren-results
 tap? .* sources? with no results.*
 pause 2
 readall frieren-nothing
-# The bar with the field comes back on the way up.
+# At the top the field is where the next step taps.
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
 scroll up
 scroll up
 scroll up
@@ -34,7 +43,16 @@ readall demon-slayer-results
 tap? .* sources? with no results.*
 pause 2
 readall demon-slayer-nothing
-# The bar with the field comes back on the way up.
+# At the top the field is where the next step taps.
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
 scroll up
 scroll up
 scroll up
