@@ -1,3 +1,6 @@
+import 'package:mangayomi/models/video.dart' show Video;
+import 'package:mangayomi/modules/manga/detail/widgets/stream_choice_sheet.dart';
+import 'package:mangayomi/services/get_video_list.dart';
 import 'package:mangayomi/modules/more/providers/incognito_mode_state_provider.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/current_chapter.dart';
 import 'package:mangayomi/services/add_missing_source.dart';
@@ -195,6 +198,16 @@ class _DetailActions extends ConsumerWidget {
           recommendations,
           related,
           watchOrder,
+          if (manga.isLocalArchive != true && manga.source != 'torrent')
+            _DetailAction(
+              icon: Icons.record_voice_over_outlined,
+              label: 'Audio & server',
+              onPressed: () => showStreamChoiceSheet(
+                context,
+                mangaId: manga.id!,
+                loadStreams: () => _loadStreams(ref),
+              ),
+            ),
           if (tracks.isNotEmpty && supported)
             _DetailAction(
               icon: Icons.playlist_play_outlined,
@@ -207,6 +220,19 @@ class _DetailActions extends ConsumerWidget {
         ]);
       },
     );
+  }
+
+  /// The streams of one episode that is not downloaded, to see the mirrors.
+  Future<List<Video>> _loadStreams(WidgetRef ref) async {
+    final episode = manga
+        .getFilteredChapters()
+        .where(
+          (episode) =>
+              downloadRepository.getByChapterId(episode.id)?.isDownload != true,
+        )
+        .firstOrNull;
+    if (episode == null) return const [];
+    return (await ref.read(getVideoListProvider(episode: episode).future)).$1;
   }
 
   Widget _strip(BuildContext context, List<_DetailAction> actions) {

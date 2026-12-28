@@ -47,6 +47,8 @@ reorder and delete categories. A category can be left out of library updates.
 ## Title page
 
 - **Resume / Read / Watch** opens where you left off.
+- **Audio & server** (anime) sets Sub or Dub and the server for a title. See
+  [audio language and server](audio-and-server.md).
 - **Current chapter** (or **Current episode**) scrolls the list to where you
   are and highlights it. It is hidden until you have progress, for titles
   split into seasons, and on the Android TV anime page.

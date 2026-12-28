@@ -19,6 +19,7 @@ import 'package:mangayomi/repositories/download_repository.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/video.dart';
+import 'package:mangayomi/modules/anime/utils/stream_choice.dart';
 import 'package:mangayomi/modules/anime/utils/video_stream_preference.dart';
 import 'package:mangayomi/modules/manga/download/providers/convert_to_cbz.dart';
 import 'package:mangayomi/modules/manga/download/providers/download_gate.dart';
@@ -410,21 +411,24 @@ Future<void> downloadChapter(
                   _isHttpUrl(element.url) || m3u8Urls.contains(element),
             )
             .toList();
-        if (videosUrls.isNotEmpty) {
-          // Select across formats in source order, just like playback. A direct
-          // link must not override the user's preferred HLS server (or vice versa).
-          final selected = preferredVideoStream(
-            videosUrls,
-            await MiningPreferences.getVideoStreamPreference(manga.id),
-          );
+        final choice = StreamChoice.of(manga.id);
+        // Select across formats in source order, just like playback. A direct
+        // link must not override the user's preferred HLS server (or vice versa).
+        final candidates = downloadStreams(
+          videosUrls,
+          preference: await MiningPreferences.getVideoStreamPreference(
+            manga.id,
+          ),
+          choice: choice,
+        );
+        unawaited(rememberStreamServers(manga.id, value.$1));
+        if (candidates.isNotEmpty) {
+          final selected = candidates.first;
           hasM3U8File = m3u8Urls.contains(selected);
           if (hasM3U8File) {
             // Match the player's saved stream preference, then try the
-            // remaining source URLs if that stream has expired.
-            m3u8Videos = [
-              selected,
-              ...m3u8Urls.where((video) => video.url != selected.url),
-            ];
+            // other mirrors of that version if the stream has expired.
+            m3u8Videos = candidates.where(m3u8Urls.contains).toList();
             subtitles = selected.subtitles;
           } else {
             pageUrls = [PageUrl(selected.url)];
@@ -432,6 +436,11 @@ Future<void> downloadChapter(
             videoHeader.addAll(selected.headers ?? {});
           }
           isOk = true;
+        } else if (videosUrls.isNotEmpty) {
+          startFailure =
+              "${chapter.name}: the source has no ${choice.audio?.label} "
+              "version. Pick another one under Audio & server on the title "
+              "page.";
         } else {
           // Got a video list but nothing exposed a playable HTTP URL.
           startFailure = value.$1.isEmpty

@@ -98,6 +98,9 @@ function and how to set it up. Start with
 - The watch position is saved every 5 seconds, on pause and on closing, so a
   crash loses a few seconds at most.
 - A resumed episode on Android no longer starts over.
+- **Sub or Dub** can be switched in the player and set for a title, with the
+  server, for streaming and downloads. A failed stream no longer turns a Sub
+  into a Dub ([guide](guides/audio-and-server.md)).
 - Windows decodes video in software by default, which avoids a crash in Intel's
   graphics driver. A crash when closing the window is fixed.
 

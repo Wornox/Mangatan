@@ -22,6 +22,9 @@ Quality, audio and subtitle tracks, preferred resolution, bitrate limit,
 automatic server switching after a stall, preparing the next episode,
 picture in picture, frame stepping and stream diagnostics.
 
+**Sub or Dub** is in the **Audio** tab, and under **Audio & server** on the
+title page. See [audio language and server](audio-and-server.md).
+
 ## Subtitles
 
 - Pick a track, load your own file or search online. Set delay, speed, font,

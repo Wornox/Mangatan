@@ -1,4 +1,5 @@
 import 'package:mangayomi/models/video.dart';
+import 'package:mangayomi/modules/anime/utils/stream_choice.dart';
 
 Video preferredVideoStream(List<Video> videos, String preference) {
   if (videos.isEmpty) {
@@ -24,6 +25,7 @@ class _StreamLabel {
     required this.normalized,
     required this.server,
     required this.variant,
+    required this.audio,
     required this.resolution,
   });
 
@@ -43,8 +45,9 @@ class _StreamLabel {
     );
     return _StreamLabel(
       normalized: normalized,
-      server: parts.isEmpty ? '' : parts.first,
+      server: streamServerOf(value).toLowerCase(),
       variant: variant,
+      audio: streamAudioOf(value),
       resolution: int.tryParse(resolutionMatch?.group(1) ?? ''),
     );
   }
@@ -52,11 +55,14 @@ class _StreamLabel {
   final String normalized;
   final String server;
   final String variant;
+  final StreamAudio? audio;
   final int? resolution;
 
   int scoreAgainst(_StreamLabel target) {
     if (normalized == target.normalized) return 100000;
     var score = 0;
+    // Another mirror of the same version beats the same mirror's other one.
+    if (audio != null && audio == target.audio) score += 2000;
     if (server.isNotEmpty && server == target.server) score += 1000;
     if (variant.isNotEmpty && variant == target.variant) score += 500;
     if (resolution != null && target.resolution != null) {
@@ -67,6 +73,26 @@ class _StreamLabel {
     }
     return score;
   }
+}
+
+/// The streams a download may use, best first. A stream that fails is replaced
+/// by another mirror of the same version only, so a Sub download never turns
+/// into a Dub. Empty when the version picked for the title is not on offer.
+List<Video> downloadStreams(
+  List<Video> videos, {
+  String preference = '',
+  StreamChoice choice = const StreamChoice(),
+}) {
+  final wanted = streamsWithAudio(videos, choice.audio);
+  if (wanted.isEmpty) return const [];
+  final first = preferredVideoStream(choice.narrow(wanted), preference);
+  return [
+    first,
+    ...streamsWithAudio(
+      videos,
+      streamAudioAmong(first, videos),
+    ).where((video) => video.url != first.url),
+  ];
 }
 
 /// Only compare advertised rates. A label without a rate carries no estimate.
@@ -85,7 +111,9 @@ Video chooseStream(
   String preference = '',
   int height = 0,
   int limit = 0,
+  StreamChoice choice = const StreamChoice(),
 }) {
+  videos = choice.narrow(videos);
   final available = videos.where((v) {
     final rate = streamBitrateKbps(v.quality);
     return limit <= 0 || rate == null || rate <= limit;
@@ -122,9 +150,11 @@ Video chooseStream(
 class StreamRecovery {
   final Set<String> _failed = {};
   void reset() => _failed.clear();
+
+  /// Stays in the version that failed: a broken Sub never turns into a Dub.
   Video? next(List<Video> videos, Video failed, {int limit = 0}) {
     _failed.add(failed.url);
-    final options = videos
+    final options = streamsWithAudio(videos, streamAudioAmong(failed, videos))
         .where((video) => video.url.isNotEmpty && !_failed.contains(video.url))
         .toList();
     if (options.isEmpty) return null;
@@ -143,7 +173,7 @@ class StreamRecovery {
 
 bool recoverableStreamError(String text) =>
     !RegExp(
-      'subtitle|sub-add|audio track|font|shader',
+      'subtitle|sub-add|audio (?:track|device)|font|shader',
       caseSensitive: false,
     ).hasMatch(text) &&
     RegExp(
