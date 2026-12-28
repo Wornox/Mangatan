@@ -847,6 +847,9 @@ class AppLocalizationsAs extends AppLocalizations {
   String get reset => 'ৰিছেট';
 
   @override
+  String get reset_progress => 'Reset progress';
+
+  @override
   String get by_source => 'উৎস অনুসৰি';
 
   @override

@@ -1554,6 +1554,12 @@ abstract class AppLocalizations {
   /// **'Reset'**
   String get reset;
 
+  /// No description provided for @reset_progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset progress'**
+  String get reset_progress;
+
   /// No description provided for @by_source.
   ///
   /// In en, this message translates to:

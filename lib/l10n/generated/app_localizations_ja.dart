@@ -829,6 +829,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get reset => 'リセット';
 
   @override
+  String get reset_progress => 'Reset progress';
+
+  @override
   String get by_source => 'ソース別';
 
   @override

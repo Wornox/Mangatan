@@ -70,6 +70,16 @@ reorder and delete categories. A category can be left out of library updates.
   Extension settings, Export metadata.
 - **Explore:** recommendations, related titles, watch order and sequels.
 - **Webview** opens the title on its source's site.
+- **Reset progress** (the circular arrow) makes episodes look like you never
+  started them. Hold an episode, or right-click it, to select it, select more
+  if you like, then press the button in the bar at the bottom.
+  - It clears the saved position and the seen mark. Downloads, bookmarks and
+    trackers stay as they are.
+  - **Resume** goes back to the nearest earlier episode you have watched. With
+    none left, the anime leaves History and the **Continue** row, together
+    with its watch time in the statistics.
+  - It cannot be undone, and device sync carries it to your other devices.
+  - It only shows for anime, when a selected episode has progress.
 - **Swiping a chapter** marks it read, bookmarks or downloads it. Set each
   direction in **Settings > Reader > Chapter swipe actions**.
 - A "Missing chapters" note means the source's numbering has gaps.

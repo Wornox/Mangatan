@@ -849,6 +849,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get reset => 'Atur ulang';
 
   @override
+  String get reset_progress => 'Reset progress';
+
+  @override
   String get by_source => 'Berdasarkan sumber';
 
   @override

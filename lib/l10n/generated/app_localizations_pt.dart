@@ -853,6 +853,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get reset => 'Redefinir';
 
   @override
+  String get reset_progress => 'Reset progress';
+
+  @override
   String get by_source => 'Por fonte';
 
   @override
