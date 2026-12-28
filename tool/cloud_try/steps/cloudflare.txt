@@ -3,6 +3,8 @@
 include manga-sources
 tap (Global search|Search / Tab.*)
 pause 2
+tapat 40 26.5
+pause 2
 type One Piece
 enter
 pause 3

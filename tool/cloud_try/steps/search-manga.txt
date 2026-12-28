@@ -2,6 +2,8 @@
 include manga-sources
 tap (Global search|Search / Tab.*)
 pause 2
+tapat 40 26.5
+pause 2
 type One Piece
 network start
 enter
@@ -13,9 +15,13 @@ readall one-piece-results
 tap? .* sources? with no results.*
 pause 2
 readall one-piece-nothing
+# The bar with the field comes back on the way up.
+scroll up
+scroll up
+scroll up
 tap Clear text
 pause 1
-tap \(field\).*
+tapat 40 26.5
 pause 2
 type Naruto
 network start
@@ -28,9 +34,13 @@ readall naruto-results
 tap? .* sources? with no results.*
 pause 2
 readall naruto-nothing
+# The bar with the field comes back on the way up.
+scroll up
+scroll up
+scroll up
 tap Clear text
 pause 1
-tap \(field\).*
+tapat 40 26.5
 pause 2
 type Solo Leveling
 network start

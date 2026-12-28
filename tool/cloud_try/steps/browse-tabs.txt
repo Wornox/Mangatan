@@ -23,15 +23,23 @@ shot sources-tapped
 swipe left
 pause 3
 shot swiped-to-extensions
+tap Extensions / Tab.*
+pause 3
+shot extensions-tapped
 swipe right
 pause 3
 shot swiped-to-sources
+swipe left
+pause 3
+shot swiped-left-again
+tap Sources / Tab.*
+pause 3
 swipe right
 pause 3
 shot swiped-to-search
 tap Search / Tab.*
 pause 2
-tap \(field\).*
+tapat 40 26.5
 pause 2
 type One Piece
 enter

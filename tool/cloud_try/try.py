@@ -293,7 +293,9 @@ class Walk:
         verb, _, rest = line.partition(" ")
         rest = rest.strip()
         if verb == "tap":
-            self.device.tap(*self.wait(rest, 60))
+            place = self.wait(rest, 60)
+            print(f"(at {place})")
+            self.device.tap(*place)
         elif verb == "tap?":
             place = self.find(rest)
             if place:
