@@ -173,6 +173,7 @@ void main() {
       ),
       'new.test',
     );
+    expect(moved(asked, 'https://new.test//?s=mr+zombie'), 'new.test');
     expect(moved(asked, 'https://new.test/?s=other&page=1'), isNull);
     expect(moved(asked, asked), isNull);
     expect(moved(asked, 'https://new.test/login'), isNull);

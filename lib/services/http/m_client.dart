@@ -209,13 +209,21 @@ class MClient {
     String path(Uri uri) =>
         uri.pathSegments.where((segment) => segment.isNotEmpty).join('/');
     if (path(from) != path(to)) return null;
-    // The site or its check may add to the query, or drop what is empty.
+    // The site or its check may add to the query, or drop what is a default,
+    // but what is left has to agree.
     final shownQuery = to.queryParametersAll;
+    var asks = false;
+    var agrees = false;
     for (final MapEntry(:key, :value) in from.queryParametersAll.entries) {
       final asked = value.where((item) => item.isNotEmpty).toList();
-      if (asked.isNotEmpty && !listEquals(asked, shownQuery[key])) return null;
+      if (asked.isEmpty) continue;
+      asks = true;
+      final there = shownQuery[key];
+      if (there == null) continue;
+      if (!listEquals(asked, there)) return null;
+      agrees = true;
     }
-    return to;
+    return !asks || agrees ? to : null;
   }
 
   /// Sends later requests for [from] straight to [to]. A redirect loses the
