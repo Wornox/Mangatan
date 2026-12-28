@@ -145,6 +145,10 @@ extension MangaExtensions on Manga {
         .length;
   }
 
+  /// Every chapter by number, first to last, whatever the filters and sort.
+  List<Chapter> chaptersInOrder([Iterable<Chapter>? sourceChapters]) =>
+      _chaptersByNumber(sourceChapters);
+
   /// Every chapter, by chapter number; a local EPUB's navigation chapters in
   /// spine order. [sourceChapters] stands in for [chapters] when the caller
   /// already holds them.

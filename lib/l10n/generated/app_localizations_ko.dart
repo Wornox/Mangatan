@@ -830,6 +830,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reset => '초기화';
 
   @override
+  String get reset_progress => 'Reset progress';
+
+  @override
   String get by_source => '소스별';
 
   @override

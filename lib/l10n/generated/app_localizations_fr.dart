@@ -857,6 +857,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get reset => 'Réinitialiser';
 
   @override
+  String get reset_progress => 'Reset progress';
+
+  @override
   String get by_source => 'Par source';
 
   @override
