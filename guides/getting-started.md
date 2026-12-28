@@ -50,13 +50,15 @@ Make a [backup](backup-and-data.md) first.
 
 The Android app installs next to the original Mangayomi. The two may share
 data folders: Android uses `Mangayomi` in shared storage, and Windows opens an
-existing `Documents\Mangayomi` database when there is no `Documents\Mangatan`
-one. Back up before trying both on one device.
+existing `Documents\Mangayomi` library when there is none in
+`MangatanSync-data` or `Documents\Mangatan`. [Choose another
+folder](folders.md) to keep them apart. Back up before trying both on one device.
 
 ## First run
 
 The welcome screen lets you pick your libraries (Manga, Anime, Novels), add a
-repository or a local folder, or restore a backup. You can open it again from
+repository or a local folder, or restore a backup. **Choose folders** sets where
+the app keeps its files: see [Choosing folders](folders.md). You can open it again from
 **Settings > General > Show the welcome screen**.
 
 ## Add sources

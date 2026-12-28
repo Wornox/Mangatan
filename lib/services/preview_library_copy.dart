@@ -9,6 +9,7 @@ import 'package:mangayomi/models/epub_book_progress.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/sync_preference.dart';
 import 'package:mangayomi/models/track_preference.dart';
+import 'package:mangayomi/services/app_folders.dart';
 import 'package:mangayomi/services/preview_profile.dart';
 import 'package:path/path.dart' as p;
 
@@ -47,8 +48,24 @@ class LibrarySource {
   /// The library in [folder]: a redirected user profile, a Documents folder or
   /// the library folder itself. Null when there is none.
   static LibrarySource? inFolder(Directory folder) {
+    final support = Directory(
+      p.join(folder.path, 'AppData', 'Roaming', 'kodjodevf', 'Mangatan'),
+    );
+    // The default folder has the library only, not what is in AppData.
+    final besideDefault = p.basename(folder.path) == AppFolders.defaultDataName
+        ? Directory(
+            p.join(
+              folder.parent.path,
+              'AppData',
+              'Roaming',
+              'kodjodevf',
+              'Mangatan',
+            ),
+          )
+        : support;
     // The same order in which the app looks for its own folder.
     for (final path in [
+      ?_chosenDataFolder(support),
       folder.path,
       for (final parent in [p.join(folder.path, 'Documents'), folder.path])
         for (final name in ['Mangatan', 'Mangayomi']) p.join(parent, name),
@@ -56,16 +73,24 @@ class LibrarySource {
       if (!File(p.join(path, 'databases', _databaseName)).existsSync()) {
         continue;
       }
-      final support = Directory(
-        p.join(folder.path, 'AppData', 'Roaming', 'kodjodevf', 'Mangatan'),
-      );
       return LibrarySource._(
         folder,
         Directory(path),
-        support.existsSync() ? support : null,
+        [support, besideDefault].where((dir) => dir.existsSync()).firstOrNull,
       );
     }
     return null;
+  }
+
+  /// The folder the app with this [support] folder keeps its library in, when
+  /// the user chose one.
+  static String? _chosenDataFolder(Directory support) {
+    try {
+      return AppFolders.read(File(p.join(support.path, AppFolders.fileName)))
+          .data;
+    } on Exception {
+      return null;
+    }
   }
 
   /// The most recently used library that has a folder of its own in [home],
@@ -76,7 +101,10 @@ class LibrarySource {
     try {
       for (final entry in home.listSync()) {
         if (entry is! Directory) continue;
-        if (!Directory(p.join(entry.path, 'AppData')).existsSync()) continue;
+        if (p.basename(entry.path) != AppFolders.defaultDataName &&
+            !Directory(p.join(entry.path, 'AppData')).existsSync()) {
+          continue;
+        }
         final source = inFolder(entry);
         if (source == null) continue;
         final use = source.database.lastModifiedSync();
@@ -142,13 +170,20 @@ Future<void> copyLibraryToPreview({
     final library = p.join(
       target.path,
       'documents',
-      p.basename(source.library.path),
+      // A folder of any other name is one the user chose.
+      p.basename(source.library.path) == 'Mangayomi' ? 'Mangayomi' : 'Mangatan',
     );
     final files = <(File, String)>[
       await for (final (file, path) in _files(
         source.library,
-        skip: {'torrents', 'tmp', 'backup', 'pre_import_backup', 'logs'}
-          ..addAll([if (!withDownloads) 'downloads']),
+        skip: {
+          'AppData',
+          'torrents',
+          'tmp',
+          'backup',
+          'pre_import_backup',
+          'logs',
+        }..addAll([if (!withDownloads) 'downloads']),
       ))
         if (!_isLock(path)) (file, p.join(library, path)),
       // Not `sync` and flutter_secure_storage.dat: they are what this device

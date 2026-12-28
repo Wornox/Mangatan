@@ -47,6 +47,26 @@ Map<String, (int, DateTime)> _state(Directory folder) => {
 };
 
 void main() {
+  test('finds a library in the default folder, beside its AppData', () {
+    final home = Directory.systemTemp.createTempSync('home');
+    addTearDown(() => home.deleteSync(recursive: true));
+    final folder = p.join(home.path, 'MangatanSync-data');
+    File(p.join(folder, 'databases', 'mangayomiDb.isar'))
+        .createSync(recursive: true);
+    final support = p.join(
+      home.path,
+      'AppData',
+      'Roaming',
+      'kodjodevf',
+      'Mangatan',
+    );
+    Directory(support).createSync(recursive: true);
+
+    final source = LibrarySource.newestIn(home)!;
+    expect(source.library.path, folder);
+    expect(source.support!.path, support);
+  });
+
   late Directory temp;
   late _Real real;
   late PreviewProfile profile;
