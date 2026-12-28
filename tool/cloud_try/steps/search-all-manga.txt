@@ -1,0 +1,62 @@
+# Every English source, two popular titles and a word that any site finds.
+include all-manga-sources
+tap (Global search|Search / Tab.*)
+pause 2
+tapat 40 26.5
+pause 2
+type Solo Leveling
+enter
+pause 240
+readall solo-leveling
+tap? .* sources? with no results.*
+pause 2
+readall solo-leveling-nothing
+# At the top the field is where the next step taps.
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+tap Clear text
+pause 1
+tapat 40 26.5
+pause 2
+type One Piece
+enter
+pause 120
+readall one-piece
+tap? .* sources? with no results.*
+pause 2
+readall one-piece-nothing
+# At the top the field is where the next step taps.
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+tap Clear text
+pause 1
+tapat 40 26.5
+pause 2
+type the
+enter
+pause 120
+readall the
+tap? .* sources? with no results.*
+pause 2
+readall the-nothing
+applog .

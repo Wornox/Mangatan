@@ -1,0 +1,38 @@
+# Does the mouse wheel scroll the dictionary popup on a manga page?
+tap Next
+pause 2
+tap? Next
+tap Skip for now
+pause 6
+tap? More / Tab.*
+pause 2
+scrollto Dictionary.*
+tap Dictionary.*
+pause 3
+tap Download Jitendex.*
+pause 75
+shot jitendex
+back
+tapat 2.5 13.5
+pause 1
+tap Library / Tab.*
+pause 2
+tap Browse / Tab.*
+pause 2
+tap? Manga
+pause 2
+tap Sources / Tab.*
+pause 2
+shot sources
+tap Local source.*
+pause 5
+shot local
+tap Cloud test.*
+pause 5
+shot title
+tap Chapter 1.*
+pause 25
+shot reader
+tapat 38.4 18.5
+pause 5
+shot popup

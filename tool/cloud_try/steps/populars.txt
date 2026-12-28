@@ -1,0 +1,40 @@
+# The saved Populars: loaded once, then there at once, also after a restart.
+# For builds where Browse has a Search tab (269 and later).
+include manga-sources
+tap Search / Tab.*
+film 20 first-time
+pause 60
+readall loaded
+tap Sources / Tab.*
+pause 2
+network start
+tap Search / Tab.*
+film 5 again
+pause 5
+network stop
+shot again
+restart
+pause 15
+tap? Browse / Tab.*
+pause 3
+network start
+tap Browse / Tab.*
+film 5 after-restart
+pause 10
+network stop
+readall after-restart
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+scroll up
+tap Refresh
+film 10 refresh
+pause 30
+shot refreshed
+applog .
