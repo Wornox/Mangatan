@@ -1,0 +1,239 @@
+name: Try in the cloud
+
+# Runs a build on a throwaway machine, walks through it with a list of steps and
+# takes screenshots. Started by hand, see guides/cloud-testing.md.
+#
+# Nothing here is published, no secrets are used, and the app starts empty. The
+# logs and screenshots are public like the repository.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Where to try it
+        type: choice
+        options: [android, windows, sites, release]
+        default: android
+      steps:
+        description: File in tool/cloud_try/steps, without .txt
+        default: tour
+      ref:
+        description: "Android: branch or commit to build"
+        default: claude/wizardly-darwin-faf2xi
+      apk-run:
+        description: "Android: number of an earlier run whose APK to use again"
+        required: false
+      release-run:
+        description: "Release: Device builds run whose zip to check (empty: a preview without its marker)"
+        required: false
+      build:
+        description: "Windows: build number on the preview page (empty: newest)"
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # The published APKs are for ARM, and no emulator here can start those.
+  build-android:
+    name: Build an APK for the emulator
+    if: inputs.platform == 'android' && inputs.apk-run == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: actions/setup-java@v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: "3.50.0"
+          cache: true
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+          targets: x86_64-linux-android
+
+      # Read only, so that this never pushes out what the real builds need.
+      - uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: android-gradle-
+
+      - name: Make a throwaway signing key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/signing.keystore" -alias mangatan \
+            -keyalg RSA -validity 10 -dname "CN=Mangatan" \
+            -storepass temporary -keypass temporary
+          printf '%s\n' "storeFile=$RUNNER_TEMP/signing.keystore" storePassword=temporary \
+            keyPassword=temporary keyAlias=mangatan > android/key.properties
+
+      - name: Build
+        run: |
+          git log -1 --format='Building %H %s'
+          flutter pub get
+          flutter build apk --release --target-platform android-x64 --no-pub \
+            --dart-define=MANGATAN_PREVIEW=true
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: emulator-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  android:
+    name: Try it on Android
+    needs: build-android
+    if: inputs.platform == 'android' && !cancelled() && needs.build-android.result != 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tool/cloud_try
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: emulator-apk
+          path: apk
+          run-id: ${{ inputs.apk-run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          pip install --break-system-packages pillow scapy
+
+      - name: Try it
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          STEPS: tool/cloud_try/steps/${{ inputs.steps }}.txt
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 6G
+          ram-size: 4096M
+          disable-animations: true
+          script: python3 tool/cloud_try/try.py android apk/app-release.apk "$STEPS" "$RUNNER_TEMP/shots"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+
+  windows:
+    name: Try it on Windows
+    if: inputs.platform == 'windows'
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tool/cloud_try
+
+      - name: Get the build from the preview page
+        shell: pwsh
+        env:
+          BUILD: ${{ inputs.build }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          pip install pillow pywinauto
+          $url = 'https://github.com/Wornox/Mangatan/releases/download/preview/builds.json'
+          $build = (Invoke-RestMethod $url).builds |
+            Where-Object { $_.windows -and (-not $env:BUILD -or $_.build -eq $env:BUILD) } |
+            Sort-Object build, run | Select-Object -Last 1
+          if (-not $build) { throw "No Windows build $env:BUILD on the preview page" }
+          Write-Host "Trying build $($build.build): $($build.title)"
+          Invoke-WebRequest $build.windows.url -OutFile app.zip
+          if ((Get-FileHash app.zip).Hash -ne $build.windows.sha256) { throw 'Damaged download' }
+          Expand-Archive app.zip "$env:RUNNER_TEMP\app"
+
+      - name: Try it
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+          STEPS: tool/cloud_try/steps/${{ inputs.steps }}.txt
+        run: python tool/cloud_try/try.py windows "$env:RUNNER_TEMP\app" $env:STEPS "$env:RUNNER_TEMP\shots"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+
+  # Without the app, to compare what it found with the sites themselves.
+  sites:
+    name: Ask the sites directly
+    if: inputs.platform == 'sites'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tool/cloud_try
+      - run: pip install --break-system-packages requests beautifulsoup4
+      - run: python3 tool/cloud_try/sites.py "Solo Leveling" "One Piece" "Naruto" "the"
+
+  # The real app: which library it opens on a new PC and after an update.
+  release:
+    name: Check a release on Windows
+    if: inputs.platform == 'release'
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tool/cloud_try
+
+      - name: Get the new and the old version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build }}
+          RUN: ${{ inputs.release-run }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          pip install pillow pywinauto
+          if ($env:RUN) {
+            $id = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN/artifacts" --jq '.artifacts[] | select(.name == "Mangatan-windows-x64.zip") | .id'
+            cmd /c "gh api repos/$env:GITHUB_REPOSITORY/actions/artifacts/$id/zip > new.zip"
+          } else {
+            $build = (Invoke-RestMethod 'https://github.com/Wornox/Mangatan/releases/download/preview/builds.json').builds |
+              Where-Object { $_.windows -and $_.build -eq $env:BUILD } | Select-Object -Last 1
+            Invoke-WebRequest $build.windows.url -OutFile new.zip
+          }
+          Get-FileHash new.zip | Format-List
+          Expand-Archive new.zip "$env:RUNNER_TEMP\new"
+          if (-not $env:RUN) { Remove-Item "$env:RUNNER_TEMP\new\own-profile.txt" }
+          Invoke-WebRequest 'https://github.com/Wornox/Mangatan/releases/download/v1.0.0/Mangatan-Sync-1.0.0-windows-x64.zip' -OutFile old.zip
+          Expand-Archive old.zip "$env:RUNNER_TEMP\old"
+
+      - name: Check it
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+        run: python tool/cloud_try/release_check.py "$env:RUNNER_TEMP\new" "$env:RUNNER_TEMP\old" "$env:RUNNER_TEMP\shots"
