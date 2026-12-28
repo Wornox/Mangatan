@@ -12,6 +12,7 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/http/rhttp/src/model/settings.dart';
+import 'package:mangayomi/services/download_manager/delete_download.dart';
 import 'package:mangayomi/services/download_manager/download_retry.dart';
 import 'package:mangayomi/services/download_manager/m3u8/models/download.dart';
 import 'package:mangayomi/services/download_manager/m3u8/models/ts_info.dart';
@@ -104,7 +105,7 @@ class M3u8Downloader {
     // on the resulting long path even when segment writes succeeded.
     final tempDir = path.join(
       path.dirname(fileName),
-      m3u8TempDirectoryName('${chapter.id}:$m3u8Url'),
+      m3u8TempDirectoryName(m3u8Url, chapterId: chapter.id),
     );
     await Directory(tempDir).create(recursive: true);
 
@@ -452,8 +453,9 @@ class M3u8DownloaderException implements Exception {
 }
 
 /// Short, source-specific name prevents long Windows paths and mixing variants.
-String m3u8TempDirectoryName(String url) =>
-    '.tmp_hls_${sha256.convert(utf8.encode(url)).toString().substring(0, 16)}';
+String m3u8TempDirectoryName(String url, {int? chapterId}) =>
+    '${hlsPartsPrefix(chapterId)}'
+    '${sha256.convert(utf8.encode(url)).toString().substring(0, 12)}';
 
 Future<void> mergeM3u8Segments(
   String output,

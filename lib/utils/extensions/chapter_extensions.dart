@@ -13,6 +13,7 @@ import 'package:mangayomi/router/push_router.dart';
 import 'package:mangayomi/utils/extensions/manga_extensions.dart';
 import 'package:mangayomi/providers/track_providers.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
+import 'package:mangayomi/services/download_manager/delete_download.dart';
 import 'package:mangayomi/services/download_manager/download_isolate_pool.dart';
 import 'package:mangayomi/services/download_manager/downloaded_manga_artifact.dart';
 import 'package:mangayomi/services/download_manager/m_downloader.dart';
@@ -64,6 +65,8 @@ extension ChapterExtension on Chapter {
   Future<void> deleteDownloadedFiles() async {
     final download = downloadRepository.getById(id!);
     if (download == null) return;
+    // First, so a download still running does not write the files again.
+    cancelDownloads(download.id);
 
     final storageProvider = StorageProvider();
     final chapterName = name!.replaceForbiddenCharacters(' ');
@@ -99,26 +102,17 @@ extension ChapterExtension on Chapter {
         if (sidecar.existsSync()) sidecar.deleteSync();
       } catch (_) {}
       try {
-        final mp4File = File(p.join(mangaDir.path, "$chapterName.mp4"));
-        if (mp4File.existsSync()) mp4File.deleteSync();
-      } catch (_) {}
-      try {
-        final htmlFile = File(p.join(mangaDir.path, "$name.html"));
-        if (htmlFile.existsSync()) htmlFile.deleteSync();
-      } catch (_) {}
-      try {
         chapterDir?.deleteSync(recursive: true);
       } catch (_) {}
-      if (chapterDir == null) continue;
-      try {
-        // An episode's subtitles sit beside its folder. Left behind, they
-        // would be used for the next download of another version.
-        final subtitles = Directory('${chapterDir.path}_subtitles');
-        if (subtitles.existsSync()) subtitles.deleteSync(recursive: true);
-      } catch (_) {}
+      deleteDownloadLeftovers(
+        mangaDir,
+        baseNames: [
+          chapterName,
+          if (chapterDir != null) p.basename(chapterDir.path),
+        ],
+        chapterId: id,
+      );
     }
-
-    cancelDownloads(download.id);
   }
 
   void updateTrackChapterRead(dynamic ref) {
