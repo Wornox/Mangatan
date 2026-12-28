@@ -34,5 +34,20 @@ tap Chapter 1.*
 pause 25
 shot reader
 tapat 38.4 18.5
-pause 5
+pause 15
 shot popup
+wheel 49 40 1
+pause 2
+shot one-turn-down
+wheel 49 40 4
+pause 2
+shot five-turns-down
+wheel 49 40 -2
+pause 2
+shot two-turns-up
+tap Translate whole sentence
+pause 8
+shot translation
+wheel 49 40 3
+pause 2
+shot translation-scrolled

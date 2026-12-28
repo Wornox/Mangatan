@@ -308,6 +308,17 @@ class Walk:
             across, down = (float(n) / 100 for n in rest.split())
             width, height = self.device.size()
             self.device.tap(int(width * across), int(height * down))
+        elif verb == "wheel":
+            across, down, turns = (float(n) for n in rest.split())
+            width, height = self.device.size()
+            place = (int(width * across / 100), int(height * down / 100))
+            self.device.mouse.move(coords=(place[0] - 9, place[1] - 9))
+            time.sleep(0.3)
+            self.device.mouse.move(coords=place)
+            time.sleep(0.3)
+            for _ in range(int(abs(turns))):
+                self.device.mouse.scroll(coords=place, wheel_dist=-1 if turns > 0 else 1)
+                time.sleep(0.05)
         elif verb == "scroll":
             self.scroll(up=rest == "up")
         elif verb == "install":
