@@ -111,7 +111,7 @@ List<VideoPrefs> buildUniqueAudioOptions({
       .toList();
 
   final audios = <String>[];
-  if (videos.isNotEmpty && !isLocal) {
+  if (videos.isNotEmpty) {
     for (var video in videos) {
       for (var audio in video.audios ?? []) {
         if (!audios.contains(audio.file)) {

@@ -8,6 +8,7 @@ import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/services/local_folders.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
+import 'package:mangayomi/services/download_manager/separate_audio.dart';
 import 'package:mangayomi/services/downloaded_chapter.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/isolate_service.dart';
@@ -137,7 +138,10 @@ Future<(List<Video>, bool, List<String>, Directory?)> getVideoList(
       List<Track> subtitles = [];
       if (subtitlesDir.existsSync()) {
         for (var element in subtitlesDir.listSync()) {
-          if (element is File) {
+          // Empty: an earlier version's failed subtitle download.
+          if (element is File &&
+              !element.path.endsWith('.part') &&
+              element.lengthSync() > 0) {
             final subtitle = Track(
               label: element.uri.pathSegments.last.replaceAll('.srt', ''),
               file: element.uri.toString(),
@@ -148,7 +152,15 @@ Future<(List<Video>, bool, List<String>, Directory?)> getVideoList(
       }
       keepAlive.close();
       return (
-        [Video(path!, episode.name!, path, subtitles: subtitles)],
+        [
+          Video(
+            path!,
+            episode.name!,
+            path,
+            subtitles: subtitles,
+            audios: savedAudioTracks(chapterDirectory.path),
+          ),
+        ],
         true,
         infoHashes,
         mpvDirectory,
