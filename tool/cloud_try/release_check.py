@@ -66,6 +66,7 @@ class Release(walk_module.Windows):
         end = time.time() + 20
         while self.pids() and time.time() < end:
             time.sleep(1)
+        print("extension server after closing:", [line[:140] for line in java()], flush=True)
         print("app closed by itself" if not self.pids() else "NOTE app had to be forced to close", flush=True)
         subprocess.run(["taskkill", "/F", "/IM", "mangayomi.exe"], capture_output=True)
         time.sleep(2)
@@ -106,6 +107,16 @@ def main(new, old, shots):
     os.makedirs(shots, exist_ok=True)
     device = Release()
     walk = walk_module.Walk(device, shots)
+
+    def opened():
+        end = time.time() + 60
+        while time.time() < end:
+            if walk.find("Skip for now") or walk.find("Next"):
+                return False
+            if walk.find("Library.*"):
+                return True
+            time.sleep(1)
+        return False
 
     def finish_welcome():
         walk.wait("Next", 120)
@@ -164,14 +175,14 @@ def main(new, old, shots):
         time.sleep(5)
         walk.shot("redirected-library")
         check("the redirected library opens, without the welcome screen",
-              walk.find("Library.*") and not walk.find("Skip for now"))
+              opened())
         check("no second library is made", not has(DATA) and not has(os.path.join(DOCS, "Mangatan")))
         device.close()
         device.start(new)
         time.sleep(5)
         walk.shot("redirected-library-started-directly")
         check("started without the redirection, the same library opens",
-              walk.find("Library.*") and not walk.find("Skip for now") and not has(DATA))
+              opened() and not has(DATA))
 
     def restart():
         os.makedirs(r"C:\chosen")
