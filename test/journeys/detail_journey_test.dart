@@ -13,6 +13,7 @@ import 'harness/reader.dart';
 final markReadButton = find.byIcon(Icons.done_all_sharp).hitTestable();
 final markUnreadButton = find.byIcon(Icons.remove_done_sharp).hitTestable();
 final bookmarkButton = find.byIcon(Icons.bookmark_add_outlined).hitTestable();
+final resetProgressButton = find.byIcon(Icons.restart_alt).hitTestable();
 
 void main() {
   Future<(Journey, List<int>)> openManga(
@@ -80,6 +81,44 @@ void main() {
     await j.tap(readButton);
     await j.waitFor(find.textContaining(RegExp(r'^\d+ / \d+$')));
     expect(find.text('Chapter 1'), findsWidgets);
+  });
+
+  testWidgets('resetting an episode clears its progress and what Resume '
+      'offers', (tester) async {
+    late int id;
+    final j = await Journey.start(
+      tester,
+      arrange: (seed) async {
+        final anime = await seed.manga('Kage', type: ItemType.anime);
+        await seed.chapter(anime, 'Episode 1', number: 1, read: true);
+        final started = await seed.chapter(
+          anime,
+          'Episode 2',
+          number: 2,
+          lastPageRead: '28000',
+        );
+        await seed.chapter(anime, 'Episode 3', number: 3);
+        await seed.history(anime, started);
+        id = started.id!;
+      },
+    );
+    await j.go('/AnimeLibrary');
+    // The first one is on the Continue row and starts the player.
+    await j.tap(find.text('Kage').last);
+    await j.waitFor(find.textContaining('0:00:28'));
+
+    // Nothing to reset on an episode that was never started.
+    await j.longPress(find.text('Episode 3'));
+    expect(resetProgressButton, findsNothing);
+    await j.tap(find.text('Episode 3'));
+
+    await j.longPress(find.text('Episode 2'));
+    await j.tap(resetProgressButton);
+    await j.settle(rounds: 10);
+    expect(j.db.chapters.getSync(id)!.lastPageRead, '');
+    expect(find.textContaining('0:00:28'), findsNothing);
+    expect(resetProgressButton, findsNothing);
+    expect(find.textContaining('Episode 1'), findsWidgets);
   });
 
   testWidgets('selecting several chapters and bookmarking them', (

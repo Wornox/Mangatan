@@ -845,6 +845,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get reset => 'Sıfırla';
 
   @override
+  String get reset_progress => 'Reset progress';
+
+  @override
   String get by_source => 'Kaynağa Göre';
 
   @override

@@ -846,6 +846,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get reset => 'คืนค่า';
 
   @override
+  String get reset_progress => 'Reset progress';
+
+  @override
   String get by_source => 'ตามแหล่งที่มา';
 
   @override

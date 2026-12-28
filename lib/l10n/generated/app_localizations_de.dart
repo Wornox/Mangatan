@@ -851,6 +851,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get reset => 'Zurücksetzen';
 
   @override
+  String get reset_progress => 'Reset progress';
+
+  @override
   String get by_source => 'Nach Quelle';
 
   @override
