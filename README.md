@@ -133,7 +133,7 @@ function and how to set it up. Start with
 ## Building it yourself
 
 You need the [Flutter SDK](https://docs.flutter.dev/get-started/install)
-(3.50.0) and the [Rust toolchain](https://www.rust-lang.org/tools/install).
+(3.50.4) and the [Rust toolchain](https://www.rust-lang.org/tools/install).
 
 ```bash
 git submodule update --init --recursive

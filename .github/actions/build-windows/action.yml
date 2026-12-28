@@ -56,7 +56,7 @@ runs:
     # Not cached: unpacking the cache takes about as long as the download.
     - uses: subosito/flutter-action@v2.23.0
       with:
-        flutter-version: "3.50.0"
+        flutter-version: "3.50.4"
 
     - uses: dtolnay/rust-toolchain@master
       id: rust
@@ -80,6 +80,8 @@ runs:
     # The pub cache belongs with the objects: MSBuild compares the plugins'
     # file times with them. flutter_build and ephemeral keep Flutter from
     # writing its C++ headers again, which would rebuild every plugin.
+    # ephemeral also holds Flutter's engine, so the keys carry the version of
+    # flutter-action above. Change them together.
     - uses: actions/cache/restore@v5
       id: native-cache
       with:
@@ -88,8 +90,8 @@ runs:
           C:\m\build\windows
           C:\m\.dart_tool\flutter_build
           C:\m\windows\flutter\ephemeral
-        key: windows-native-${{ steps.tools.outputs.vs }}-${{ hashFiles('pubspec.lock', 'windows/**', 'lib/ffi/**', 'packages/*/windows/**', 'rust_builder/windows/**') }}
-        restore-keys: windows-native-${{ steps.tools.outputs.vs }}-
+        key: windows-native-flutter3.50.4-${{ steps.tools.outputs.vs }}-${{ hashFiles('pubspec.lock', 'windows/**', 'lib/ffi/**', 'packages/*/windows/**', 'rust_builder/windows/**') }}
+        restore-keys: windows-native-flutter3.50.4-${{ steps.tools.outputs.vs }}-
 
     # Cargo and MSBuild rebuild what is newer than their output, and a checkout
     # makes every file new. Only an exact hit proves that nothing changed.
