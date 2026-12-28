@@ -22,6 +22,18 @@ Customize navigation** can group them behind one Library tab.
 - **Remove:** choose whether to remove from the library, delete the
   downloads, or both.
 
+## The Continue row
+
+The series you opened last, at the top of each library. Tap a cover to go on,
+hold it for the title page. Turn the row on or off under **Display**.
+
+The thin blue bar on a cover shows how far you are in the chapter or episode
+named under it, not how much of the series you have finished.
+
+- A finished chapter or episode has a full bar.
+- There is no bar when nothing is started yet, or when the app does not know
+  the length. Opening the chapter or episode once on this device sets it.
+
 ## Categories
 
 **More > Categories**, or **Set categories** on a title. Add, rename, hide,

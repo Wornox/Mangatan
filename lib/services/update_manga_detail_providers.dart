@@ -26,6 +26,18 @@ part 'update_manga_detail_providers.g.dart';
 /// silent reaches it.
 const sourceAnswerLimit = Duration(minutes: 2);
 
+/// The running time to keep for [existing] when its series is refreshed.
+///
+/// The player stores the real one, in milliseconds, next to the position it
+/// saves. Most sources give none, and replacing it would leave a started
+/// episode without a known length.
+String? refreshedDuration(Chapter existing, String? fromSource) {
+  final position = int.tryParse(existing.lastPageRead ?? '') ?? 0;
+  final measured = (int.tryParse(existing.duration ?? '') ?? 0) > 0;
+  if (measured && position > 1) return existing.duration;
+  return fromSource ?? existing.duration;
+}
+
 /// A source gave no answer within [sourceAnswerLimit].
 class SourceSilentException extends TimeoutException {
   SourceSilentException(String? source)
@@ -375,7 +387,7 @@ Future<dynamic> updateMangaDetail(
             ..thumbnailUrl = chap.thumbnailUrl
             ..description = chap.description
             ..downloadSize = chap.downloadSize
-            ..duration = chap.duration;
+            ..duration = refreshedDuration(existing, chap.duration);
           chaptersToUpdate.add(existing);
         }
       }
