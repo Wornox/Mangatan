@@ -15,7 +15,7 @@ Mangatan Sync 1.0.1, **based on [Mangatan](https://github.com/1Selxo/Mangatan) 1
 - **Android** (64-bit ARM): `Mangatan-Sync-1.0.1-android-arm64-v8a.apk`. Install it over the Mangatan Sync you have. Your library and settings stay.
 - **Windows** (x64): `Mangatan-Sync-1.0.1-windows-x64.zip`. Extract it to its own folder and run `mangayomi.exe`. To update, close the app and replace the files in its folder.
 
-Make a backup first (**More > Data and storage > Create backup**). Every step is in [getting started](https://github.com/Wornox/Mangatan/blob/v1.0.1/guides/getting-started.md). The build number is 277.
+Make a backup first (**More > Data and storage > Create backup**). Every step is in [getting started](https://github.com/Wornox/Mangatan/blob/v1.0.1/guides/getting-started.md). The build number is 278.
 
 ## Everything changed compared with Mangatan 1.3.6
 

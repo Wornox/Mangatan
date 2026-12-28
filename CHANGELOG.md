@@ -1,6 +1,6 @@
 # Changelog
 
-## Mangatan Sync 1.0.1+277 - 2026-12-28
+## Mangatan Sync 1.0.1+278 - 2026-12-28
 
 Based on Mangatan 1.3.6. See the [release notes](docs/releases/sync-v1.0.1.md).
 
