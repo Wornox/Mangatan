@@ -200,4 +200,111 @@ void main() {
     // Linux launches via the platform channel while Windows starts java.exe.
     skip: Abi.current() != Abi.linuxX64,
   );
+
+  test("another app's server is replaced, although its version is higher", () async {
+    final temp = await Directory.systemTemp.createTemp('bridge-other-');
+    addTearDown(() => temp.delete(recursive: true));
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const documents = MethodChannel('plugins.flutter.io/path_provider');
+    const plugin = MethodChannel('m_extension_server');
+    final launched = <String>[];
+    messenger.setMockMethodCallHandler(documents, (_) async => temp.path);
+    messenger.setMockMethodCallHandler(plugin, (call) async {
+      if (call.method == 'startServer') {
+        launched.add(call.arguments['serverJarPath'] as String);
+      }
+      return 'OK';
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(documents, null);
+      messenger.setMockMethodCallHandler(plugin, null);
+    });
+    final root = await StorageProvider().getExtensionServerDirectory();
+    final java = File(path.join(root.path, 'java'))..createSync();
+    final jar = File(path.join(root.path, 'MExtensionServer-v3.1.1-r1.jar'))
+      ..createSync();
+    await Isar.initializeIsarCore(
+      libraries: {Abi.current(): await isarTestLibraryPath()},
+    );
+    app.isar = await Isar.open([
+      SettingsSchema,
+      SourceSchema,
+    ], directory: temp.path);
+    addTearDown(() => app.isar.close(deleteFromDisk: true));
+    app.isar.writeTxnSync(() {
+      app.isar.settings.putSync(
+        Settings()
+          ..androidProxyServer = 'http://127.0.0.1:0'
+          ..jrePath = java.path
+          ..extensionServerPath = jar.path,
+      );
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final bridge = container.read(Provider(MExtensionServerPlatform.fromRef));
+    final bytes = ZipEncoder().encode(
+      Archive()
+        ..addFile(ArchiveFile.string('MExtensionServer-v2.0.jar', 'jar'))
+        ..addFile(ArchiveFile.string('jre/jre/release', 'JAVA_VERSION="21"'))
+        ..addFile(ArchiveFile.string('jre/jre/bin/java', '#!/bin/sh')),
+    );
+    const asset = 'linux-x64-bundle.zip';
+    var online = false;
+
+    Future<http.Response> respond(http.Request request) async {
+      if (request.url.host == '127.0.0.1') {
+        if (request.url.path != '/capabilities') {
+          return http.Response('', 404);
+        }
+        final name = launched.last == jar.path ? 'mangayomi' : 'mangatan';
+        return http.Response(
+          '{"${name}MihonBridge":1,"sourceFactory":true,'
+          '"preferenceCallbacks":true}',
+          200,
+        );
+      }
+      if (!online) throw const SocketException('offline');
+      if (request.url.host != 'api.github.com') {
+        return http.Response.bytes(bytes, 200);
+      }
+      return http.Response(
+        jsonEncode([
+          {
+            'tag_name': 'v2.0',
+            'assets': [
+              {
+                'name': asset,
+                'size': bytes.length,
+                'digest': 'sha256:${sha256.convert(bytes)}',
+                'browser_download_url':
+                    'https://github.com/1Selxo/M-Extension-Server/releases/download/v2.0/$asset',
+              },
+            ],
+          },
+        ]),
+        200,
+      );
+    }
+
+    await http.runWithClient(() async {
+      await bridge.startServer();
+      expect(bridge.hasBridgeAddress, isFalse);
+      expect(MExtensionServerPlatform.launchedOtherAppServer, isTrue);
+      // Not started again and again: the answer cannot change.
+      expect(launched, [jar.path]);
+
+      // Being offline the first time must not end the search for this run.
+      online = true;
+      await bridge.startServer();
+      expect(bridge.hasBridgeAddress, isTrue);
+      expect(MExtensionServerPlatform.launchedOtherAppServer, isFalse);
+      expect(launched.last, endsWith('MExtensionServer-v2.0.jar'));
+      expect(
+        app.isar.settings.getSync(227)!.extensionServerPath,
+        launched.last,
+      );
+      expect(jar.existsSync(), isTrue);
+    }, () => MockClient(respond));
+  }, skip: Abi.current() != Abi.linuxX64);
 }

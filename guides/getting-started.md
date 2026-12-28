@@ -93,6 +93,14 @@ The installed server starts straight away. A newer version is looked for and
 downloaded in the background, and used the next time the app starts. To have it
 at once, press **Update files** on the same screen.
 
+The original Mangayomi has an extension server of its own, with the same file
+name but a different way of talking to the app. If you copied a Mangayomi data
+folder, that server can come along with it. Mangatan notices this the first
+time it starts the server and downloads the right one (about 100 MB), so the
+first extension you open can take a few minutes. The other file stays where it
+is. If you chose a server or Java file in a folder of your own, nothing is
+downloaded by itself: press **Update files**.
+
 ## A synced title says "Source is not installed!"
 
 Sync copies your library, not your extensions. Press **Add source** on the
