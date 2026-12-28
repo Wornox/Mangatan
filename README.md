@@ -124,6 +124,12 @@ function and how to set it up. Start with
 
 - [Guides](guides/README.md) for every function and how to set it up.
 
+## Branches
+
+- `main`: the released version.
+- `claude/wizardly-darwin-faf2xi`: new features being tested.
+- `Mangatan`: an untouched copy of the original Mangatan.
+
 ## Building it yourself
 
 You need the [Flutter SDK](https://docs.flutter.dev/get-started/install)
