@@ -206,11 +206,16 @@ class MClient {
         to.userInfo.isNotEmpty) {
       return null;
     }
-    String page(Uri uri) => [
-      ...uri.pathSegments.where((segment) => segment.isNotEmpty),
-      Uri.decodeQueryComponent(uri.query),
-    ].join('/');
-    return page(from) == page(to) ? to : null;
+    String path(Uri uri) =>
+        uri.pathSegments.where((segment) => segment.isNotEmpty).join('/');
+    if (path(from) != path(to)) return null;
+    // The site or its check may add to the query, or drop what is empty.
+    final shownQuery = to.queryParametersAll;
+    for (final MapEntry(:key, :value) in from.queryParametersAll.entries) {
+      final asked = value.where((item) => item.isNotEmpty).toList();
+      if (asked.isNotEmpty && !listEquals(asked, shownQuery[key])) return null;
+    }
+    return to;
   }
 
   /// Sends later requests for [from] straight to [to]. A redirect loses the
@@ -219,6 +224,20 @@ class MClient {
     _movedHosts
       ..remove(to)
       ..[from] = to;
+  }
+
+  /// Follows the site when [shown] is the page that was [asked] for at
+  /// another host. Returns that page's address.
+  static Uri? noteShownPage(String asked, String? shown) {
+    final moved = movedPage(asked, shown);
+    if (moved == null) return null;
+    final from = Uri.parse(asked).host;
+    if (_movedHosts[from] != moved.host) {
+      AppLogger.log('$from has moved to ${moved.host}');
+    }
+    noteMoved(from, moved.host);
+    noteOpenToBrowser('$moved');
+    return moved;
   }
 
   static String currentHost(String host) => _movedHosts[host] ?? host;

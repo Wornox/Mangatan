@@ -236,6 +236,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
           _webViewController = controller;
         },
         check: _check,
+        address: widget.url,
         onProgress: (progress) async {
           final canGoback = await _webViewController?.canGoBack();
           final canGoForward = await _webViewController?.canGoForward();
@@ -517,6 +518,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
                               ua,
                               controller,
                             );
+                            MClient.noteShownPage(widget.url, '$url');
                             final canGoback = await controller.canGoBack();
                             final canGoForward = await controller
                                 .canGoForward();
@@ -548,11 +550,15 @@ class MyInAppBrowser extends InAppBrowser {
   void Function(int) onProgress;
   void Function() onExitCallback;
   final CloudflareObserver? check;
+
+  /// The page it was opened for.
+  final String address;
   MyInAppBrowser({
     required this.context,
     required this.controller,
     required this.onProgress,
     required this.onExitCallback,
+    required this.address,
     this.check,
   }) : super(webViewEnvironment: webViewEnvironment);
 
@@ -588,6 +594,7 @@ class MyInAppBrowser extends InAppBrowser {
           ) ??
           "";
       await MClient.setCookie(url.toString(), ua, webViewController);
+      MClient.noteShownPage(address, '$url');
     }
   }
 

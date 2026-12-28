@@ -227,7 +227,28 @@ class CloudflareObserver {
     _loaded = true;
   }
 
+  /// Takes a page as loaded once its text is there. Advertisements can keep
+  /// one loading for longer than a check may take.
+  Future<void> _readUnfinished(InAppWebViewController controller) async {
+    try {
+      final readable = await controller.evaluateJavascript(
+        source:
+            "location.protocol.startsWith('http') && "
+            "document.readyState !== 'loading' && "
+            "document.body !== null && document.body.childElementCount > 0",
+      );
+      if (readable != true || _loaded) return;
+      final status = errorStatus;
+      await loadStopped(controller);
+      // The page may still report its own end.
+      errorStatus = status;
+    } catch (_) {
+      // Between two pages. The next poll looks again.
+    }
+  }
+
   Future<CloudflareOutcome?> poll(InAppWebViewController? controller) async {
+    if (!_loaded && controller != null) await _readUnfinished(controller);
     String? now;
     try {
       now = await _clearance(controller);
@@ -257,13 +278,14 @@ class CloudflareObserver {
     final agent = ua is String ? ua : '';
     await MClient.setCookie(url, agent, controller);
     MClient.noteOpenToBrowser(url);
-    final moved = MClient.movedPage(url, '${await controller.getUrl()}');
-    if (moved == null) return;
-    await MClient.setCookie('$moved', agent, controller);
-    MClient.noteOpenToBrowser('$moved');
-    final from = Uri.parse(url).host;
-    MClient.noteMoved(from, moved.host);
-    AppLogger.log('$from has moved to ${moved.host}');
+    final shown = '${await controller.getUrl()}';
+    final moved = MClient.noteShownPage(url, shown);
+    if (moved != null) await MClient.setCookie('$moved', agent, controller);
+    // The host only: the rest of the address can hold what was searched.
+    AppLogger.log(
+      'Page of ${Uri.parse(url).host} opened at ${Uri.tryParse(shown)?.host}, '
+      'clearance: ${MClient.getCookiesPref('${moved ?? url}').values.any((cookie) => cookie.contains('cf_clearance='))}',
+    );
   }
 }
 
