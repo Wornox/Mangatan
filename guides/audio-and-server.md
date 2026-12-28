@@ -48,6 +48,10 @@ it was saved with, so the player cannot switch it. To change it, set the
 version under **Audio & server**, delete the download and download it again,
 or stream the episode.
 
+The subtitles belong to the version too: a Dub's often hold only signs and
+songs. Deleting a downloaded episode deletes its saved subtitles, and a new
+download replaces them. Subtitles you added to that episode go as well.
+
 If a stream fails, the download tries the other streams of the same version. It
 never saves a Dub in place of a Sub. If the source does not have the version you
 picked, the download fails with a message.

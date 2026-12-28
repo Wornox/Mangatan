@@ -9,6 +9,7 @@ import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/http/rhttp/src/model/settings.dart';
 import 'package:mangayomi/services/download_manager/download_isolate_pool.dart';
+import 'package:mangayomi/services/download_manager/subtitle_file.dart';
 import 'package:mangayomi/services/download_manager/m3u8/models/download.dart';
 import 'package:mangayomi/services/download_manager/page_download_failure.dart';
 import 'package:path/path.dart' as path;
@@ -89,22 +90,19 @@ class MDownloader {
         final subtitleFile = File(
           path.join('${subDownloadDir}_subtitles', '${element.label}.srt'),
         );
-        if (subtitleFile.existsSync()) {
-          _log('Subtitle file already exists: ${element.label}');
-          continue;
-        }
         _log('Downloading subtitle file: ${element.label}');
-        subtitleFile.createSync(recursive: true);
-        final response = await _withRetryStatic(
-          () => httpClient.get(Uri.parse(element.file ?? '')),
-          3,
+        final saved = await saveSubtitleFile(subtitleFile, () async {
+          final response = await _withRetryStatic(
+            () => httpClient.get(Uri.parse(element.file ?? '')),
+            3,
+          );
+          return response.statusCode == 200 ? response.bodyBytes : null;
+        });
+        _log(
+          saved
+              ? 'Subtitle file downloaded: ${element.label}'
+              : 'Warning: Failed to download subtitle file: ${element.label}',
         );
-        if (response.statusCode != 200) {
-          _log('Warning: Failed to download subtitle file: ${element.label}');
-          continue;
-        }
-        _log('Subtitle file downloaded: ${element.label}');
-        await subtitleFile.writeAsBytes(response.bodyBytes);
       }
     } on PagesFailedException {
       // Says by itself which page failed and why.

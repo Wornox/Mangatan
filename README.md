@@ -106,6 +106,8 @@ function and how to set it up. Start with
 
 ### Downloads ([guide](guides/downloads-and-local-files.md))
 
+- Downloading an episode again replaces its subtitles as well, and deleting it
+  removes them.
 - One page that will not load no longer loses the chapter. The other pages are
   kept, expired addresses are renewed, and the message names the page and the
   reason.

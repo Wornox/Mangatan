@@ -109,6 +109,13 @@ extension ChapterExtension on Chapter {
       try {
         chapterDir?.deleteSync(recursive: true);
       } catch (_) {}
+      if (chapterDir == null) continue;
+      try {
+        // An episode's subtitles sit beside its folder. Left behind, they
+        // would be used for the next download of another version.
+        final subtitles = Directory('${chapterDir.path}_subtitles');
+        if (subtitles.existsSync()) subtitles.deleteSync(recursive: true);
+      } catch (_) {}
     }
 
     cancelDownloads(download.id);

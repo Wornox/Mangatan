@@ -137,7 +137,10 @@ Future<(List<Video>, bool, List<String>, Directory?)> getVideoList(
       List<Track> subtitles = [];
       if (subtitlesDir.existsSync()) {
         for (var element in subtitlesDir.listSync()) {
-          if (element is File) {
+          // Empty: an earlier version's failed subtitle download.
+          if (element is File &&
+              !element.path.endsWith('.part') &&
+              element.lengthSync() > 0) {
             final subtitle = Track(
               label: element.uri.pathSegments.last.replaceAll('.srt', ''),
               file: element.uri.toString(),

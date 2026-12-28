@@ -17,6 +17,7 @@ import 'package:mangayomi/services/download_manager/m3u8/models/download.dart';
 import 'package:mangayomi/services/download_manager/m3u8/models/ts_info.dart';
 import 'package:mangayomi/services/download_manager/download_isolate_pool.dart';
 import 'package:mangayomi/services/download_manager/m_downloader.dart';
+import 'package:mangayomi/services/download_manager/subtitle_file.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 import 'package:path/path.dart' as path;
@@ -130,31 +131,24 @@ class M3u8Downloader {
         final subtitleFile = File(
           path.join('${subtitlesBase}_subtitles', '${element.label}.srt'),
         );
-        if (subtitleFile.existsSync()) {
-          _log('Subtitle file already exists: ${element.label}');
-          continue;
-        }
         _log('Downloading subtitle file: ${element.label}');
-        if (element.file == null || element.file!.trim().isEmpty) {
+        final source = element.file?.trim() ?? '';
+        if (source.isEmpty) {
           _log('Warning: No subtitle file: ${element.label}');
           continue;
         }
-        subtitleFile.createSync(recursive: true);
-        if (element.file!.startsWith("http")) {
+        final saved = await saveSubtitleFile(subtitleFile, () async {
+          if (!source.startsWith('http')) return utf8.encode(element.file!);
           final response = await _withRetry(
-            () =>
-                httpClient.get(Uri.parse(element.file ?? ''), headers: headers),
+            () => httpClient.get(Uri.parse(source), headers: headers),
           );
-          if (response.statusCode != 200) {
-            _log('Warning: Failed to download subtitle file: ${element.label}');
-            continue;
-          }
-          _log('Subtitle file downloaded: ${element.label}');
-          await subtitleFile.writeAsBytes(response.bodyBytes);
-        } else {
-          _log('Subtitle file written: ${element.label}');
-          await subtitleFile.writeAsString(element.file!);
-        }
+          return response.statusCode == 200 ? response.bodyBytes : null;
+        });
+        _log(
+          saved
+              ? 'Subtitle file downloaded: ${element.label}'
+              : 'Warning: Failed to download subtitle file: ${element.label}',
+        );
       }
     } catch (e) {
       AppLogger.log("Download failed", logLevel: LogLevel.error);
