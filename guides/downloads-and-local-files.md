@@ -6,8 +6,8 @@ Use the download button on a chapter, or the download menu on a title.
 **More > Download queue** shows progress: pause, resume, retry, reorder or
 cancel.
 
-An anime is downloaded in the version (Sub or Dub) and from the server set
-under [Audio & server](audio-and-server.md).
+An anime is downloaded in the languages and from the server set under
+[Audio & server](audio-and-server.md).
 
 ## Settings (Settings > Downloads)
 

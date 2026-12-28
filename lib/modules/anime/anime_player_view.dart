@@ -45,6 +45,8 @@ import 'package:mangayomi/modules/anime/utils/player_lifecycle.dart';
 import 'package:mangayomi/modules/anime/utils/playback_media.dart';
 import 'package:mangayomi/modules/anime/utils/secondary_subtitles.dart';
 import 'package:mangayomi/modules/anime/utils/subtitle_track_support.dart';
+import 'package:mangayomi/modules/anime/utils/dub_subtitles.dart';
+import 'package:mangayomi/modules/anime/utils/language_order.dart';
 import 'package:mangayomi/modules/anime/utils/stream_choice.dart';
 import 'package:mangayomi/modules/anime/utils/video_stream_preference.dart';
 import 'package:mangayomi/modules/anime/utils/video_track_from_video.dart';
@@ -292,11 +294,20 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
   late final useYUV420P = ref.read(useYUV420PStateProvider);
   late final _profile = ReadingProfile.series('player', widget.episode.mangaId);
   String get audioPreferredLang => _profile.get('remember', true)
-      ? _profile.get('audio', ref.read(audioPreferredLangStateProvider))
-      : ref.read(audioPreferredLangStateProvider);
+      ? _profile.get('audio', _streamChoice.audio.codes.join(','))
+      : _streamChoice.audio.codes.join(',');
   String get _subtitlePreference => _profile.get('remember', true)
-      ? _profile.get('sub', widget.defaultSubtitle)
+      ? _profile.get('sub', _titleSubtitle)
+      : _titleSubtitle;
+  String get _titleSubtitle => _streamChoice.subtitles.own
+      ? languageLabel(_streamChoice.subtitles.codes.first)
       : widget.defaultSubtitle;
+
+  /// What to look for among an episode's subtitles, best first.
+  List<String> get _subtitleOrder => [
+    _subtitlePreference,
+    ..._streamChoice.subtitles.codes,
+  ];
   final _recovery = StreamRecovery();
   int _mediaGeneration = 0;
   bool _switching = false;
@@ -1348,30 +1359,37 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     if (!restoredJimaku && _subtitlePreference == 'off') {
       await _setSubtitleTrack(SubtitleTrack.no(), revision: revision);
     } else if (!restoredJimaku && (_firstVid.subtitles?.isEmpty ?? true)) {
-      for (final t in _player.state.tracks.subtitle) {
-        if (t.language == _subtitlePreference ||
-            t.title == _subtitlePreference) {
-          await _setSubtitleTrack(t, revision: revision);
-          break;
-        }
+      final embedded = {
+        for (final t in _player.state.tracks.subtitle)
+          if (t.id != 'auto' && t.id != 'no')
+            vid.Track(file: t.id, label: t.title, language: t.language): t,
+      };
+      // Without an order of its own, a title keeps the file's default track
+      // unless one carries exactly the wanted name.
+      final wanted = _streamChoice.subtitles.own
+          ? subtitleFor(embedded.keys, _subtitleOrder)
+          : embedded.keys
+                .where(
+                  (t) =>
+                      t.language == _subtitlePreference ||
+                      t.label == _subtitlePreference,
+                )
+                .firstOrNull;
+      if (embedded[wanted] case final track?) {
+        await _setSubtitleTrack(track, revision: revision);
       }
     } else if (!restoredJimaku && (_firstVid.subtitles?.isNotEmpty ?? false)) {
       try {
-        final defaultTrack = _firstVid.subtitles!.firstWhere(
-          (sub) =>
-              sub.label == _subtitlePreference ||
-              sub.language == _subtitlePreference,
-          orElse: () => _firstVid.subtitles!.first,
+        await _setSubtitleTrack(
+          _externalSubtitle(
+            subtitleFor(_firstVid.subtitles!, _subtitleOrder) ??
+                _firstVid.subtitles!.first,
+          ),
+          revision: revision,
         );
-        final file = defaultTrack.file ?? "";
-        final label = defaultTrack.label;
-        final language = defaultTrack.language ?? label;
-        final track = (file.startsWith("http") || file.startsWith("file"))
-            ? SubtitleTrack.uri(file, title: label, language: language)
-            : SubtitleTrack.data(file, title: label, language: language);
-        await _setSubtitleTrack(track, revision: revision);
       } catch (_) {}
     }
+    if (!restoredJimaku) unawaited(_useSubtitlesOfSub(generation, revision));
     if (!mounted || generation != _mediaGeneration) return;
     try {
       await _secondarySubtitles?.restore(
@@ -1407,6 +1425,43 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       } catch (_) {}
     }
     if (!restoredJimaku) await _autoLoadJimakuSubtitle(revision);
+  }
+
+  SubtitleTrack _externalSubtitle(vid.Track track, {String? title}) {
+    final file = track.file ?? '';
+    final language = track.language ?? track.label;
+    return file.startsWith('http') || file.startsWith('file')
+        ? SubtitleTrack.uri(
+            file,
+            title: title ?? track.label,
+            language: language,
+          )
+        : SubtitleTrack.data(
+            file,
+            title: title ?? track.label,
+            language: language,
+          );
+  }
+
+  /// A Dub has no subtitles, or only those of its songs. Shows the Sub's when
+  /// both versions are equally long.
+  Future<void> _useSubtitlesOfSub(int generation, int revision) async {
+    if (widget.isLocal || widget.isTorrent || _subtitlePreference == 'off') {
+      return;
+    }
+    final length = _player.state.duration;
+    final track = await subtitlesForDub(
+      _firstVid,
+      widget.videos,
+      _subtitlePreference,
+      length: length > Duration.zero ? length : null,
+    );
+    if (track == null ||
+        generation != _mediaGeneration ||
+        _activeJimakuSubtitlePath != null) {
+      return;
+    }
+    await _setSubtitleTrack(_externalSubtitle(track), revision: revision);
   }
 
   void _setSkipPhase(int secs) {
@@ -1918,17 +1973,21 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     _subDelayController.value = TextEditingValue(text: '$delay');
   }
 
-  /// Notes the mirrors on offer, and says so when the version picked for this
+  /// Notes the mirrors on offer, and says so when the language picked for this
   /// title is missing from this episode.
   void _checkStreamVersion() {
     if (widget.isLocal || widget.isTorrent) return;
     unawaited(rememberStreamServers(widget.episode.mangaId, widget.videos));
     final wanted = _streamChoice.audio;
     final playing = streamAudioAmong(_firstVid, widget.videos);
-    if (wanted == null || playing == null || playing == wanted) return;
+    if (!wanted.own ||
+        playing == null ||
+        _streamChoice.languageIn(widget.videos) == wanted.codes.first) {
+      return;
+    }
     BotToast.showText(
       text:
-          'This episode has no ${wanted.label} version. '
+          'This episode has no ${languageLabel(wanted.codes.first)} audio. '
           'Playing ${playing.label}.',
       duration: const Duration(seconds: 4),
       onlyOne: true,
@@ -1938,7 +1997,9 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
   /// Changes to another version of this episode at the same position, and
   /// keeps it for the title.
   Future<void> _selectStreamAudio(StreamAudio audio) async {
-    _streamChoice = StreamChoice(audio: audio, server: _streamChoice.server);
+    final offered = streamsWithAudio(widget.videos, audio);
+    if (offered.isEmpty) return;
+    _streamChoice = _streamChoice.preferring(offered.first, widget.videos);
     unawaited(_streamChoice.save(widget.episode.mangaId));
     if (streamAudioAmong(_firstVid, widget.videos) == audio) return;
     await _changeStream(
@@ -1994,12 +2055,9 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     if (mediaId == null || preference.trim().isEmpty) return;
     // The title page shows this pick, and it can be undone there.
     final server = streamServerOf(preference);
-    _streamChoice = StreamChoice(
-      audio: _firstVid.quality == preference
-          ? streamAudioAmong(_firstVid, widget.videos)
-          : streamAudioOf(preference),
-      server: server.isEmpty ? null : server,
-    );
+    _streamChoice = _streamChoice
+        .preferring(_firstVid, widget.videos)
+        .withServer(server.isEmpty ? null : server);
     unawaited(_streamChoice.save(mediaId));
     sessionStreamPreferences[mediaId] = preference.trim();
     unawaited(MiningPreferences.setVideoStreamPreference(mediaId, preference));
@@ -2863,15 +2921,21 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
 
   List<SubtitleTrack> _availableSubtitleTracks() {
     final tracks = _player.state.tracks.subtitle.toSet();
-    for (final video in widget.videos) {
+    final playing = streamAudioAmong(_firstVid, widget.videos);
+    // The menu lists equal names once: the playing stream's come first, and
+    // the other version's say where they are from.
+    for (final video in [_firstVid, ...widget.videos]) {
+      final version = streamAudioAmong(video, widget.videos);
       for (final sub in video.subtitles ?? const <vid.Track>[]) {
-        final file = sub.file;
-        if (file == null || file.isEmpty) continue;
-        final language = sub.language ?? sub.label;
+        if (sub.file?.isNotEmpty != true) continue;
         tracks.add(
-          file.startsWith('http') || file.startsWith('file')
-              ? SubtitleTrack.uri(file, title: sub.label, language: language)
-              : SubtitleTrack.data(file, title: sub.label, language: language),
+          _externalSubtitle(
+            sub,
+            title: version == null || version == playing
+                ? null
+                : '${sub.label ?? sub.language ?? 'Subtitles'} '
+                      '(from ${version.label})',
+          ),
         );
       }
     }
@@ -3236,8 +3300,8 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       content = Text(
         'This episode is downloaded and has only the audio it was saved '
         'with. For the other version, delete the download, then stream it or '
-        'download it again with the version set under Audio & server on the '
-        'title page.',
+        'download it again with the language set under Audio & server on '
+        'the title page.',
         style: style,
       );
     } else {

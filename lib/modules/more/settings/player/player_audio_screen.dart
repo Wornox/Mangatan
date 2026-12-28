@@ -3,6 +3,7 @@ import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/models/settings.dart';
+import 'package:mangayomi/modules/anime/utils/language_order.dart';
 import 'package:mangayomi/modules/more/settings/player/providers/player_audio_state_provider.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
@@ -110,21 +111,15 @@ class _PlayerAudioScreenState extends ConsumerState<PlayerAudioScreen> {
       hint: 'en, ja',
       allowEmpty: true,
       validator: (text) {
-        final unknown = text
-            .split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty && !known.contains(e));
+        final unknown = parseLanguageOrder(text)
+            .where((e) => !known.contains(e));
         return unknown.isEmpty
             ? null
             : l10n.unknown_language_codes(unknown.join(', '));
       },
     );
     if (codes == null) return;
-    final cleaned = codes
-        .split(',')
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .join(',');
+    final cleaned = parseLanguageOrder(codes).join(',');
     ref.read(audioPreferredLangStateProvider.notifier).set(cleaned);
   }
 }

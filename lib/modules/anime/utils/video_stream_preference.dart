@@ -76,22 +76,21 @@ class _StreamLabel {
 }
 
 /// The streams a download may use, best first. A stream that fails is replaced
-/// by another mirror of the same version only, so a Sub download never turns
-/// into a Dub. Empty when the version picked for the title is not on offer.
+/// by another mirror with the same audio only, so a Sub download never turns
+/// into a Dub.
 List<Video> downloadStreams(
   List<Video> videos, {
   String preference = '',
   StreamChoice choice = const StreamChoice(),
 }) {
-  final wanted = streamsWithAudio(videos, choice.audio);
-  if (wanted.isEmpty) return const [];
-  final first = preferredVideoStream(choice.narrow(wanted), preference);
+  if (videos.isEmpty) return const [];
+  final first = preferredVideoStream(
+    choice.withPicked(preference).narrow(videos),
+    preference,
+  );
   return [
     first,
-    ...streamsWithAudio(
-      videos,
-      streamAudioAmong(first, videos),
-    ).where((video) => video.url != first.url),
+    ...streamsLike(first, videos).where((video) => video.url != first.url),
   ];
 }
 
@@ -113,7 +112,7 @@ Video chooseStream(
   int limit = 0,
   StreamChoice choice = const StreamChoice(),
 }) {
-  videos = choice.narrow(videos);
+  videos = choice.withPicked(preference).narrow(videos);
   final available = videos.where((v) {
     final rate = streamBitrateKbps(v.quality);
     return limit <= 0 || rate == null || rate <= limit;
@@ -154,7 +153,7 @@ class StreamRecovery {
   /// Stays in the version that failed: a broken Sub never turns into a Dub.
   Video? next(List<Video> videos, Video failed, {int limit = 0}) {
     _failed.add(failed.url);
-    final options = streamsWithAudio(videos, streamAudioAmong(failed, videos))
+    final options = streamsLike(failed, videos)
         .where((video) => video.url.isNotEmpty && !_failed.contains(video.url))
         .toList();
     if (options.isEmpty) return null;

@@ -3,11 +3,18 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:mangayomi/models/video.dart';
+import 'package:mangayomi/modules/anime/utils/language_order.dart';
 import 'package:mangayomi/modules/anime/utils/stream_choice.dart';
 import 'package:mangayomi/modules/anime/utils/video_stream_preference.dart';
 import 'package:mangayomi/services/reading_profiles.dart';
 
 Video _v(String label) => Video(label, label, label);
+
+StreamChoice _order(List<String> codes, {String? server, bool own = true}) =>
+    StreamChoice(
+      audio: LanguageOrder(codes, own: own),
+      server: server,
+    );
 
 void main() {
   final aniwave = [
@@ -50,10 +57,7 @@ void main() {
     expect(
       chooseStream(
         aniwave,
-        choice: const StreamChoice(
-          audio: StreamAudio.dub,
-          server: 'zokostream',
-        ),
+        choice: _order(['en'], server: 'zokostream'),
         height: 720,
       ).quality,
       '720p - ZokoStream [Dub]',
@@ -63,7 +67,7 @@ void main() {
       chooseStream(
         aniwave,
         preference: '720p - ZokoStream [Sub]',
-        choice: const StreamChoice(audio: StreamAudio.dub),
+        choice: _order(['en']),
       ).quality,
       '720p - ZokoStream [Dub]',
     );
@@ -71,10 +75,42 @@ void main() {
     expect(
       chooseStream(
         aniwave.take(4).toList(),
-        choice: const StreamChoice(audio: StreamAudio.dub, server: 'Gone'),
+        choice: _order(['en'], server: 'Gone'),
       ).quality,
       '1080p - ZokoAnime [Sub]',
     );
+  });
+
+  test('the first language on offer is used', () {
+    String play(List<String> codes, [List<Video>? videos]) =>
+        chooseStream(videos ?? aniwave, choice: _order(codes)).quality;
+    expect(play(['ja', 'en']), '1080p - ZokoAnime [Sub]');
+    expect(play(['en', 'ja']), '1080p - ZokoAnime [Dub]');
+    expect(play(['hu', 'en']), '1080p - ZokoAnime [Dub]');
+    expect(play([]), '1080p - ZokoAnime [Sub]');
+    final german = [_v('A Dub'), _v('A German Dub'), _v('A Sub')];
+    expect(play(['de', 'en'], german), 'A German Dub');
+    expect(play(['en'], german), 'A Dub');
+    // A source that names no versions keeps its order.
+    expect(play(['en'], [_v('1080p'), _v('720p')]), '1080p');
+    expect(parseLanguageOrder(' JP, en,ja,, '), ['ja', 'en']);
+  });
+
+  test('a stream picked in the player beats Settings, not the title', () {
+    const picked = '720p - ZokoStream [Dub]';
+    String play(bool own) => chooseStream(
+      aniwave,
+      preference: picked,
+      choice: _order(['ja', 'en'], own: own),
+    ).quality;
+    expect(play(false), picked);
+    expect(play(true), '720p - ZokoStream [Sub]');
+    final after = _order([
+      'ja',
+      'en',
+    ], own: false).preferring(aniwave.last, aniwave);
+    expect(after.audio.codes, ['en', 'ja']);
+    expect(after.audio.own, isTrue);
   });
 
   test('a download never changes version when a stream fails', () {
@@ -83,16 +119,16 @@ void main() {
     expect(auto.every((v) => v.quality.contains('[Sub]')), isTrue);
     final dub = downloadStreams(
       aniwave,
-      choice: const StreamChoice(audio: StreamAudio.dub, server: 'ZokoStream'),
+      choice: _order(['en', 'ja'], server: 'ZokoStream'),
     );
     expect(dub.first.quality, '1080p - ZokoStream [Dub]');
     expect(dub, hasLength(4));
     expect(
       downloadStreams(
         aniwave.take(4).toList(),
-        choice: const StreamChoice(audio: StreamAudio.dub),
-      ),
-      isEmpty,
+        choice: _order(['en', 'ja']),
+      ).map((v) => v.quality),
+      aniwave.take(4).map((v) => v.quality),
     );
     expect(downloadStreams([_v('1080p'), _v('720p')]), hasLength(2));
   });
@@ -125,12 +161,17 @@ void main() {
       await dir.delete(recursive: true);
     });
     await ReadingProfile.initialize();
-    await const StreamChoice(audio: StreamAudio.dub, server: 'A').save(1);
-    expect(StreamChoice.of(1).audio, StreamAudio.dub);
+    await const StreamChoice(
+      audio: LanguageOrder(['en', 'ja'], own: true),
+      server: 'A',
+    ).save(1);
+    expect(StreamChoice.of(1).audio.codes, ['en', 'ja']);
     expect(StreamChoice.of(1).server, 'A');
-    expect(StreamChoice.of(2).audio, isNull);
+    // An order from Settings is not written to the title.
+    expect(StreamChoice.of(1).subtitles.own, isFalse);
+    expect(StreamChoice.of(2).audio.own, isFalse);
     await const StreamChoice().save(1);
-    expect(StreamChoice.of(1).audio, isNull);
+    expect(StreamChoice.of(1).audio.own, isFalse);
     await rememberStreamServers(1, aniwave);
     await rememberStreamServers(1, [_v('Extra - Sub')]);
     expect(knownStreamServers(1), ['ZokoAnime', 'ZokoStream', 'Extra']);

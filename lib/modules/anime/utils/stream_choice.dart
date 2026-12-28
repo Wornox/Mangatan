@@ -1,6 +1,9 @@
 import 'package:mangayomi/models/video.dart';
+import 'package:mangayomi/modules/anime/utils/language_order.dart';
+import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/services/mining/mining_preferences.dart';
 import 'package:mangayomi/services/reading_profiles.dart';
+import 'package:mangayomi/utils/language.dart';
 
 /// Which version of an episode a stream holds. Most anime sources offer the
 /// two as separate streams, so the audio cannot be changed inside one.
@@ -87,38 +90,125 @@ List<Video> streamsWithAudio(List<Video> videos, StreamAudio? audio) {
   return videos.where((v) => streamAudioAmong(v, videos) == audio).toList();
 }
 
-/// What the user picked for one title. Null leaves it to the source's order.
-class StreamChoice {
-  const StreamChoice({this.audio, this.server});
+/// Which languages a title prefers, first one first. [own] is false while the
+/// title follows the order in Settings.
+class LanguageOrder {
+  const LanguageOrder(this.codes, {this.own = false});
 
-  final StreamAudio? audio;
+  final List<String> codes;
+  final bool own;
+
+  LanguageOrder first(String code) =>
+      LanguageOrder([code, ...codes.where((c) => c != code)], own: true);
+}
+
+/// How one title is streamed and downloaded: its language orders and mirror.
+/// An empty order or no server leaves it to the source's order.
+class StreamChoice {
+  const StreamChoice({
+    this.audio = const LanguageOrder([]),
+    this.subtitles = const LanguageOrder([]),
+    this.server,
+  });
+
+  final LanguageOrder audio;
+  final LanguageOrder subtitles;
   final String? server;
 
   static ReadingProfile _profile(int mangaId) =>
       ReadingProfile.series('player', mangaId);
 
+  /// The order in Settings > Player > Audio > Preferred languages.
+  static List<String> audioDefaults() => parseLanguageOrder(
+    settingsRepository.currentOrNull?.audioPreferredLanguages ?? '',
+  );
+
+  /// The default subtitle language, then the other preferred languages.
+  static List<String> subtitleDefaults() => parseLanguageOrder(
+    [
+      settingsRepository.currentOrNull?.defaultSubtitleLang?.languageCode ??
+          'en',
+      ...audioDefaults(),
+    ].join(','),
+  );
+
   static StreamChoice of(int? mangaId) {
-    if (mangaId == null) return const StreamChoice();
-    final profile = _profile(mangaId);
-    final server = profile.get('server', '');
+    LanguageOrder order(String key, List<String> defaults) {
+      final own = mangaId == null
+          ? const <String>[]
+          : _profile(mangaId)
+                .get<List>(key, const [])
+                .whereType<String>()
+                .toList();
+      return own.isEmpty
+          ? LanguageOrder(defaults)
+          : LanguageOrder(own, own: true);
+    }
+
+    final server = mangaId == null ? '' : _profile(mangaId).get('server', '');
     return StreamChoice(
-      audio: StreamAudio.values.asNameMap()[profile.get('version', '')],
+      audio: order('audioOrder', audioDefaults()),
+      subtitles: order('subtitleOrder', subtitleDefaults()),
       server: server.isEmpty ? null : server,
     );
   }
 
+  StreamChoice copyWith({LanguageOrder? audio, LanguageOrder? subtitles}) =>
+      StreamChoice(
+        audio: audio ?? this.audio,
+        subtitles: subtitles ?? this.subtitles,
+        server: server,
+      );
+
+  StreamChoice withServer(String? server) =>
+      StreamChoice(audio: audio, subtitles: subtitles, server: server);
+
   Future<void> save(int? mangaId) async {
     if (mangaId == null) return;
     final profile = _profile(mangaId);
-    await profile.set('version', audio?.name);
+    await profile.set('audioOrder', audio.own ? audio.codes : null);
+    await profile.set('subtitleOrder', subtitles.own ? subtitles.codes : null);
     await profile.set('server', server);
   }
 
-  /// Narrows [videos] to this choice. What is not on offer is ignored, so
-  /// there is always something to play.
+  /// This choice with the audio of [video] first, for a stream picked in the
+  /// player. Unchanged when the source names no versions.
+  StreamChoice preferring(Video video, List<Video> videos) {
+    final version = streamAudioAmong(video, videos);
+    return version == null ? this : _leading(version, video);
+  }
+
+  /// A stream picked in the player before the title had its own order counts
+  /// as that order, whatever Settings says.
+  StreamChoice withPicked(String picked) => switch (streamAudioOf(picked)) {
+    final version? when !audio.own => _leading(version, Video('', picked, '')),
+    _ => this,
+  };
+
+  StreamChoice _leading(StreamAudio version, Video video) => copyWith(
+    audio: audio.first(
+      version == StreamAudio.dub
+          ? _dubLanguage(video)
+          : audio.codes.where(_originals.contains).firstOrNull ?? 'ja',
+    ),
+  );
+
+  /// The first language of the order that [videos] offer.
+  String? languageIn(List<Video> videos) => audio.codes
+      .where((code) => videos.any((v) => _speaks(v, videos, code)))
+      .firstOrNull;
+
+  /// The [videos] in the best language on offer. All of them when none of the
+  /// languages is, so there is always something to play.
+  List<Video> inLanguage(List<Video> videos) {
+    final code = languageIn(videos);
+    if (code == null) return videos;
+    return videos.where((v) => _speaks(v, videos, code)).toList();
+  }
+
+  /// Narrows [videos] to this choice. What is not on offer is ignored.
   List<Video> narrow(List<Video> videos) {
-    var result = streamsWithAudio(videos, audio);
-    if (result.isEmpty) result = videos;
+    final result = inLanguage(videos);
     final wanted = server?.toLowerCase();
     if (wanted == null) return result;
     final mirror = result
@@ -128,11 +218,46 @@ class StreamChoice {
   }
 }
 
+/// A Sub has the original audio, which sources do not name. Anime is made in
+/// these languages.
+const _originals = {'ja', 'zh', 'ko'};
+
+/// The language of a dub: English, unless the label names another one.
+String _dubLanguage(Video video) {
+  final label = video.quality.toLowerCase();
+  for (final entry in languagesMapEnglish.entries) {
+    if (entry.value.length != 2 || entry.value == 'en') continue;
+    if (RegExp('\\b${RegExp.escape(entry.key.toLowerCase())}\\b')
+        .hasMatch(label)) {
+      return entry.value;
+    }
+  }
+  return 'en';
+}
+
+bool _speaks(Video video, List<Video> videos, String code) =>
+    switch (streamAudioAmong(video, videos)) {
+      null => false,
+      StreamAudio.sub => _originals.contains(code),
+      StreamAudio.dub => _dubLanguage(video) == code,
+    };
+
+/// The [videos] with the same audio as [video], itself included.
+List<Video> streamsLike(Video video, List<Video> videos) {
+  final audio = streamAudioAmong(video, videos);
+  return streamsWithAudio(videos, audio)
+      .where(
+        (v) =>
+            audio != StreamAudio.dub || _dubLanguage(v) == _dubLanguage(video),
+      )
+      .toList();
+}
+
 /// The last stream picked in the player per title, kept for this run.
 final Map<int, String> sessionStreamPreferences = {};
 
-/// Drops the stream picked in the player, so "Auto" means the source's order
-/// again.
+/// Drops the stream picked in the player, so that the title follows
+/// Settings and the source's order again.
 Future<void> forgetPickedStream(int mangaId) async {
   sessionStreamPreferences.remove(mangaId);
   await MiningPreferences.setVideoStreamPreference(mangaId, '');

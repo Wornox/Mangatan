@@ -52,7 +52,7 @@ text. See [OCR](ocr.md).
 - **GPU video output** is needed for mpv shaders such as Anime4K. On some
   Windows systems it can close the app after sleep or a driver update.
 - **Video filters:** brightness, contrast, saturation, gamma, hue.
-- **Audio:** preferred languages, pitch correction, channels, volume boost,
+- **Audio:** preferred languages (also decide between Sub and Dub), pitch correction, channels, volume boost,
   delay.
 - **Advanced:** mpv config files, mpv scripts and shaders, custom buttons
   that run Lua.
