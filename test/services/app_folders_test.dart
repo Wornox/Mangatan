@@ -93,6 +93,16 @@ void main() {
       expect(AppFolders.defaultData(documents), AppFolders.debugHome);
     });
 
+    test(
+      'started with that folder as the user folder, nothing moves',
+      () async {
+        AppFolders.debugHome = p.join(home, 'MangatanSync-data');
+        documents = p.join(AppFolders.debugHome!, 'Documents');
+        library(p.join(documents, 'Mangayomi'));
+        expect(AppFolders.defaultData(documents), isNull);
+      },
+    );
+
     test('other platforms keep using Documents', () async {
       AppFolders.debugCanMoveData = false;
       expect(

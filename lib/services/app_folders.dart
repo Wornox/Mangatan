@@ -127,8 +127,11 @@ class AppFolders {
     final folder = p.basename(home) == defaultDataName
         ? home
         : p.join(home, defaultDataName);
-    return _libraryIn(folder) ??
-        (_libraryIn(documents) == null ? folder : null);
+    final library = _libraryIn(folder);
+    if (library == null) return _libraryIn(documents) == null ? folder : null;
+    // The app was started with that folder as the user's folder, and finds the
+    // library in Documents as it always did.
+    return p.isWithin(documents, library) ? null : library;
   }
 
   /// The folder of the library in [folder]: itself, the app's folder in it, or
