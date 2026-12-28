@@ -5,6 +5,7 @@ import 'package:mangayomi/modules/more/providers/incognito_mode_state_provider.d
 import 'package:mangayomi/modules/manga/detail/widgets/current_chapter.dart';
 import 'package:mangayomi/services/add_missing_source.dart';
 import 'package:mangayomi/modules/manga/detail/previous_chapters.dart';
+import 'package:mangayomi/modules/manga/detail/reset_episode_progress.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -1328,6 +1329,24 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                       ref.read(chaptersListStateProvider.notifier).clear();
                     },
                   ),
+                  if (widget.itemType == ItemType.anime &&
+                      chap.any(hasEpisodeProgress))
+                    BottomSelectButton(
+                      tooltip: l10n.reset_progress,
+                      icon: Icon(Icons.restart_alt, color: color),
+                      onPressed: () async {
+                        await resetEpisodeProgress(
+                          widget.manga!,
+                          ref.read(chaptersListStateProvider),
+                          inOrder: widget.manga!.chaptersInOrder(_chapterRows),
+                        );
+                        if (!mounted) return;
+                        ref
+                            .read(isLongPressedStateProvider.notifier)
+                            .update(false);
+                        ref.read(chaptersListStateProvider.notifier).clear();
+                      },
+                    ),
                   if (widget.itemType == ItemType.manga)
                     BottomSelectButton(
                       icon: Icon(Icons.document_scanner_outlined, color: color),

@@ -846,6 +846,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get reset => 'بازنشانی';
 
   @override
+  String get reset_progress => 'Reset progress';
+
+  @override
   String get by_source => 'بر اساس منبع';
 
   @override
