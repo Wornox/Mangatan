@@ -6,6 +6,9 @@ Use the download button on a chapter, or the download menu on a title.
 **More > Download queue** shows progress: pause, resume, retry, reorder or
 cancel.
 
+An anime is downloaded in the languages and from the server set under
+[Audio & server](audio-and-server.md).
+
 ## Settings (Settings > Downloads)
 
 - **Only on Wi-Fi**, **Save as CBZ archive**, **Download location**.

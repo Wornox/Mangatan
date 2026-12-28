@@ -19,6 +19,10 @@ import 'package:mangayomi/repositories/download_repository.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/video.dart';
+import 'package:mangayomi/modules/anime/utils/dub_subtitles.dart';
+import 'package:mangayomi/modules/anime/utils/language_order.dart';
+import 'package:mangayomi/modules/anime/utils/stream_choice.dart';
+import 'package:mangayomi/services/reading_profiles.dart';
 import 'package:mangayomi/modules/anime/utils/video_stream_preference.dart';
 import 'package:mangayomi/modules/manga/download/providers/convert_to_cbz.dart';
 import 'package:mangayomi/modules/manga/download/providers/download_gate.dart';
@@ -166,6 +170,9 @@ Future<void> downloadChapter(
       fetchCover: false,
     );
     List<Track>? subtitles;
+    List<Track>? separateAudio;
+    Future<List<Track>> Function(Video video) subtitlesFor = (video) async =>
+        video.subtitles ?? const [];
     bool isOk = false;
     // Reason the download couldn't be prepared, if any — used to fail loudly
     // instead of hanging in the wait-loop below.
@@ -410,25 +417,53 @@ Future<void> downloadChapter(
                   _isHttpUrl(element.url) || m3u8Urls.contains(element),
             )
             .toList();
-        if (videosUrls.isNotEmpty) {
-          // Select across formats in source order, just like playback. A direct
-          // link must not override the user's preferred HLS server (or vice versa).
-          final selected = preferredVideoStream(
-            videosUrls,
-            await MiningPreferences.getVideoStreamPreference(manga.id),
+        final preference = await MiningPreferences.getVideoStreamPreference(
+          manga.id,
+        );
+        final choice = StreamChoice.of(manga.id).withPicked(preference);
+        // Select across formats in source order, just like playback. A direct
+        // link must not override the user's preferred HLS server (or vice versa).
+        final candidates = downloadStreams(
+          videosUrls,
+          preference: preference,
+          choice: choice,
+        );
+        unawaited(rememberStreamServers(manga.id, value.$1));
+        // Each stream tried gets its own check of the subtitles' timing.
+        subtitlesFor = (video) async {
+          final own = video.subtitles ?? const <Track>[];
+          final picked = ReadingProfile.series(
+            'player',
+            manga.id,
+          ).get('sub', 'off');
+          final added = await subtitlesForDub(
+            video,
+            value.$1,
+            picked == 'off' ? choice.subtitles.codes.first : picked,
           );
+          return [...own, ?added];
+        };
+        if (candidates.isNotEmpty) {
+          final selected = candidates.first;
+          final wanted = choice.audio.codes.firstOrNull;
+          final version = streamAudioAmong(selected, videosUrls);
+          if (wanted != null &&
+              version != null &&
+              choice.languageIn(videosUrls) != wanted) {
+            botToast(
+              '${chapter.name}: no ${languageLabel(wanted)} audio on offer. '
+              'Downloading ${version.label}.',
+            );
+          }
           hasM3U8File = m3u8Urls.contains(selected);
           if (hasM3U8File) {
             // Match the player's saved stream preference, then try the
-            // remaining source URLs if that stream has expired.
-            m3u8Videos = [
-              selected,
-              ...m3u8Urls.where((video) => video.url != selected.url),
-            ];
-            subtitles = selected.subtitles;
+            // other mirrors of that version if the stream has expired.
+            m3u8Videos = candidates.where(m3u8Urls.contains).toList();
           } else {
             pageUrls = [PageUrl(selected.url)];
-            subtitles = selected.subtitles;
+            separateAudio = selected.audios;
+            subtitles = await subtitlesFor(selected);
             videoHeader.addAll(selected.headers ?? {});
           }
           isOk = true;
@@ -631,6 +666,17 @@ Future<void> downloadChapter(
         await finalizeDownload();
       } else {
         Future<void> fetchPages() async {
+          if (separateAudio case final audio? when audio.isNotEmpty) {
+            await M3u8Downloader(
+              m3u8Url: '',
+              downloadDir: chapterDirectory.path,
+              headers: videoHeader,
+              subtitles: const [],
+              audioLanguages: StreamChoice.of(manga.id).audio.codes,
+              fileName: p.join(mangaMainDirectory.path, "$chapterName.mp4"),
+              chapter: chapter,
+            ).downloadAudio(audio, (progress) {});
+          }
           await MDownloader(
             chapter: chapter,
             pageUrls: pages,
@@ -729,7 +775,9 @@ Future<void> downloadChapter(
             m3u8Url: video.url,
             downloadDir: chapterDirectory.path,
             headers: video.headers ?? {},
-            subtitles: video.subtitles,
+            subtitles: await subtitlesFor(video),
+            audios: video.audios ?? const [],
+            audioLanguages: StreamChoice.of(manga.id).audio.codes,
             fileName: p.join(mangaMainDirectory.path, "$chapterName.mp4"),
             chapter: chapter,
           ).download((progress) {

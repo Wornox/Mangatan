@@ -110,6 +110,9 @@ String _languageFamily(String? value) {
   return name.split(RegExp(r'\s*[(;\-]'))[0].trim();
 }
 
+/// The English name of a language code or name; [value] itself when unknown.
+String languageNameOf(String value) => _languageName(value);
+
 String _languageName(String? value) {
   final language = value?.trim() ?? '';
   if (language.isEmpty) return '';

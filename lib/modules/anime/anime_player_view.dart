@@ -45,6 +45,9 @@ import 'package:mangayomi/modules/anime/utils/player_lifecycle.dart';
 import 'package:mangayomi/modules/anime/utils/playback_media.dart';
 import 'package:mangayomi/modules/anime/utils/secondary_subtitles.dart';
 import 'package:mangayomi/modules/anime/utils/subtitle_track_support.dart';
+import 'package:mangayomi/modules/anime/utils/dub_subtitles.dart';
+import 'package:mangayomi/modules/anime/utils/language_order.dart';
+import 'package:mangayomi/modules/anime/utils/stream_choice.dart';
 import 'package:mangayomi/modules/anime/utils/video_stream_preference.dart';
 import 'package:mangayomi/modules/anime/utils/video_track_from_video.dart';
 import 'package:mangayomi/modules/anime/widgets/aniskip_countdown_btn.dart';
@@ -105,8 +108,6 @@ import 'package:window_manager/window_manager.dart' show windowManager;
 import 'widgets/search_subtitles.dart';
 
 import 'package:mangayomi/repositories/manga_repository.dart';
-
-final Map<int, String> _sessionVideoStreamPreferences = {};
 
 class AnimePlayerView extends riv.ConsumerStatefulWidget {
   final int? episodeId;
@@ -293,11 +294,20 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
   late final useYUV420P = ref.read(useYUV420PStateProvider);
   late final _profile = ReadingProfile.series('player', widget.episode.mangaId);
   String get audioPreferredLang => _profile.get('remember', true)
-      ? _profile.get('audio', ref.read(audioPreferredLangStateProvider))
-      : ref.read(audioPreferredLangStateProvider);
+      ? _profile.get('audio', _streamChoice.audio.codes.join(','))
+      : _streamChoice.audio.codes.join(',');
   String get _subtitlePreference => _profile.get('remember', true)
-      ? _profile.get('sub', widget.defaultSubtitle)
+      ? _profile.get('sub', _titleSubtitle)
+      : _titleSubtitle;
+  String get _titleSubtitle => _streamChoice.subtitles.own
+      ? languageLabel(_streamChoice.subtitles.codes.first)
       : widget.defaultSubtitle;
+
+  /// What to look for among an episode's subtitles, best first.
+  List<String> get _subtitleOrder => [
+    _subtitlePreference,
+    ..._streamChoice.subtitles.codes,
+  ];
   final _recovery = StreamRecovery();
   int _mediaGeneration = 0;
   bool _switching = false;
@@ -472,11 +482,12 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
   final Stopwatch _watchStopwatch = Stopwatch();
   late vid.Video _firstVid = chooseStream(
     widget.videos,
-    preference:
-        _sessionVideoStreamPreferences[widget.episode.manga.value?.id] ?? '',
+    preference: sessionStreamPreferences[widget.episode.manga.value?.id] ?? '',
     height: _profile.get('height', 0),
     limit: _profile.get('limit', 0),
+    choice: _streamChoice,
   );
+  late StreamChoice _streamChoice = StreamChoice.of(widget.episode.mangaId);
   late final ValueNotifier<VideoPrefs?> _video = ValueNotifier(
     VideoPrefs(
       videoTrack: videoTrackFromVideo(_firstVid),
@@ -1348,30 +1359,37 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     if (!restoredJimaku && _subtitlePreference == 'off') {
       await _setSubtitleTrack(SubtitleTrack.no(), revision: revision);
     } else if (!restoredJimaku && (_firstVid.subtitles?.isEmpty ?? true)) {
-      for (final t in _player.state.tracks.subtitle) {
-        if (t.language == _subtitlePreference ||
-            t.title == _subtitlePreference) {
-          await _setSubtitleTrack(t, revision: revision);
-          break;
-        }
+      final embedded = {
+        for (final t in _player.state.tracks.subtitle)
+          if (t.id != 'auto' && t.id != 'no')
+            vid.Track(file: t.id, label: t.title, language: t.language): t,
+      };
+      // Without an order of its own, a title keeps the file's default track
+      // unless one carries exactly the wanted name.
+      final wanted = _streamChoice.subtitles.own
+          ? subtitleFor(embedded.keys, _subtitleOrder)
+          : embedded.keys
+                .where(
+                  (t) =>
+                      t.language == _subtitlePreference ||
+                      t.label == _subtitlePreference,
+                )
+                .firstOrNull;
+      if (embedded[wanted] case final track?) {
+        await _setSubtitleTrack(track, revision: revision);
       }
     } else if (!restoredJimaku && (_firstVid.subtitles?.isNotEmpty ?? false)) {
       try {
-        final defaultTrack = _firstVid.subtitles!.firstWhere(
-          (sub) =>
-              sub.label == _subtitlePreference ||
-              sub.language == _subtitlePreference,
-          orElse: () => _firstVid.subtitles!.first,
+        await _setSubtitleTrack(
+          _externalSubtitle(
+            subtitleFor(_firstVid.subtitles!, _subtitleOrder) ??
+                _firstVid.subtitles!.first,
+          ),
+          revision: revision,
         );
-        final file = defaultTrack.file ?? "";
-        final label = defaultTrack.label;
-        final language = defaultTrack.language ?? label;
-        final track = (file.startsWith("http") || file.startsWith("file"))
-            ? SubtitleTrack.uri(file, title: label, language: language)
-            : SubtitleTrack.data(file, title: label, language: language);
-        await _setSubtitleTrack(track, revision: revision);
       } catch (_) {}
     }
+    if (!restoredJimaku) unawaited(_useSubtitlesOfSub(generation, revision));
     if (!mounted || generation != _mediaGeneration) return;
     try {
       await _secondarySubtitles?.restore(
@@ -1407,6 +1425,43 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       } catch (_) {}
     }
     if (!restoredJimaku) await _autoLoadJimakuSubtitle(revision);
+  }
+
+  SubtitleTrack _externalSubtitle(vid.Track track, {String? title}) {
+    final file = track.file ?? '';
+    final language = track.language ?? track.label;
+    return file.startsWith('http') || file.startsWith('file')
+        ? SubtitleTrack.uri(
+            file,
+            title: title ?? track.label,
+            language: language,
+          )
+        : SubtitleTrack.data(
+            file,
+            title: title ?? track.label,
+            language: language,
+          );
+  }
+
+  /// A Dub has no subtitles, or only those of its songs. Shows the Sub's when
+  /// both versions are equally long.
+  Future<void> _useSubtitlesOfSub(int generation, int revision) async {
+    if (widget.isLocal || widget.isTorrent || _subtitlePreference == 'off') {
+      return;
+    }
+    final length = _player.state.duration;
+    final track = await subtitlesForDub(
+      _firstVid,
+      widget.videos,
+      _subtitlePreference,
+      length: length > Duration.zero ? length : null,
+    );
+    if (track == null ||
+        generation != _mediaGeneration ||
+        _activeJimakuSubtitlePath != null) {
+      return;
+    }
+    await _setSubtitleTrack(_externalSubtitle(track), revision: revision);
   }
 
   void _setSkipPhase(int secs) {
@@ -1918,11 +1973,65 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     _subDelayController.value = TextEditingValue(text: '$delay');
   }
 
+  /// Notes the mirrors on offer, and says so when the language picked for this
+  /// title is missing from this episode.
+  void _checkStreamVersion() {
+    if (widget.isLocal || widget.isTorrent) return;
+    unawaited(rememberStreamServers(widget.episode.mangaId, widget.videos));
+    final wanted = _streamChoice.audio;
+    final playing = streamAudioAmong(_firstVid, widget.videos);
+    if (!wanted.own ||
+        playing == null ||
+        _streamChoice.languageIn(widget.videos) == wanted.codes.first) {
+      return;
+    }
+    BotToast.showText(
+      text:
+          'This episode has no ${languageLabel(wanted.codes.first)} audio. '
+          'Playing ${playing.label}.',
+      duration: const Duration(seconds: 4),
+      onlyOne: true,
+    );
+  }
+
+  /// Changes to another version of this episode at the same position, and
+  /// keeps it for the title.
+  Future<void> _selectStreamAudio(StreamAudio audio) async {
+    final offered = streamsWithAudio(widget.videos, audio);
+    if (offered.isEmpty) return;
+    _streamChoice = _streamChoice.preferring(offered.first, widget.videos);
+    unawaited(_streamChoice.save(widget.episode.mangaId));
+    if (streamAudioAmong(_firstVid, widget.videos) == audio) return;
+    await _changeStream(
+      chooseStream(
+        widget.videos,
+        preference: _firstVid.quality,
+        height: _profile.get('height', 0),
+        limit: _profile.get('limit', 0),
+        choice: _streamChoice,
+      ),
+    );
+  }
+
+  Future<void> _changeStream(vid.Video next) async {
+    final resumeAt = _player.state.position;
+    _firstVid = next;
+    _video.value = VideoPrefs(
+      videoTrack: videoTrackFromVideo(next),
+      headers: next.headers,
+      isLocal: false,
+    );
+    _recovery.reset();
+    _initSubtitleAndAudio = false;
+    await _openMedia(_video.value!, resumeAt);
+    await _initializeSubtitleAndAudio();
+  }
+
   Future<void> _restoreEntryVideoStreamPreference() async {
     final mediaId = widget.episode.manga.value?.id;
     final preference = mediaId == null
         ? ''
-        : _sessionVideoStreamPreferences[mediaId] ??
+        : sessionStreamPreferences[mediaId] ??
               await MiningPreferences.getVideoStreamPreference(mediaId);
     if (!mounted || preference.isEmpty) return;
     final selected = chooseStream(
@@ -1930,8 +2039,9 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       preference: preference,
       height: _profile.get('height', 0),
       limit: _profile.get('limit', 0),
+      choice: _streamChoice,
     );
-    _sessionVideoStreamPreferences[mediaId!] = preference;
+    sessionStreamPreferences[mediaId!] = preference;
     _firstVid = selected;
     _video.value = VideoPrefs(
       videoTrack: videoTrackFromVideo(selected),
@@ -1943,7 +2053,13 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
   void _rememberVideoStreamPreference(String preference) {
     final mediaId = widget.episode.manga.value?.id;
     if (mediaId == null || preference.trim().isEmpty) return;
-    _sessionVideoStreamPreferences[mediaId] = preference.trim();
+    // The title page shows this pick, and it can be undone there.
+    final server = streamServerOf(preference);
+    _streamChoice = _streamChoice
+        .preferring(_firstVid, widget.videos)
+        .withServer(server.isEmpty ? null : server);
+    unawaited(_streamChoice.save(mediaId));
+    sessionStreamPreferences[mediaId] = preference.trim();
     unawaited(MiningPreferences.setVideoStreamPreference(mediaId, preference));
   }
 
@@ -2116,6 +2232,7 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       if (!mounted) return;
       await _restoreEntryVideoStreamPreference();
       if (!mounted) return;
+      _checkStreamVersion();
       await _openMedia(_video.value!, _streamController.getCurrentPosition());
       if (!mounted) return;
       await _restoreEntrySubtitleDelay();
@@ -2682,13 +2799,13 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
               }
               _video.value = quality;
               final preference = quality.videoTrack?.title ?? '';
-              _rememberVideoStreamPreference(preference);
               for (final video in widget.videos) {
                 if (video.url == quality.videoTrack?.id) {
                   _firstVid = video;
                   break;
                 }
               }
+              if (!widget.isLocal) _rememberVideoStreamPreference(preference);
               final resumeAt = _player.state.position;
               _recovery.reset();
               if (quality.isLocal && widget.isLocal) {
@@ -2804,15 +2921,21 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
 
   List<SubtitleTrack> _availableSubtitleTracks() {
     final tracks = _player.state.tracks.subtitle.toSet();
-    for (final video in widget.videos) {
+    final playing = streamAudioAmong(_firstVid, widget.videos);
+    // The menu lists equal names once: the playing stream's come first, and
+    // the other version's say where they are from.
+    for (final video in [_firstVid, ...widget.videos]) {
+      final version = streamAudioAmong(video, widget.videos);
       for (final sub in video.subtitles ?? const <vid.Track>[]) {
-        final file = sub.file;
-        if (file == null || file.isEmpty) continue;
-        final language = sub.language ?? sub.label;
+        if (sub.file?.isNotEmpty != true) continue;
         tracks.add(
-          file.startsWith('http') || file.startsWith('file')
-              ? SubtitleTrack.uri(file, title: sub.label, language: language)
-              : SubtitleTrack.data(file, title: sub.label, language: language),
+          _externalSubtitle(
+            sub,
+            title: version == null || version == playing
+                ? null
+                : '${sub.label ?? sub.language ?? 'Subtitles'} '
+                      '(from ${version.label})',
+          ),
         );
       }
     }
@@ -3095,13 +3218,25 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
   }
 
   Widget _videoAudios(BuildContext context) {
-    List<VideoPrefs> videoAudio = _player.state.tracks.audio
-        .toList()
+    final separate = {
+      for (final video in widget.videos)
+        for (final audio in video.audios ?? const <vid.Track>[]) audio.label,
+    }..remove(null);
+    final tracks = _player.state.tracks.audio
+        .where(
+          (track) =>
+              track.id != 'auto' &&
+              track.id != 'no' &&
+              // Loaded from the separate tracks listed below.
+              !separate.contains(track.title),
+        )
+        .toList();
+    List<VideoPrefs> videoAudio = tracks
         .map((e) => VideoPrefs(isLocal: true, audio: e))
         .toList();
 
     List<String> audios = [];
-    if (widget.videos.isNotEmpty && !widget.isLocal) {
+    if (widget.videos.isNotEmpty) {
       for (var video in widget.videos) {
         for (var audio in video.audios ?? []) {
           if (!audios.contains(audio.file)) {
@@ -3135,25 +3270,93 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
       child: Column(
-        children: videoAudio.toSet().toList().map((aud) {
-          final title = aud.title ?? audioTrackLabel(aud.audio);
-          final selected =
-              (aud.audio == audio) || (audio.id == "no" && title == "None");
-          return GestureDetector(
-            onTap: () async {
-              Navigator.pop(context);
-              try {
-                await _setAudioTrack(aud.audio!);
-                if (_profile.get('remember', true)) {
-                  await _profile.set('audio', aud.audio!.language);
-                }
-              } catch (_) {}
-            },
-            child: textWidget(title, selected),
-          );
-        }).toList(),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ..._streamVersions(context),
+          ...videoAudio.toSet().map((aud) {
+            final title = aud.title ?? audioTrackLabel(aud.audio);
+            final selected =
+                (aud.audio == audio) ||
+                (audio.id == "no" && title == "None") ||
+                (audio.id == 'auto' &&
+                    tracks.length == 1 &&
+                    aud.audio == tracks.first);
+            return GestureDetector(
+              onTap: () async {
+                Navigator.pop(context);
+                try {
+                  await _setAudioTrack(aud.audio!);
+                  if (_profile.get('remember', true)) {
+                    await _profile.set('audio', aud.audio!.language);
+                  }
+                } catch (_) {}
+              },
+              child: textWidget(title, selected),
+            );
+          }),
+        ],
       ),
     );
+  }
+
+  /// Sub or Dub, which a source offers as separate streams, above the tracks
+  /// inside the stream that plays.
+  List<Widget> _streamVersions(BuildContext context) {
+    final Widget content;
+    final style = Theme.of(context).textTheme.bodySmall;
+    if (widget.isLocal) {
+      final manga = widget.episode.manga.value;
+      if (manga == null || manga.isLocalArchive == true) return const [];
+      content = Text(
+        'This episode is downloaded and has only the audio it was saved '
+        'with. For the other version, delete the download, then stream it or '
+        'download it again with the language set under Audio & server on '
+        'the title page.',
+        style: style,
+      );
+    } else {
+      final versions = streamAudiosIn(widget.videos);
+      if (versions.isEmpty) return const [];
+      final playing = streamAudioAmong(_firstVid, widget.videos);
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final version in versions)
+                ChoiceChip(
+                  label: Text(version.label),
+                  tooltip: version.description,
+                  selected: version == playing,
+                  onSelected: (_) {
+                    Navigator.pop(context);
+                    unawaited(_selectStreamAudio(version));
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            versions.length == 1
+                ? 'The source has only this version of the episode.'
+                : 'Kept for this title. Playback continues where you are.',
+            style: style,
+          ),
+        ],
+      );
+    }
+    return [
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+          MediaQuery.of(context).padding.top,
+          0,
+          0,
+          12,
+        ),
+        child: content,
+      ),
+    ];
   }
 
   Future<void> _setPlaybackSpeed(double speed, {bool remember = true}) async {
@@ -3337,10 +3540,13 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
 
   /// The audio track now, or null when there is only one.
   String? _audioPillLabel() {
+    if (!widget.isLocal && streamAudiosIn(widget.videos).length > 1) {
+      return streamAudioAmong(_firstVid, widget.videos)?.label ?? '';
+    }
     final real = _player.state.tracks.audio
         .where((track) => track.id != 'auto' && track.id != 'no')
         .length;
-    if (real < 2) return null;
+    if (real < 2 && (_firstVid.audios?.length ?? 0) < 2) return null;
     final track = _player.state.track.audio;
     if (track.id == 'auto' || track.id == 'no') return '';
     return shortTrackLabel(audioTrackLabel(track));

@@ -98,11 +98,17 @@ function and how to set it up. Start with
 - The watch position is saved every 5 seconds, on pause and on closing, so a
   crash loses a few seconds at most.
 - A resumed episode on Android no longer starts over.
+- The **preferred languages** decide between Sub and Dub, for streaming and
+  downloads. Each anime can have its own order for audio and subtitles, and its
+  own server. A Dub can use the Sub's subtitles, and a failed stream no longer
+  turns a Sub into a Dub ([guide](guides/audio-and-server.md)).
 - Windows decodes video in software by default, which avoids a crash in Intel's
   graphics driver. A crash when closing the window is fixed.
 
 ### Downloads ([guide](guides/downloads-and-local-files.md))
 
+- Deleting an episode removes all its files, subtitles and unfinished parts
+  too, so the next download starts fresh.
 - One page that will not load no longer loses the chapter. The other pages are
   kept, expired addresses are renewed, and the message names the page and the
   reason.

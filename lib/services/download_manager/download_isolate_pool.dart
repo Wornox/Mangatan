@@ -991,9 +991,11 @@ Future<void> _downloadSegment(
         }
         final contentType =
             response.headers[HttpHeaders.contentTypeHeader] ?? '';
-        if (isLikelyMpegTs(ts.url, contentType) ||
-            contentType.toLowerCase().startsWith('image/') ||
-            contentType.toLowerCase().contains('text/html')) {
+        final head = await partial.openRead(0, 16).expand((b) => b).toList();
+        if (!isMp4OrAacPart(head) &&
+            (isLikelyMpegTs(ts.url, contentType) ||
+                contentType.toLowerCase().startsWith('image/') ||
+                contentType.toLowerCase().contains('text/html'))) {
           final normalized = normalizeMpegTsSegment(
             await partial.readAsBytes(),
           );
@@ -1018,6 +1020,23 @@ const _maxMpegTsPrefix = 8 * 1024;
 bool isLikelyMpegTs(String url, String contentType) {
   final urlPath = Uri.tryParse(url)?.path.toLowerCase() ?? url.toLowerCase();
   return urlPath.endsWith('.ts') || contentType.toLowerCase().contains('mp2t');
+}
+
+/// A part of an MP4 stream, or plain AAC as separate audio often is. Servers
+/// label these as anything, so the bytes decide.
+bool isMp4OrAacPart(List<int> bytes) {
+  if (bytes.length < 8) return false;
+  final type = String.fromCharCodes(bytes.sublist(4, 8));
+  return const {
+        'ftyp',
+        'styp',
+        'moof',
+        'sidx',
+        'emsg',
+        'prft',
+      }.contains(type) ||
+      String.fromCharCodes(bytes.take(3)) == 'ID3' ||
+      (bytes[0] == 0xff && (bytes[1] & 0xf6) == 0xf0);
 }
 
 bool hasErrorMediaPrefix(List<int> bytes) {

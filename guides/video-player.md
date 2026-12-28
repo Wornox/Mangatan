@@ -22,6 +22,9 @@ Quality, audio and subtitle tracks, preferred resolution, bitrate limit,
 automatic server switching after a stall, preparing the next episode,
 picture in picture, frame stepping and stream diagnostics.
 
+**Sub or Dub** is in the **Audio** tab, and under **Audio & server** on the
+title page. See [audio language and server](audio-and-server.md).
+
 ## Subtitles
 
 - Pick a track, load your own file or search online. Set delay, speed, font,
@@ -71,7 +74,7 @@ text. See [OCR](ocr.md).
 - **GPU video output** is needed for mpv shaders such as Anime4K. On some
   Windows systems it can close the app after sleep or a driver update.
 - **Video filters:** brightness, contrast, saturation, gamma, hue.
-- **Audio:** preferred languages, pitch correction, channels, volume boost,
+- **Audio:** preferred languages (also decide between Sub and Dub), pitch correction, channels, volume boost,
   delay.
 - **Advanced:** mpv config files, mpv scripts and shaders, custom buttons
   that run Lua.
