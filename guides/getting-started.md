@@ -25,9 +25,9 @@ To try unfinished work before it is released, see
 
 ### Version numbers
 
-This fork counts its own versions from 1.0.0. That one is based on Mangatan
-1.3.6, so a lower number than upstream's does not mean an older app. **About**
-shows the version. The number after it in the name of a test build, such as 271,
+This fork counts its own versions from 1.0.0. A release such as **1.0.1
+(1.3.6)** is version 1.0.1 of this fork, based on Mangatan 1.3.6, so a lower
+number than upstream's does not mean an older app. **About** shows both. The number after it in the name of a test build, such as 271,
 counts every build and never goes down.
 
 ## Updating
@@ -50,14 +50,16 @@ Make a [backup](backup-and-data.md) first.
 
 The Android app installs next to the original Mangayomi. The two may share
 data folders: Android uses `Mangayomi` in shared storage, and Windows opens an
-existing `Documents\Mangayomi` database when there is no `Documents\Mangatan`
-one. Back up before trying both on one device.
+existing `Documents\Mangayomi` library when there is none in
+`MangatanSync-data` or `Documents\Mangatan`. [Choose another
+folder](folders.md) to keep them apart. Back up before trying both on one device.
 
 ## First run
 
 The welcome screen lets you pick your libraries (Manga, Anime, Novels), add a
-repository or a local folder, or restore a backup. You can open it again from
-**Settings > General > Show the welcome screen**.
+repository or a local folder, or restore a backup. **Choose folders** sets where
+the app keeps its files: see [Choosing folders](folders.md). You can open the
+screen again from **Settings > General > Show the welcome screen**.
 
 ## Add sources
 
@@ -92,6 +94,14 @@ are. On Windows and other desktops they need the proxy server bundle:
 The installed server starts straight away. A newer version is looked for and
 downloaded in the background, and used the next time the app starts. To have it
 at once, press **Update files** on the same screen.
+
+The original Mangayomi has an extension server of its own, with the same file
+name but a different way of talking to the app. If you copied a Mangayomi data
+folder, that server can come along with it. Mangatan notices this the first
+time it starts the server and downloads the right one (about 100 MB), so the
+first extension you open can take a few minutes. The other file stays where it
+is. If you chose a server or Java file in a folder of your own, nothing is
+downloaded by itself: press **Update files**.
 
 ## A synced title says "Source is not installed!"
 

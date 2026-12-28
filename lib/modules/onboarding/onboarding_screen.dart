@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,7 @@ import 'package:mangayomi/modules/more/data_and_storage/widgets/unified_restore.
 import 'package:mangayomi/modules/more/preview/copy_library_dialog.dart';
 import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
+import 'package:mangayomi/modules/onboarding/folders_step.dart';
 import 'package:mangayomi/modules/onboarding/providers/onboarding_state_provider.dart';
 import 'package:mangayomi/modules/library/providers/file_scanner.dart';
 import 'package:mangayomi/modules/widgets/tv_pill.dart';
@@ -92,7 +94,15 @@ class _OnboardingBody extends ConsumerStatefulWidget {
   ConsumerState<_OnboardingBody> createState() => _OnboardingScreenState();
 }
 
-enum _Step { libraries, navigation, repository }
+enum _Step {
+  libraries,
+
+  /// Where the app keeps its things. Off the way, behind a button on the first
+  /// step, because the defaults suit most people.
+  folders,
+  navigation,
+  repository,
+}
 
 class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
     with WidgetsBindingObserver {
@@ -242,6 +252,15 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
   /// stored and then ignored. Better not to ask.
   bool get _shouldArrangeBar =>
       _chosen.length > 1 && !context.isTablet && !isTv;
+
+  /// Whether there are folders to choose. An iPhone gives the app one place,
+  /// and a television has no folder picker to rely on.
+  bool get _canChooseFolders => !Platform.isIOS && !isTv;
+
+  void _showFolders() => setState(() {
+    _forward = true;
+    _step = _Step.folders;
+  });
 
   void _next() {
     if (_step == _Step.libraries) {
@@ -561,7 +580,10 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
               // applied, and going back is the arrow's job.
               _StepDots(
                 steps: _visibleSteps.length,
-                current: _visibleSteps.indexOf(_step),
+                // The folders belong to the first step.
+                current: _step == _Step.folders
+                    ? 0
+                    : _visibleSteps.indexOf(_step),
                 duration: _motion,
               ),
               const SizedBox(height: 16),
@@ -629,10 +651,11 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
                 ),
               ),
               const SizedBox(height: 20),
-              TextButton(
-                onPressed: _adding ? null : _finish,
-                child: Text(_leaveLabel(l10n)),
-              ),
+              if (_step != _Step.folders)
+                TextButton(
+                  onPressed: _adding ? null : _finish,
+                  child: Text(_leaveLabel(l10n)),
+                ),
               // Typing a URL on a d-pad is miserable, so on a TV say
               // plainly that leaving now costs nothing.
               if (isTv && _step == _Step.repository && _added == null) ...[
@@ -654,12 +677,14 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
 
   String _title(AppLocalizations l10n) => switch (_step) {
     _Step.libraries => l10n.onboarding_title,
+    _Step.folders => l10n.onboarding_folders,
     _Step.navigation => l10n.onboarding_nav_title,
     _Step.repository => l10n.onboarding_repo_title,
   };
 
   String _body(AppLocalizations l10n) => switch (_step) {
     _Step.libraries => l10n.onboarding_libraries_body,
+    _Step.folders => l10n.onboarding_folders_body,
     _Step.navigation => l10n.onboarding_nav_body,
     _Step.repository => l10n.onboarding_body,
   };
@@ -698,6 +723,14 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
         icon: const Icon(Icons.settings_backup_restore, size: 20),
         label: Text(l10n.onboarding_restore),
       ),
+      if (_canChooseFolders) ...[
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _showFolders,
+          icon: const Icon(Icons.folder_open, size: 20),
+          label: Text(l10n.onboarding_folders),
+        ),
+      ],
       if (hasPreviewProfile) ...[
         const SizedBox(height: 12),
         OutlinedButton.icon(
@@ -706,6 +739,11 @@ class _OnboardingScreenState extends ConsumerState<_OnboardingBody>
           label: const Text(copyLibraryTitle),
         ),
       ],
+    ],
+    _Step.folders => [
+      const FoldersStep(),
+      const SizedBox(height: 18),
+      FilledButton(onPressed: _back, child: Text(l10n.onboarding_folders_done)),
     ],
     _Step.navigation => [
       _ChoiceRow<bool>(

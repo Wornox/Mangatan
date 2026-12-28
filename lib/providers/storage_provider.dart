@@ -22,6 +22,7 @@ import 'package:mangayomi/models/sync_preference.dart';
 import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/models/track_preference.dart';
 import 'package:mangayomi/models/tracker_library_cache.dart';
+import 'package:mangayomi/services/app_folders.dart';
 import 'package:mangayomi/services/perf/benchmark_data_root.dart';
 import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
@@ -92,6 +93,16 @@ class StorageProvider {
     }
   }
 
+  /// The folder of the library, used as it is, or null for the app's folder in
+  /// Documents.
+  Future<Directory?> _dataDirectory() async {
+    if (!AppFolders.canMoveData) return null;
+    final folder =
+        (await AppFolders.load()).data ??
+        AppFolders.defaultData((await _documentsDirectory()).path);
+    return folder == null ? null : Directory(folder);
+  }
+
   Future<bool> requestPermission() async {
     if (!Platform.isAndroid) return true;
     return askPermission(Permission.manageExternalStorage);
@@ -112,6 +123,8 @@ class StorageProvider {
     if (Platform.isAndroid) {
       directory = Directory(_androidDirectory);
     } else {
+      final data = await _dataDirectory();
+      if (data != null) return data;
       final dir = await _documentsDirectory();
       // The iOS documents directory is already app-specific, so appending an
       // additional branded directory would create unnecessary nesting.
@@ -136,6 +149,10 @@ class StorageProvider {
   }
 
   Future<Directory> getExtensionServerDirectory() async {
+    if (isDesktop) {
+      final chosen = (await AppFolders.load()).extensionServer;
+      if (chosen != null) return Directory(chosen).create(recursive: true);
+    }
     final defaultDirectory = await getDefaultDirectory();
     if (defaultDirectory == null) {
       throw StateError('The app storage directory is unavailable');
@@ -202,6 +219,10 @@ class StorageProvider {
     if (Platform.isAndroid) {
       directory = Directory(dPath.isEmpty ? _androidDirectory : "$dPath/");
     } else {
+      if (dPath.isEmpty) {
+        final data = await _dataDirectory();
+        if (data != null) return data;
+      }
       final dir = await _documentsDirectory();
       final p = dPath.isEmpty ? dir.path : dPath;
       // The iOS documents directory is already app-specific, so appending an
@@ -252,6 +273,12 @@ class StorageProvider {
   }
 
   Future<Directory?> getDatabaseDirectory() async {
+    final data = await _dataDirectory();
+    if (data != null) {
+      final databases = path.join(data.path, 'databases');
+      await createDirectorySafely(databases);
+      return Directory(databases);
+    }
     // On macOS, host the libmdbx / Isar database under Application Support
     // (app-private, not TCC-gated) instead of Documents. macOS denies
     // unsigned/sideloaded/dev builds access to ~/Documents when iCloud

@@ -516,6 +516,8 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> {
         actions: [
           _isSearch
               ? SeachFormTextField(
+                  // Opened on results: the keyboard would cover them.
+                  autofocus: _query.isEmpty,
                   onFieldSubmitted: (submit) {
                     setState(() {
                       if (submit.isNotEmpty) {

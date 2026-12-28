@@ -21,8 +21,8 @@ that found nothing. The rest of the search does not wait for them.
 | The site's page did not open in time | Nothing loaded within 15 seconds | Tap it to try it yourself, or search again later |
 | The page opens in a browser, but the site still blocks the app | The check passed or was not needed, and the site turns the app away all the same | Try later, or use another source |
 
-A site that moved to another address is followed there once its page has opened
-in the background. That lasts until you close the app.
+A site that moved to another address is followed there once its page has opened,
+in the background or when you tap the source. That lasts until you close the app.
 
 ## Outside a search
 

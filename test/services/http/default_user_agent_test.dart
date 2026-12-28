@@ -166,6 +166,15 @@ void main() {
     const asked = 'https://old.test/?s=mr+zombie&page=1';
 
     expect(moved(asked, 'https://new.test//?s=mr%20zombie&page=1'), 'new.test');
+    expect(
+      moved(
+        '$asked&author=&genres[]=1',
+        'https://new.test/?s=mr+zombie&page=1&genres%5B%5D=1&__cf_chl_tk=x',
+      ),
+      'new.test',
+    );
+    expect(moved(asked, 'https://new.test//?s=mr+zombie'), 'new.test');
+    expect(moved(asked, 'https://new.test/?s=other&page=1'), isNull);
     expect(moved(asked, asked), isNull);
     expect(moved(asked, 'https://new.test/login'), isNull);
     expect(moved(asked, 'https://new.test/'), isNull);

@@ -14,9 +14,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // app_links reports success even for an unrecognized path when another
   // window exists. If forwarding a file fails, launch it with its own argv.
   const bool preview = IsPreviewBuild();
-  // A test build that starts itself again must not hand over to the window
+  // An app that starts itself again must not hand over to the window
   // that is still closing.
-  const bool restarted = preview && command_line_arguments.size() == 1 &&
+  const bool restarted = command_line_arguments.size() == 1 &&
                          command_line_arguments.front() == "--restarted";
   const bool file = command_line_arguments.size() == 1 &&
                     IsShellFilePath(command_line_arguments.front());

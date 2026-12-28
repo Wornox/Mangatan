@@ -5,6 +5,12 @@
 /// In English: it shows before the app, and its language setting, has
 /// loaded.
 String? startupErrorHint(String error) {
+  if (error.startsWith('DataFolderMissing')) {
+    return 'The folder you chose for your library is not there. Connect the '
+        'drive it is on, or put the folder back, then try again. The default '
+        'folder opens the library that is there, or an empty one. Nothing is '
+        'deleted either way.';
+  }
   // libmdbx refuses a volume exported over NFS, where macOS asks every
   // operation for a read flag it does not pass (#652).
   if (error.contains('MdbxError (15)') ||

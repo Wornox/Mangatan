@@ -20,6 +20,12 @@ git fetch https://github.com/1Selxo/Mangatan main
 git push origin FETCH_HEAD:refs/heads/Mangatan
 ```
 
+## Version numbers
+
+A release is called `Mangatan Sync 1.0.1 (1.3.6)`: this fork's own version, then
+the Mangatan version it is based on. The second comes from `upstreamVersion` and
+also shows in **About**. Tags and `pubspec.yaml` hold only the first.
+
 ## Making a release
 
 1. In a pull request, set the version in `pubspec.yaml` with a build number

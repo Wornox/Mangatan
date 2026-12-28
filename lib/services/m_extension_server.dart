@@ -94,6 +94,39 @@ Future<String> writeExtensionServerAgent(
   return name;
 }
 
+/// What a server says when asked for its capabilities.
+enum MihonBridgeAnswer {
+  /// Nothing usable came back: not started yet, stopped, or out of date.
+  none,
+
+  /// Another app's extension server, such as the original Mangayomi's. Its
+  /// files have the same name as this app's, so a copied data folder can hold
+  /// one, but it speaks a different protocol.
+  otherApp,
+
+  ready,
+}
+
+@visibleForTesting
+MihonBridgeAnswer readMihonBridgeAnswer(int statusCode, String body) {
+  if (statusCode != 200) return MihonBridgeAnswer.none;
+  final Object? capabilities;
+  try {
+    capabilities = jsonDecode(body);
+  } on FormatException {
+    return MihonBridgeAnswer.none;
+  }
+  if (capabilities is! Map<String, dynamic>) return MihonBridgeAnswer.none;
+  if (!capabilities.containsKey('mangatanMihonBridge')) {
+    return MihonBridgeAnswer.otherApp;
+  }
+  return capabilities['mangatanMihonBridge'] == 1 &&
+          capabilities['sourceFactory'] == true &&
+          capabilities['preferenceCallbacks'] == true
+      ? MihonBridgeAnswer.ready
+      : MihonBridgeAnswer.none;
+}
+
 class MExtensionServerPlatform {
   static const _unavailableBaseUrl = 'http://127.0.0.1:0';
 
@@ -112,6 +145,11 @@ class MExtensionServerPlatform {
   static const _embeddedIosLaunchAttempts = 2;
   static Future<void>? _pendingStart;
   static bool _checkedForUpdate = false;
+
+  /// Whether the last server started here belongs to another app. Its version
+  /// number says nothing about ours, so it must not hold back a download.
+  static bool _launchedOtherAppServer = false;
+  static bool get launchedOtherAppServer => _launchedOtherAppServer;
   static http.Client? _installerClient;
   static final setupProgress = ValueNotifier<({int received, int total})?>(
     null,
@@ -501,7 +539,10 @@ class MExtensionServerPlatform {
       final asset = extensionServerAssetNameForCurrentPlatform();
       Directory? root;
       if (asset != null &&
-          (install != null || !_checkedForUpdate || !installed)) {
+          (install != null ||
+              !_checkedForUpdate ||
+              !installed ||
+              _launchedOtherAppServer)) {
         try {
           final directory =
               install?.root ??
@@ -566,7 +607,7 @@ class MExtensionServerPlatform {
           generation,
           root,
           asset,
-          installedJar: installedJar,
+          installedJar: _launchedOtherAppServer ? '' : installedJar,
           release: install?.release,
         );
         if (candidate != null) {
@@ -652,6 +693,7 @@ class MExtensionServerPlatform {
       }
     }
 
+    _launchedOtherAppServer = false;
     for (var attempt = 1; attempt <= _launchAttempts; attempt++) {
       if (_isCancelled(generation)) return false;
       final port = attempt == 1 && preferredPort != null
@@ -679,6 +721,16 @@ class MExtensionServerPlatform {
           _setBaseUrl(baseUrl);
           _log('Mihon bridge is ready at $baseUrl.');
           return true;
+        }
+        if (_launchedOtherAppServer) {
+          _log(
+            '${path.basename(serverJarPath)} is the extension server of '
+            'another app and cannot be used here.',
+            level: LogLevel.warning,
+          );
+          // Starting the same file again gives the same answer.
+          await _stopDesktopServer(baseUrl);
+          return false;
         }
         _log(
           'Mihon bridge did not become ready at $baseUrl '
@@ -1008,19 +1060,22 @@ class MExtensionServerPlatform {
   Future<bool> _supportsMangatanMihonBridge(
     String baseUrl, {
     Duration timeout = const Duration(seconds: 2),
+  }) async =>
+      await _askMihonBridge(baseUrl, timeout: timeout) ==
+      MihonBridgeAnswer.ready;
+
+  Future<MihonBridgeAnswer> _askMihonBridge(
+    String baseUrl, {
+    required Duration timeout,
   }) async {
-    if (baseUrl == _unavailableBaseUrl) return false;
+    if (baseUrl == _unavailableBaseUrl) return MihonBridgeAnswer.none;
     try {
       final response = await PerfMetrics.network(
         () => http.get(Uri.parse('$baseUrl/capabilities')).timeout(timeout),
       );
-      if (response.statusCode != 200) return false;
-      final capabilities = jsonDecode(response.body) as Map<String, dynamic>;
-      return (capabilities['mangatanMihonBridge'] as num?)?.toInt() == 1 &&
-          capabilities['sourceFactory'] == true &&
-          capabilities['preferenceCallbacks'] == true;
+      return readMihonBridgeAnswer(response.statusCode, response.body);
     } catch (_) {
-      return false;
+      return MihonBridgeAnswer.none;
     }
   }
 
@@ -1053,11 +1108,14 @@ class MExtensionServerPlatform {
       // A process that exited during startup cannot become ready. Try the
       // next port or fall back without waiting out the 20-second deadline.
       if (Platform.isWindows && _windowsProcess == null) return false;
-      if (await _supportsMangatanMihonBridge(
+      final answer = await _askMihonBridge(
         baseUrl,
         timeout: const Duration(milliseconds: 500),
-      )) {
-        return true;
+      );
+      if (answer == MihonBridgeAnswer.ready) return true;
+      if (answer == MihonBridgeAnswer.otherApp) {
+        _launchedOtherAppServer = true;
+        return false;
       }
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }

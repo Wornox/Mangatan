@@ -1,5 +1,19 @@
 # Changelog
 
+## Mangatan Sync 1.0.1+278 - 2026-12-28
+
+Based on Mangatan 1.3.6. See the [release notes](docs/releases/sync-v1.0.1.md).
+
+- Built with Flutter 3.50.4. Version 3.50.0 has a known crash on Windows when
+  pictures load, the likely cause of 1.0.0 closing by itself.
+- Added **Choose folders** to the welcome screen. A new library on Windows goes
+  to `MangatanSync-data` in the user folder. Existing libraries stay in use.
+- Fixed Kavita and other Mihon extensions failing on a desktop where another
+  app's extension server was in the data folder.
+- Fixed Raven Scans and other moved sites staying blocked after their check.
+- The keyboard stays closed on a source's results.
+- **About** and the release title name the Mangatan version this is based on.
+
 ## Mangatan Sync 1.0.0+271 - 2026-12-28
 
 The first version of this fork with a number of its own. It is based on

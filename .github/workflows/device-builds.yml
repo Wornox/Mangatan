@@ -174,6 +174,9 @@ jobs:
           version=${full%%+*}
           notes="docs/releases/sync-v$version.md"
           test -s "$notes"
+          # The Mangatan version it is based on goes in the title.
+          upstream=$(sed -n "s/^const upstreamVersion = '\(.*\)';/\1/p" lib/services/fetch_sources_list.dart)
+          test -n "$upstream"
 
           fetch() {
             id=$(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts" \
@@ -196,4 +199,4 @@ jobs:
 
           # A tag made with this token starts no other workflow.
           gh release create "v$version" "$apk" "$zip" --target "$SHA" \
-            --title "Mangatan Sync $version" --notes-file "$notes" --latest
+            --title "Mangatan Sync $version ($upstream)" --notes-file "$notes" --latest

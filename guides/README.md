@@ -1,11 +1,12 @@
 # Guides
 
-How every part of the app works and how to set it up, as of Mangatan Sync 1.0.0.
+How every part of the app works and how to set it up, as of Mangatan Sync 1.0.1.
 Menu names are the English ones.
 
 | Guide | What it covers |
 | --- | --- |
 | [Getting started](getting-started.md) | Installing and updating the app, first run, adding repositories and extensions |
+| [Choosing folders](folders.md) | Where the library, downloads, backups and the extension server are kept |
 | [Recommended repositories](recommended-repositories.md) | Adding the known working repositories with one button, keeping the list current |
 | [Try a test build](try-a-test-build.md) | The Mangatan Builds apps for Windows and Android |
 | [The preview's library](preview-library.md) | What a preview keeps apart, getting your library into it |

@@ -3,7 +3,7 @@
 An app for reading manga and novels, watching anime and learning languages
 through dictionary lookup and OCR, on Windows and Android.
 
-**Mangatan Sync 1.0.0 is based on [Mangatan](https://github.com/1Selxo/Mangatan)
+**Mangatan Sync 1.0.1 is based on [Mangatan](https://github.com/1Selxo/Mangatan)
 1.3.6**, which builds on [Mangayomi](https://github.com/kodjodevf/mangayomi).
 It has everything Mangatan 1.3.6 has, plus the changes listed below.
 
@@ -52,6 +52,7 @@ function and how to set it up. Start with
   that failed or returned unrelated titles.
 - Sources that failed are listed apart from those that found nothing, with the
   reason in plain words.
+- The keyboard stays closed when you look at a source's results.
 - **Add recommended** adds the known working extension repositories with one
   button ([guide](guides/recommended-repositories.md)).
 
@@ -62,7 +63,10 @@ function and how to set it up. Start with
   ([guide](guides/blocked-sources.md)).
 - The list of blocked sources says what the block is: a check, a refused
   connection, a missing page or a page that did not open.
-- Sites that moved to another address are followed after their check.
+- Sites that moved to another address, such as Raven Scans, are followed after
+  their check, also when you opened the page yourself.
+- A page counts as open once it can be read, not only when its advertisements
+  have loaded.
 - Requests are repeated when a site drops the connection without answering
   ([guide](guides/when-a-chapter-does-not-load.md)).
 - Images load from sites that refuse requests without a Referer.
@@ -105,13 +109,22 @@ function and how to set it up. Start with
 
 ### Windows and Android app
 
+- **Choose folders** on the welcome screen sets where the library (Windows),
+  downloads, backups and the Mihon extension server are kept
+  ([guide](guides/folders.md)). A new library on Windows goes to
+  `MangatanSync-data` in your user folder, apart from other Mangayomi apps.
 - Extensions built with Kotlin 2.4, such as Kavita 1.6.31, work on Windows.
+- An extension server that belongs to another app, such as the original
+  Mangayomi, is recognized and replaced by the right one.
+- Built with Flutter 3.50.4, which fixes a known crash on Windows when pictures
+  load.
 - Desktop windows as narrow as a phone get the phone layout.
 - The Windows download runs without installing the Visual C++ runtime first.
 - **Share logs** saves a text file on Windows, where the share window failed.
 - The Android app has its own ID, so it installs next to Mangayomi.
 - The app is called Mangatan Sync, has its own version numbers and looks for
-  new versions of this fork, not of upstream.
+  new versions of this fork, not of upstream. **About** also shows the Mangatan
+  version it is based on.
 
 ### Test builds ([guide](guides/try-a-test-build.md))
 
@@ -133,7 +146,7 @@ function and how to set it up. Start with
 ## Building it yourself
 
 You need the [Flutter SDK](https://docs.flutter.dev/get-started/install)
-(3.50.0) and the [Rust toolchain](https://www.rust-lang.org/tools/install).
+(3.50.4) and the [Rust toolchain](https://www.rust-lang.org/tools/install).
 
 ```bash
 git submodule update --init --recursive

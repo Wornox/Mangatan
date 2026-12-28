@@ -5,6 +5,8 @@ import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/modules/more/about/about_screen.dart';
 import 'package:mangayomi/modules/more/about/providers/check_for_update.dart';
 import 'package:mangayomi/modules/more/about/providers/logs_state.dart';
+import 'package:mangayomi/services/fetch_sources_list.dart'
+    show upstreamVersion;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shiori/shiori.dart';
@@ -36,7 +38,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Stable (1.2.3)'), findsOneWidget);
+      expect(
+        find.text('Stable (1.2.3) · Mangatan $upstreamVersion'),
+        findsOneWidget,
+      );
       final share = find.widgetWithText(ShioriSettingRow, 'Share logs');
       await tester.ensureVisible(share);
       expect(tester.widget<ShioriSettingRow>(share).onTap, isNotNull);

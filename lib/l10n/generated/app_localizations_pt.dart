@@ -3675,6 +3675,55 @@ class AppLocalizationsPt extends AppLocalizations {
   String get onboarding_restore => 'Restaurar cópia de segurança';
 
   @override
+  String get onboarding_folders => 'Choose folders';
+
+  @override
+  String get onboarding_folders_body =>
+      'Where the app keeps its files on this device. Leave them as they are if you have no preference.';
+
+  @override
+  String get onboarding_folders_done => 'Done';
+
+  @override
+  String get onboarding_folder_default => 'Use the default folder';
+
+  @override
+  String get onboarding_folder_not_writable =>
+      'The app cannot write to that folder. Choose another one.';
+
+  @override
+  String get onboarding_folder_inside_app =>
+      'That is the folder of the app itself, which an update replaces. Choose another one.';
+
+  @override
+  String get onboarding_server_folder => 'Mihon extension server';
+
+  @override
+  String get onboarding_data_folder => 'Library and app data';
+
+  @override
+  String get onboarding_data_restart_title => 'Restart to use this folder?';
+
+  @override
+  String get onboarding_data_restart => 'Restart now';
+
+  @override
+  String get onboarding_data_default =>
+      'The app goes back to its default folder and opens the library there, or starts an empty one.';
+
+  @override
+  String get onboarding_data_found =>
+      'There is a library in this folder. The app opens it.';
+
+  @override
+  String get onboarding_data_new =>
+      'The app starts an empty library in this folder.';
+
+  @override
+  String get onboarding_data_kept =>
+      'The library you have now is not moved or deleted. To take it along, make a backup first and restore it after the restart.';
+
+  @override
   String get onboarding_or_local => 'Ou utilize ficheiros existentes';
 
   @override

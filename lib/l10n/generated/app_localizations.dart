@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -93,8 +93,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -102,9 +101,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -6464,6 +6461,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore a backup'**
   String get onboarding_restore;
+
+  /// No description provided for @onboarding_folders.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folders'**
+  String get onboarding_folders;
+
+  /// No description provided for @onboarding_folders_body.
+  ///
+  /// In en, this message translates to:
+  /// **'Where the app keeps its files on this device. Leave them as they are if you have no preference.'**
+  String get onboarding_folders_body;
+
+  /// No description provided for @onboarding_folders_done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get onboarding_folders_done;
+
+  /// No description provided for @onboarding_folder_default.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the default folder'**
+  String get onboarding_folder_default;
+
+  /// No description provided for @onboarding_folder_not_writable.
+  ///
+  /// In en, this message translates to:
+  /// **'The app cannot write to that folder. Choose another one.'**
+  String get onboarding_folder_not_writable;
+
+  /// No description provided for @onboarding_folder_inside_app.
+  ///
+  /// In en, this message translates to:
+  /// **'That is the folder of the app itself, which an update replaces. Choose another one.'**
+  String get onboarding_folder_inside_app;
+
+  /// No description provided for @onboarding_server_folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Mihon extension server'**
+  String get onboarding_server_folder;
+
+  /// No description provided for @onboarding_data_folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Library and app data'**
+  String get onboarding_data_folder;
+
+  /// No description provided for @onboarding_data_restart_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart to use this folder?'**
+  String get onboarding_data_restart_title;
+
+  /// No description provided for @onboarding_data_restart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart now'**
+  String get onboarding_data_restart;
+
+  /// No description provided for @onboarding_data_default.
+  ///
+  /// In en, this message translates to:
+  /// **'The app goes back to its default folder and opens the library there, or starts an empty one.'**
+  String get onboarding_data_default;
+
+  /// No description provided for @onboarding_data_found.
+  ///
+  /// In en, this message translates to:
+  /// **'There is a library in this folder. The app opens it.'**
+  String get onboarding_data_found;
+
+  /// No description provided for @onboarding_data_new.
+  ///
+  /// In en, this message translates to:
+  /// **'The app starts an empty library in this folder.'**
+  String get onboarding_data_new;
+
+  /// No description provided for @onboarding_data_kept.
+  ///
+  /// In en, this message translates to:
+  /// **'The library you have now is not moved or deleted. To take it along, make a backup first and restore it after the restart.'**
+  String get onboarding_data_kept;
 
   /// No description provided for @onboarding_or_local.
   ///
