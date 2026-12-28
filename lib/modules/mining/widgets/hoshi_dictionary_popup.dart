@@ -27,6 +27,7 @@ import 'package:mangayomi/services/mining/mining_preferences.dart';
 import 'package:mangayomi/services/statistics/anki_stats_recorder.dart';
 import 'package:mangayomi/src/rust/api/hoshidicts.dart';
 import 'package:mangayomi/utils/error_toast.dart';
+import 'package:mangayomi/utils/log/logger.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // Each result already contains every matching dictionary glossary. Keeping the
@@ -918,11 +919,18 @@ class _HoshiDictionaryPopupState extends State<HoshiDictionaryPopup> {
   String _profileRevision(DictionaryProfile? profile) =>
       profile == null ? '' : jsonEncode(profile.toJson());
 
+  static bool _wheelLogged = false;
+
   /// Moves the page by [delta] at [position]. A touchpad's [pan] counts the
   /// other way round from a wheel.
   void _scrollPopupBy(Offset delta, Offset position, {bool pan = false}) {
     if (!_webReady || delta == Offset.zero) return;
     if (defaultTargetPlatform == TargetPlatform.windows) {
+      if (!_wheelLogged) {
+        // Tells a wheel the app never got from a page that did not move.
+        _wheelLogged = true;
+        AppLogger.log('Dictionary popup: the app got a wheel turn of $delta');
+      }
       final by = pan ? -delta : delta;
       unawaited(
         _evaluateJavascript(
