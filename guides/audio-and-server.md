@@ -78,10 +78,15 @@ offer, the next one is saved and a message says so. The file holds only the
 version it was saved with, so the player cannot switch it. To change it, change
 the order, delete the download and download it again, or stream the episode.
 
+Some streams send the picture and the sound apart. The sound is then saved in
+a folder next to the video, `Episode 1_audio`, and plays with it. When there
+are several languages, those in your order are saved, and you can switch
+between them in the player's **Audio** tab.
+
 A downloaded Dub also gets the Sub's subtitles, under the same conditions.
 
 Deleting a downloaded episode deletes everything saved with it: the video, its
-subtitles, also ones you added, and parts of an unfinished download. The next
+separate sound, its subtitles, also ones you added, and parts of an unfinished download. The next
 download starts fresh.
 
 If a stream fails, the download tries the other streams of the same version. It

@@ -3218,15 +3218,25 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
   }
 
   Widget _videoAudios(BuildContext context) {
+    final separate = {
+      for (final video in widget.videos)
+        for (final audio in video.audios ?? const <vid.Track>[]) audio.label,
+    }..remove(null);
     final tracks = _player.state.tracks.audio
-        .where((track) => track.id != 'auto' && track.id != 'no')
+        .where(
+          (track) =>
+              track.id != 'auto' &&
+              track.id != 'no' &&
+              // Loaded from the separate tracks listed below.
+              !separate.contains(track.title),
+        )
         .toList();
     List<VideoPrefs> videoAudio = tracks
         .map((e) => VideoPrefs(isLocal: true, audio: e))
         .toList();
 
     List<String> audios = [];
-    if (widget.videos.isNotEmpty && !widget.isLocal) {
+    if (widget.videos.isNotEmpty) {
       for (var video in widget.videos) {
         for (var audio in video.audios ?? []) {
           if (!audios.contains(audio.file)) {
@@ -3536,7 +3546,7 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     final real = _player.state.tracks.audio
         .where((track) => track.id != 'auto' && track.id != 'no')
         .length;
-    if (real < 2) return null;
+    if (real < 2 && (_firstVid.audios?.length ?? 0) < 2) return null;
     final track = _player.state.track.audio;
     if (track.id == 'auto' || track.id == 'no') return '';
     return shortTrackLabel(audioTrackLabel(track));

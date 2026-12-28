@@ -24,6 +24,7 @@ void main() {
     file('Episode 9  End.mp4');
     file('Episode 9  End.mp4.part');
     file('Episode 9_ End_subtitles/English.srt');
+    file('Episode 9_ End_audio/English.m4a');
     file('Episode 9  End_subtitles/English.srt');
     file('${m3u8TempDirectoryName('https://a/1', chapterId: 9)}/1.ts');
 

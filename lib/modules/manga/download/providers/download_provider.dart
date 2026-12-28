@@ -170,6 +170,7 @@ Future<void> downloadChapter(
       fetchCover: false,
     );
     List<Track>? subtitles;
+    List<Track>? separateAudio;
     Future<List<Track>> Function(Video video) subtitlesFor = (video) async =>
         video.subtitles ?? const [];
     bool isOk = false;
@@ -461,6 +462,7 @@ Future<void> downloadChapter(
             m3u8Videos = candidates.where(m3u8Urls.contains).toList();
           } else {
             pageUrls = [PageUrl(selected.url)];
+            separateAudio = selected.audios;
             subtitles = await subtitlesFor(selected);
             videoHeader.addAll(selected.headers ?? {});
           }
@@ -664,6 +666,17 @@ Future<void> downloadChapter(
         await finalizeDownload();
       } else {
         Future<void> fetchPages() async {
+          if (separateAudio case final audio? when audio.isNotEmpty) {
+            await M3u8Downloader(
+              m3u8Url: '',
+              downloadDir: chapterDirectory.path,
+              headers: videoHeader,
+              subtitles: const [],
+              audioLanguages: StreamChoice.of(manga.id).audio.codes,
+              fileName: p.join(mangaMainDirectory.path, "$chapterName.mp4"),
+              chapter: chapter,
+            ).downloadAudio(audio, (progress) {});
+          }
           await MDownloader(
             chapter: chapter,
             pageUrls: pages,
@@ -763,6 +776,8 @@ Future<void> downloadChapter(
             downloadDir: chapterDirectory.path,
             headers: video.headers ?? {},
             subtitles: await subtitlesFor(video),
+            audios: video.audios ?? const [],
+            audioLanguages: StreamChoice.of(manga.id).audio.codes,
             fileName: p.join(mangaMainDirectory.path, "$chapterName.mp4"),
             chapter: chapter,
           ).download((progress) {

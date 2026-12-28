@@ -8,6 +8,7 @@ import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/services/local_folders.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
+import 'package:mangayomi/services/download_manager/separate_audio.dart';
 import 'package:mangayomi/services/downloaded_chapter.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/isolate_service.dart';
@@ -151,7 +152,15 @@ Future<(List<Video>, bool, List<String>, Directory?)> getVideoList(
       }
       keepAlive.close();
       return (
-        [Video(path!, episode.name!, path, subtitles: subtitles)],
+        [
+          Video(
+            path!,
+            episode.name!,
+            path,
+            subtitles: subtitles,
+            audios: savedAudioTracks(chapterDirectory.path),
+          ),
+        ],
         true,
         infoHashes,
         mpvDirectory,

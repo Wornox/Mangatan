@@ -194,7 +194,9 @@ Future<void> _scanDirectory(Ref ref, Directory? dir) async {
 
     // Determine itemtype
     final hasImagesFolders = subDirs
-        .where((e) => !e.path.endsWith("_subtitles"))
+        .where(
+          (e) => !e.path.endsWith("_subtitles") && !e.path.endsWith("_audio"),
+        )
         .isNotEmpty;
     final hasArchives = files.any((f) => _isArchive(f.path));
     final hasVideos = files.any((f) => _isVideo(f.path));
