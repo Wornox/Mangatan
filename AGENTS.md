@@ -8,7 +8,9 @@ is inherently iOS-specific.
 
 ## Repository and upstream
 
-- Work on `main`.
+- `main` is the released version, moved up only at a release. Work goes through
+  pull requests into `claude/wizardly-darwin-faf2xi`. `Mangatan` is an
+  untouched copy of upstream. See `docs/releasing.md`.
 - `origin` is the user's fork.
 - Preserve the configured upstream remote and rebase or merge upstream changes
   without dropping fork-specific fixes.
