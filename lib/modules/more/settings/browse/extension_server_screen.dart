@@ -89,7 +89,8 @@ class _ExtensionServerScreenState extends ConsumerState<ExtensionServerScreen> {
   bool get _hasUpdateAvailable =>
       _isInstalled &&
       _latestRelease != null &&
-      compareVersions(_installedVersion, _latestRelease!.version) < 0;
+      (MExtensionServerPlatform.launchedOtherAppServer ||
+          compareVersions(_installedVersion, _latestRelease!.version) < 0);
 
   bool get _canDownloadOrUpdate =>
       !_isDownloading &&
@@ -696,7 +697,9 @@ class _ExtensionServerScreenState extends ConsumerState<ExtensionServerScreen> {
     ExtensionServerRelease? latestRelease,
     dynamic l10n,
   ) {
-    if (!fileState.isInstalled || latestRelease == null) {
+    if (!fileState.isInstalled ||
+        latestRelease == null ||
+        MExtensionServerPlatform.launchedOtherAppServer) {
       return '';
     }
     return compareVersions(fileState.installedVersion, latestRelease.version) >=
