@@ -1,7 +1,7 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/modules/mining/widgets/hoshi_dictionary_popup.dart';
@@ -371,6 +371,46 @@ void main() {
     expect(script, contains('scrollingElement.scrollBy'));
     expect(script, contains("event.key === 'Home' ? 0"));
   });
+
+  testWidgets(
+    'only on Windows does the app move the page for the mouse wheel',
+    (tester) async {
+      final html = buildHoshiPopupHtml(
+        popupCss: '',
+        popupJs: '',
+        selectionJs: '',
+        audioPreferences: AnkiAudioPreferences.defaults,
+        allowDuplicates: false,
+        preferences: const DictionaryPopupPreferences(
+          width: 540,
+          height: 450,
+          fontSize: 15,
+          theme: DictionaryThemePreference.light,
+          eInkMode: false,
+          paginatedScrolling: false,
+          customCss: '',
+          showFrequencyHarmonic: true,
+          showFrequencyAverage: false,
+          showPitchNumber: true,
+          showPitchText: true,
+        ),
+        theme: ThemeData.light(),
+        dark: false,
+      );
+      expect(
+        html,
+        contains(
+          'window.hostScrollsWheel = '
+          '${defaultTargetPlatform == TargetPlatform.windows};',
+        ),
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.android,
+      TargetPlatform.linux,
+    }),
+  );
 
   test('leaves the mouse wheel to the page, not the body', () {
     final html = buildHoshiPopupHtml(

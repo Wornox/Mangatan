@@ -918,10 +918,20 @@ class _HoshiDictionaryPopupState extends State<HoshiDictionaryPopup> {
   String _profileRevision(DictionaryProfile? profile) =>
       profile == null ? '' : jsonEncode(profile.toJson());
 
-  void _scrollPopupBy(Offset delta) {
+  /// Moves the page by [delta] at [position]. A touchpad's [pan] counts the
+  /// other way round from a wheel.
+  void _scrollPopupBy(Offset delta, Offset position, {bool pan = false}) {
     if (!_webReady || delta == Offset.zero) return;
-    // The Windows web view gets the wheel itself; this would scroll it twice.
-    if (defaultTargetPlatform == TargetPlatform.windows) return;
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      final by = pan ? -delta : delta;
+      unawaited(
+        _evaluateJavascript(
+          'window.hoshiWheel?.scroll('
+          '${[by.dx, by.dy, position.dx, position.dy].map((value) => value.toStringAsFixed(2)).join(', ')});',
+        ),
+      );
+      return;
+    }
     if (widget.preferences.paginatedScrolling && delta.dy != 0) {
       unawaited(
         _evaluateJavascript(
@@ -1016,10 +1026,11 @@ class _HoshiDictionaryPopupState extends State<HoshiDictionaryPopup> {
         return Listener(
           onPointerSignal: (event) {
             if (event is PointerScrollEvent) {
-              _scrollPopupBy(event.scrollDelta);
+              _scrollPopupBy(event.scrollDelta, event.localPosition);
             }
           },
-          onPointerPanZoomUpdate: (event) => _scrollPopupBy(event.panDelta),
+          onPointerPanZoomUpdate: (event) =>
+              _scrollPopupBy(event.panDelta, event.localPosition, pan: true),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -1483,6 +1494,7 @@ String buildHoshiPopupHtml({
     window.eInkMode = ${preferences.eInkMode};
     window.reducedMotionScrolling = ${preferences.paginatedScrolling};
     window.reducedMotionScrollScale = 0.8;
+    window.hostScrollsWheel = ${defaultTargetPlatform == TargetPlatform.windows};
     window.reducedMotionSwipeThreshold = 32;
     window.showPitchNumber = ${preferences.showPitchNumber};
     window.showPitchText = ${preferences.showPitchText};

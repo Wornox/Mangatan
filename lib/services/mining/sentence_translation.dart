@@ -75,6 +75,11 @@ String? sentenceSourceLanguage(String sentence, String profileLanguage) {
   final profile = profileLanguage.trim().toLowerCase();
   final base = profile.split(RegExp('[-_]')).first;
   if (base.isEmpty) return 'auto';
+  // Latin text under a Japanese profile is not Japanese: let Google decide.
+  if (const {'ja', 'zh', 'ko'}.contains(base) &&
+      !_nonLatinLetter.hasMatch(sentence)) {
+    return 'auto';
+  }
   if (base != 'en') return profile;
   return _nonLatinLetter.hasMatch(sentence) ? 'auto' : null;
 }

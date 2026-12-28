@@ -415,6 +415,7 @@ class MiningPreferences {
   static const _ocrScanTrigger = 'ocr_scan_trigger';
   static const _parallelOcrLimit = 'parallel_ocr_limit';
   static const _subtitleRegexFilters = 'subtitle_regex_filters';
+  static const _subtitleLookupLanguages = 'subtitle_lookup_languages';
   static const _readerEInkMode = 'reader_eink_mode';
   static const _mokuroWebsiteOcrEnabled = 'mokuro_website_ocr_enabled';
   static const _ocrOverlayEnabled = 'ocr_overlay_enabled';
@@ -1111,6 +1112,17 @@ class MiningPreferences {
     Map<String, dynamic> value,
   ) async {
     await (await _boxOrNull())?.put(_subtitleRegexFilters, value);
+  }
+
+  /// Names of the subtitle languages with the dictionary popup, or null when
+  /// never chosen.
+  static Future<List<String>?> getSubtitleLookupLanguages() async {
+    final value = (await _boxOrNull())?.get(_subtitleLookupLanguages);
+    return value is List ? value.whereType<String>().toList() : null;
+  }
+
+  static Future<void> setSubtitleLookupLanguages(List<String> value) async {
+    await (await _boxOrNull())?.put(_subtitleLookupLanguages, value);
   }
 
   static Future<bool> getReaderEInkMode() async {

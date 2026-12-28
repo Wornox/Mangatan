@@ -36,7 +36,29 @@ picture in picture, frame stepping and stream diagnostics.
 - **REGEX** removes speaker names, bracketed text or music symbols. See
   [filtering subtitles](../docs/subtitle-regex.md).
 
-Tap a word in a subtitle to look it up.
+### Look up and translate subtitles
+
+Needs a dictionary, see [dictionary and translation](dictionary-and-translation.md#set-up).
+
+1. Point the mouse at a word in a Japanese subtitle, or tap it on a phone. The
+   popup shows its meanings, and with a mouse the video pauses meanwhile.
+2. Press **Translate whole sentence** at the bottom of the popup. It shows the
+   whole line, its English translation and every word in order.
+3. Press **Back to the word** to return. Turn the mouse wheel over the popup to
+   scroll it. Move the mouse away and the video goes on.
+
+The translation comes from Google Translate, so pressing the button sends that
+line to Google and needs the internet. More about it in
+[tap to look up](tap-to-look-up.md#translate-the-whole-sentence).
+
+**Choose the languages:** open **Settings > Player > Subtitles & Jimaku** and
+look for **Dictionary popup on subtitles**. A subtitle in a language that is
+off opens no popup and does not pause the video. Everything is on except
+**English**. Switch English on if you read English with an English dictionary;
+the translation goes into English, so English lines have no translate button.
+
+The app looks at the writing itself: a line with Japanese letters counts as
+Japanese, whatever the source calls the track.
 
 ## Video OCR
 

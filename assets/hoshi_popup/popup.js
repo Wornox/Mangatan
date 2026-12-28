@@ -2399,3 +2399,60 @@ window.hoshiPopupGeometry = {
         root.scrollBy({top: direction * root.clientHeight * scale, behavior: 'auto'});
     }
 };
+
+// On Windows the app moves the page for the mouse wheel. The web view passes a
+// wheel to the place on the screen it was made at, and the popup is made
+// hidden and moved to the word later, so the page itself often gets none.
+(function() {
+    let target = null;
+    let turned = 0;
+
+    // The innermost element at this place that can still move this way.
+    const scrollerAt = (x, y, axis, delta) => {
+        const [overflow, size, client, start] = axis === 'y'
+            ? ['overflowY', 'scrollHeight', 'clientHeight', 'scrollTop']
+            : ['overflowX', 'scrollWidth', 'clientWidth', 'scrollLeft'];
+        for (let el = document.elementFromPoint(x, y); el && el !== document.body; el = el.parentElement) {
+            if (el === document.documentElement) break;
+            const room = delta < 0 ? el[start] : el[size] - el[client] - el[start];
+            if (room >= 1 && /auto|scroll/.test(getComputedStyle(el)[overflow])) return el;
+        }
+        return document.scrollingElement;
+    };
+
+    window.hoshiWheel = {
+        // The page would otherwise move twice where it does get the wheel.
+        ownPage() {
+            window.addEventListener('wheel', (event) => {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }, { capture: true, passive: false });
+        },
+        scroll(dx, dy, x, y) {
+            const axis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x';
+            const delta = axis === 'y' ? dy : dx;
+            if (!delta) return;
+            if (window.reducedMotionScrolling && axis === 'y') {
+                // A touchpad sends many small steps: one page for each 100.
+                turned = turned * delta < 0 ? delta : turned + delta;
+                if (Math.abs(turned) < 100) return;
+                turned = 0;
+                window.hoshiPopupGeometry.scrollByViewport(Math.sign(delta), window.reducedMotionScrollScale);
+                return;
+            }
+            const el = scrollerAt(x, y, axis, delta);
+            const now = performance.now();
+            const at = axis === 'y' ? el.scrollTop : el.scrollLeft;
+            const end = axis === 'y' ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
+            // Quick turns add up instead of cutting the running one short.
+            const running = target && target.el === el && target.axis === axis && now - target.time < 200;
+            const to = Math.max(0, Math.min(end, (running ? target.to : at) + delta));
+            target = { el, axis, to, time: now };
+            el.scrollTo({
+                [axis === 'y' ? 'top' : 'left']: to,
+                behavior: Math.abs(delta) < 40 || window.eInkMode ? 'instant' : 'smooth',
+            });
+        },
+    };
+    if (window.hostScrollsWheel) window.hoshiWheel.ownPage();
+})();

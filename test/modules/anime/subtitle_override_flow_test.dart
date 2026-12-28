@@ -47,7 +47,7 @@ void main() {
     (tester) async {
       // Start the queue inside the widget test's clock so pump drains writes.
       dbWriteQueue.reset();
-      await tester.binding.setSurfaceSize(const Size(1200, 900));
+      await tester.binding.setSurfaceSize(const Size(1200, 1100));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       Future<void> openSettings() async {
