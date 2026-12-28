@@ -66,11 +66,27 @@ class Release(walk_module.Windows):
         end = time.time() + 20
         while self.pids() and time.time() < end:
             time.sleep(1)
+        print("app closed by itself" if not self.pids() else "NOTE app had to be forced to close", flush=True)
         subprocess.run(["taskkill", "/F", "/IM", "mangayomi.exe"], capture_output=True)
         time.sleep(2)
 
 
+def java():
+    out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                          "Get-CimInstance Win32_Process -Filter \"Name='java.exe' or Name='javaw.exe'\""
+                          " | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"],
+                         capture_output=True, text=True).stdout
+    return [line.strip()[:300] for line in out.splitlines() if line.strip()]
+
+
 def clean():
+    # The runner is thrown away, and only the app starts Java on it.
+    left = java()
+    if left:
+        print("NOTE extension server still running after the app closed:", left, flush=True)
+        for name in ("java.exe", "javaw.exe"):
+            subprocess.run(["taskkill", "/F", "/IM", name], capture_output=True)
+        time.sleep(3)
     for path in (DATA, os.path.join(DOCS, "Mangatan"), os.path.join(DOCS, "Mangayomi"), SUPPORT, r"C:\chosen"):
         shutil.rmtree(path, ignore_errors=True)
         assert not os.path.exists(path), path
