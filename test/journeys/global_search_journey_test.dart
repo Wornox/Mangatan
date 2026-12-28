@@ -15,7 +15,7 @@ import 'harness/journey.dart';
   Future<MPages> answer(Source source) async {
     asked.add(source.name!);
     return MPages(
-      list: [MManga(name: 'Found on ${source.name}', link: '/m', imageUrl: '')],
+      list: [MManga(name: 'Love on ${source.name}', link: '/m', imageUrl: '')],
       hasNextPage: false,
     );
   }
@@ -70,7 +70,7 @@ void main() {
     );
 
     await j.push('globalSearch', extra: ('love', ItemType.manga));
-    await j.waitFor(find.text('Found on Shown Source'));
+    await j.waitFor(find.text('Love on Shown Source'));
 
     expect(find.text('Shown Source'), findsOneWidget);
     expect(find.text('Hidden Source'), findsNothing);
@@ -118,7 +118,7 @@ void main() {
     );
 
     await j.push('globalSearch', extra: ('love', ItemType.manga));
-    await j.waitFor(find.text('Found on Pinned Source'));
+    await j.waitFor(find.text('Love on Pinned Source'));
 
     expect(asked, ['Pinned Source']);
   });

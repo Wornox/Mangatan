@@ -23,6 +23,12 @@ that adds, removes or changes a feature updates its guide in the same pull
 request. A new feature with no fitting guide gets a new file, linked from
 `guides/README.md`.
 
+## Versions and releases
+
+This fork has its own version numbers, starting at 1.0.0. `upstreamVersion` in
+`lib/services/fetch_sources_list.dart` names the Mangatan version it contains:
+raise it when merging a newer one. See `docs/releasing.md` for a release.
+
 ## On-device Mihon architecture
 
 The iOS Mihon path is:

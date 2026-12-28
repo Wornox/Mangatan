@@ -23,16 +23,11 @@ class MemorySyncStore implements SyncStore {
   void put(StoredRow row) => _rows[(row.entity, row.clientId)] = row.copy();
 
   @override
-  StoredRow? liveByNaturalKey(String entity, String naturalKey) {
-    for (final row in _rows.values) {
-      if (row.entity == entity &&
-          !row.deleted &&
-          row.naturalKey == naturalKey) {
-        return row.copy();
-      }
-    }
-    return null;
-  }
+  List<StoredRow> liveByNaturalKey(String entity, String naturalKey) => [
+    for (final row in _rows.values)
+      if (row.entity == entity && !row.deleted && row.naturalKey == naturalKey)
+        row.copy(),
+  ];
 
   @override
   List<StoredRow> liveChildren(String entity, int parent) => [

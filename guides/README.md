@@ -1,13 +1,16 @@
 # Guides
 
-How every part of the app works and how to set it up. Menu names are the
-English ones.
+How every part of the app works and how to set it up, as of Mangatan Sync 1.0.0.
+Menu names are the English ones.
 
 | Guide | What it covers |
 | --- | --- |
-| [Getting started](getting-started.md) | Installing a build, first run, adding repositories and extensions |
+| [Getting started](getting-started.md) | Installing and updating the app, first run, adding repositories and extensions |
+| [Recommended repositories](recommended-repositories.md) | Adding the known working repositories with one button, keeping the list current |
 | [Try a test build](try-a-test-build.md) | The Mangatan Builds apps for Windows and Android |
 | [The preview's library](preview-library.md) | What a preview keeps apart, getting your library into it |
+| [Searching many sources](searching-many-sources.md) | How the Search tab in Browse works, which results it shows, the saved Populars, choosing what is searched |
+| [Blocked sources and Cloudflare](blocked-sources.md) | What the app passes by itself, the list of blocked sources in a search |
 | [Library and title pages](library.md) | Library, categories, filters, chapter lists, tracking button, updates, history, migration |
 | [Manga reader](manga-reader.md) | Reading modes, gestures, page tools, panel navigation |
 | [Novel reader](novel-reader.md) | EPUB and web novels, layout, highlights, text to speech |

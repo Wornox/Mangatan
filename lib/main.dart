@@ -51,6 +51,7 @@ import 'package:mangayomi/l10n/generated/app_localizations.dart';
 import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/utils/legacy_material.dart';
 import 'package:mangayomi/services/library_updater.dart';
+import 'package:mangayomi/services/http/cloudflare_check.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/sync/chimahon_restore_sync_coordinator.dart';
 import 'package:mangayomi/services/sync/google_drive_app_diagnostic.dart';
@@ -491,17 +492,10 @@ class _MyAppState extends ConsumerState<MyApp>
             ),
       );
     }
-    _checkTrackerRefresh();
+    unawaited(_checkTrackerRefresh());
     _initDeepLinks();
     _setupMpvConfig();
     unawaited(ref.read(scanLocalLibraryProvider.future));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(const Duration(seconds: 2), () {
-        if (!mounted) return;
-        _checkTrackerRefresh();
-        unawaited(ref.read(scanLocalLibraryProvider.future));
-      });
-    });
 
     // Defer the scheduled library refresh while launch is still busy.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -540,9 +534,12 @@ class _MyAppState extends ConsumerState<MyApp>
       // The refresh rewrites sources and their preferences for tens of
       // seconds. Holding the sync lock makes a Chimahon download-only wait for
       // it, instead of failing because local data changed after its preview.
-      await ChimahonRestoreSyncCoordinator.shared.duringSync(
-        () => ref.read(refreshInstalledMihonFactorySourcesProvider.future),
-      );
+      await ChimahonRestoreSyncCoordinator.shared.duringSync(() async {
+        // A failed setup leaves no address. Otherwise every factory group
+        // would retry the same installation while holding the sync lock.
+        if (!mounted || !_mExtensionServer.hasBridgeAddress) return;
+        await ref.read(refreshInstalledMihonFactorySourcesProvider.future);
+      });
     } on Object catch (error) {
       AppLogger.log(
         'Mihon source refresh failed (${error.runtimeType}).',
@@ -717,7 +714,7 @@ class _MyAppState extends ConsumerState<MyApp>
           );
         }
         content = AppLayers(
-          app: content,
+          app: CloudflareCheckHost(child: content),
           covers: [
             if (locked) const AppLockScreen(key: ValueKey(AppLockScreen)),
             // Above the lock screen, because a measurement is not worth
@@ -1219,6 +1216,7 @@ class _MyAppState extends ConsumerState<MyApp>
 
   Future<void> _checkTrackerRefresh() async {
     final prefs = await trackRepository.getAllPreferencesWithSyncId();
+    if (!mounted) return;
     for (final pref in prefs) {
       final temp = track.Track(
         syncId: pref.syncId,

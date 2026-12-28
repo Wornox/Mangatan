@@ -20,7 +20,7 @@ MANGATAN_PERF=1 flutter test test/perf/global_search_benchmark_test.dart
 | Measurement | What it does |
 |---|---|
 | `source_list_all` / `source_list_pinned` | Loads the searched sources as the screen does when it opens |
-| `global_search_all_sources` | Searches all 30 sources through the real `searchProvider` and the screen's `FetchGate(3)` |
+| `global_search_all_sources` | Searches all 30 sources through the real `searchProvider` and the screen's `FetchGate` |
 | `cards_first_lookup` | 300 result cards (10 per row) each subscribe the library lookup `watchFavoritesByItemTypeAndName` and get a first result |
 | `cards_resubscribe_all` | The previous cost of one rebuild of the result list: every card drops its watch and subscribes again |
 | `cards_after_library_write` | One library write while 300 card watches are open |
@@ -117,3 +117,18 @@ keep the result order. Not worth the risk.
   Health-check round trips per source were left alone because changing them
   changes when requests are made. Library search costs under 1 ms.
 - On merge, `flutter analyze` and the full `flutter test` suite passed.
+
+## All sources at once
+
+The screen used to search 3 sources at a time, so three slow or blocked ones
+stopped the whole search. `FetchGate` now starts every source together. Only
+the languages of one extension take turns (the extension server runs one call
+per extension) and novel plugins use their 4 workers.
+
+With 100 fake sources answering in 120 ms, `global_search_all_sources` takes
+0.73 s (longest main-isolate stall 18 ms). Three at a time took 3.85 s for 30
+sources, which is about 13 s for 100.
+
+`extension_page.dart` prepares the requests one per event-loop turn, because
+the first request to an extension encodes its whole APK. Only the first rows
+have animated placeholders.

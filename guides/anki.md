@@ -26,7 +26,8 @@ Look up a word and press the add button in the popup.
 - **Default tags**, **Sync after adding a note**.
 - **Screenshot:** full image, cropped manga image, none, or an animated scene
   from video (desktop only). Video cards can include the sentence audio (MP3
-  or Opus).
+  or Opus), taken from the audio track you are listening to. If the audio
+  cannot be recorded, the screenshot is kept.
 - **Word audio:** fills `{word-audio}`. Sources are tried from top to bottom;
   add, edit or reorder them.
 - **Duplicates:** check them or allow them, over the whole collection, the

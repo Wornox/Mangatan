@@ -307,6 +307,7 @@ void _validateMihonBridgeResponse(http.Response response, Uri uri) {
       '${response.statusCode} at $uri).${serverError == null ? ' Check the '
                 'APKBridge log and update both APKBridge and the Mihon extension.' : ' $serverError'}',
       statusCode: response.statusCode,
+      siteStatus: _siteStatus(response.body),
     );
   }
 }
@@ -323,6 +324,17 @@ String _lowerCaseStart(String body, int length) {
       return trimmed.toLowerCase();
     }
     end = end * 2 < body.length ? end * 2 : body.length;
+  }
+}
+
+int? _siteStatus(String responseBody) {
+  try {
+    final decoded = jsonDecode(responseBody);
+    if (decoded is! Map || decoded['error'] == null) return null;
+    final code = decoded['code'];
+    return code is int ? code : null;
+  } on FormatException {
+    return null;
   }
 }
 
@@ -363,10 +375,18 @@ Map<String, String> _bridgeRequestHeaders(Map<String, String>? headers) {
 }
 
 class MihonBridgeResponseException implements Exception {
-  const MihonBridgeResponseException(this.message, {this.statusCode});
+  const MihonBridgeResponseException(
+    this.message, {
+    this.statusCode,
+    this.siteStatus,
+  });
 
   final String message;
   final int? statusCode;
+
+  /// The status the source's site answered with, when the bridge passed one
+  /// on. [statusCode] alone may be the bridge refusing the request itself.
+  final int? siteStatus;
 
   @override
   String toString() => message;

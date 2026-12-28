@@ -772,6 +772,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get share_logs_failed => 'लॉग शेयर नहीं हो सके। फिर से कोशिश करें।';
 
   @override
+  String logs_saved(String path) {
+    return 'Logs saved to $path';
+  }
+
+  @override
   String get failed => 'विफल!';
 
   @override
@@ -974,6 +979,25 @@ class AppLocalizationsHi extends AppLocalizations {
   String get current_episode => 'Current episode';
 
   @override
+  String get jump => 'Jump';
+
+  @override
+  String get jump_to_chapter => 'Jump to chapter';
+
+  @override
+  String get jump_to_episode => 'Jump to episode';
+
+  @override
+  String no_chapter_with_number(String number) {
+    return 'There is no chapter $number';
+  }
+
+  @override
+  String no_episode_with_number(String number) {
+    return 'There is no episode $number';
+  }
+
+  @override
   String get current_hidden => 'Hidden by your filters';
 
   @override
@@ -988,6 +1012,13 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get popular => 'लोकप्रिय';
+
+  @override
+  String get populars => 'Populars';
+
+  @override
+  String get popular_not_refreshed =>
+      'Could not refresh, showing the saved list';
 
   @override
   String get open_in_browser => 'ब्राउज़र में खोलें';
@@ -1040,6 +1071,17 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get no_result => 'कोई परिणाम नहीं';
+
+  @override
+  String no_good_match(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'No good match. Tap to see $count other titles',
+      one: 'No good match. Tap to see 1 other title',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get send => 'भेजें';
@@ -1765,6 +1807,16 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String library_update_finished(int checked, int total, int failed) {
+    return 'Library update finished: $checked of $total checked, $failed failed';
+  }
+
+  @override
+  String library_update_stopped(int checked, int total, int failed) {
+    return 'Library update stopped: $checked of $total checked, $failed failed';
+  }
+
+  @override
   String get next_chapter => 'अगला अध्याय';
 
   @override
@@ -2119,6 +2171,23 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get repo_already_exists => 'रिपॉजिटरी पहले से मौजूद है!';
+
+  @override
+  String get add_recommended_repos => 'Add recommended';
+
+  @override
+  String recommended_repos_added(String names) {
+    return 'Added: $names';
+  }
+
+  @override
+  String recommended_repos_failed(String names) {
+    return 'Could not be read, try again later: $names';
+  }
+
+  @override
+  String get recommended_repos_none_new =>
+      'All recommended repositories are already added.';
 
   @override
   String get add_repo => 'रिपोजिटरी जोड़ें?';
@@ -3195,6 +3264,60 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get startup_failed => 'Mangayomi प्रारंभ नहीं हो सका';
+
+  @override
+  String sources_blocked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sources blocked the request',
+      one: '1 source blocked the request',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get blocked_checking => 'Checking the page in the background';
+
+  @override
+  String get blocked_needs_person =>
+      'Cloudflare wants a person to check. Tap to open the page';
+
+  @override
+  String get blocked_refused =>
+      'The site itself blocks this connection. Another network may work';
+
+  @override
+  String get blocked_unreachable =>
+      'The site\'s page did not open in time. Tap to try it yourself';
+
+  @override
+  String get blocked_page_missing =>
+      'The site has no page at this address (404). The source may be out of date';
+
+  @override
+  String get blocked_after_check =>
+      'The page opens in a browser, but the site still blocks the app';
+
+  @override
+  String get source_unreachable =>
+      'The site could not be reached. It may be offline, or blocked on this network';
+
+  @override
+  String source_extension_error(String message) {
+    return 'The extension may need an update: $message';
+  }
+
+  @override
+  String sources_failed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sources failed',
+      one: '1 source failed',
+    );
+    return '$_temp0';
+  }
 
   @override
   String sources_with_no_results(int count) {

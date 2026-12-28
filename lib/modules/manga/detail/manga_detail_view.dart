@@ -16,6 +16,7 @@ import 'package:mangayomi/modules/manga/detail/widgets/detail_header_action.dart
 import 'package:mangayomi/modules/widgets/cover_hero.dart';
 import 'package:mangayomi/services/perf/perf_metrics.dart';
 import 'package:mangayomi/modules/manga/detail/tv/tv_anime_detail_view.dart';
+import 'package:mangayomi/utils/chapter_jump.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/anime_season_list.dart';
 
@@ -399,6 +400,35 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
       itemType: manga.itemType,
       onPressed: () => _showChapter(current, visible),
     );
+  }
+
+  /// Asks for a number and scrolls to its chapter, or nothing while there is
+  /// no list to scroll.
+  Widget _jumpButton(List<Chapter> visible) {
+    if (widget.manga!.hasSeasons || visible.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return JumpToChapterButton(onPressed: _jumpToChapter);
+  }
+
+  Future<void> _jumpToChapter() async {
+    final manga = widget.manga!;
+    final target = await askForChapterNumber(
+      context,
+      itemType: manga.itemType,
+      find: (number) => findChapterByNumber(
+        mangaTitle: manga.name ?? '',
+        chapters: _chapterRows,
+        number: number,
+        current: currentChapterFor(
+          manga,
+          incognito: ref.read(incognitoModeStateProvider),
+        ),
+        visibleIds: {for (final c in _visibleChapters) c.id},
+      ),
+    );
+    if (target == null || !mounted) return;
+    _showChapter(target, _visibleChapters);
   }
 
   void _showChapter(Chapter current, List<Chapter> visible) {
@@ -1074,6 +1104,9 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                                                               ),
                                                             ),
                                                             _currentChapterButton(
+                                                              chapters,
+                                                            ),
+                                                            _jumpButton(
                                                               chapters,
                                                             ),
                                                           ],
@@ -1926,6 +1959,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                                       ),
                                     ),
                                     _currentChapterButton(_visibleChapters),
+                                    _jumpButton(_visibleChapters),
                                   ],
                                 ),
                               ),
@@ -2145,19 +2179,19 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
   }
 
   Widget _action() {
-    return StreamBuilder(
-      stream: trackRepository.watchAllWithSyncId(),
-      builder: (context, snapshot) {
-        final entries = snapshot.data ?? const <TrackPreference>[];
-        if (entries.isEmpty) return const SizedBox.shrink();
-        return Expanded(
-          child: StreamBuilder(
+    return Expanded(
+      child: StreamBuilder(
+        stream: trackRepository.watchAllWithSyncId(),
+        builder: (context, snapshot) {
+          final entries = snapshot.data ?? const <TrackPreference>[];
+          return StreamBuilder(
             stream: trackRepository.watchByMangaId(widget.manga!.id!),
             builder: (context, snapshot) {
               final count = snapshot.data?.length ?? 0;
               final l10n = context.l10n;
               return DetailHeaderAction(
                 active: count > 0,
+                dimmed: entries.isEmpty && count == 0,
                 icon: count > 0 ? Symbols.done_rounded : Symbols.sync_rounded,
                 label: count == 0
                     ? l10n.tracking
@@ -2167,9 +2201,9 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                 onPressed: () => _trackingDraggableMenu(entries),
               );
             },
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -2515,6 +2549,10 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
   }
 
   void _trackingDraggableMenu(List<TrackPreference>? entries) {
+    if (entries == null || entries.isEmpty) {
+      context.push('/track');
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -2536,7 +2574,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
               padding: const EdgeInsets.all(8.0),
               child: SuperListView.separated(
                 padding: const EdgeInsets.all(0),
-                itemCount: entries!.length,
+                itemCount: entries.length,
                 primary: false,
                 shrinkWrap: true,
                 itemBuilder: (context, index) {

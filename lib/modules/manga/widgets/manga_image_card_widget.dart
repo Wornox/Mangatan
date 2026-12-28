@@ -409,10 +409,11 @@ Future<void> pushToMangaReaderDetail({
   if (!addToFavourite) {
     if (context.mounted) {
       if (useMaterialRoute) {
-        await Navigator.push(
+        // Over the navigation bar, as the other branch opens it.
+        await Navigator.of(
           context,
-          createRoute(page: MangaReaderDetail(mangaId: mangaId)),
-        );
+          rootNavigator: true,
+        ).push(createRoute(page: MangaReaderDetail(mangaId: mangaId)));
       } else {
         await context.push('/manga-reader/detail', extra: mangaId);
       }

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:mangayomi/services/crash_report.dart';
 import 'package:mangayomi/services/crash_report_issue.dart';
 import 'package:mangayomi/utils/device_description.dart';
@@ -20,6 +21,19 @@ Future<File> createAppLogExport() async {
   final cache = await getApplicationCacheDirectory();
   final file = File(path.join(cache.path, 'Mangatan-logs.txt'));
   return file.writeAsString(text, flush: true);
+}
+
+/// Asks where to save [export] and returns the path, or null when cancelled.
+///
+/// For Windows, whose share window fails to open with a file from this app.
+Future<String?> saveAppLogExport(File export, {String? dialogTitle}) async {
+  final saved = await FilePicker.saveFile(
+    fileName: path.basename(export.path),
+    bytes: await export.readAsBytes(),
+    mimeType: 'text/plain',
+    dialogTitle: dialogTitle,
+  );
+  return saved?.toFilePath();
 }
 
 String buildAppLogText({

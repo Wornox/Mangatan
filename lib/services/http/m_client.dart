@@ -17,11 +17,13 @@ import 'package:mangayomi/models/settings.dart';
 import 'package:http/io_client.dart';
 import 'package:mangayomi/services/http/rhttp/src/model/settings.dart';
 import 'package:mangayomi/utils/log/log.dart';
+import 'package:mangayomi/utils/log/logger.dart';
 import 'package:mangayomi/services/http/rhttp/rhttp.dart' as rhttp;
 import 'package:mangayomi/services/http/doh/doh_resolver.dart';
 import 'package:mangayomi/services/http/doh/doh_providers.dart';
 import 'package:mangayomi/services/http/doh/doh_custom_store.dart';
 import 'package:mangayomi/services/http/cf_proxy_store.dart';
+import 'package:mangayomi/services/http/cloudflare_check.dart';
 import 'package:mangayomi/services/http/missing_page_scope.dart';
 import 'package:mangayomi/services/remote_webview/remote_webview_host.dart';
 import 'package:mangayomi/services/perf/perf_http_client.dart';
@@ -148,7 +150,7 @@ class MClient {
   // "www.example.com") never got attached to requests against the bare
   // domain "example.com" a source actually scrapes, leaving Cloudflare
   // looking "unresolved" even right after a successful manual bypass.
-  static bool _hostsMatch(String a, String b) {
+  static bool hostsMatch(String a, String b) {
     return a.isNotEmpty &&
         b.isNotEmpty &&
         (a == b || a.endsWith('.$b') || b.endsWith('.$a'));
@@ -165,11 +167,61 @@ class MClient {
         !{'http', 'https'}.contains(current.scheme) ||
         (initial.scheme == 'https' && current.scheme != 'https') ||
         current.userInfo.isNotEmpty ||
-        !_hostsMatch(initial.host, current.host)) {
+        !hostsMatch(initial.host, current.host)) {
       return null;
     }
     return current;
   }
+
+  /// Hosts that let the web view in since the app started.
+  static final Set<String> _openToBrowser = {};
+
+  /// Notes that [url]'s site let the web view in. Not every such site sets a
+  /// cookie: some challenge the app and never the browser. Requests there
+  /// carry the browser's user agent from then on, as they do with its cookies.
+  static void noteOpenToBrowser(String url) {
+    final host = Uri.tryParse(url)?.host ?? '';
+    if (host.isNotEmpty) _openToBrowser.add(host);
+  }
+
+  static bool isOpenToBrowser(String host) =>
+      _openToBrowser.any((open) => hostsMatch(host, open));
+
+  /// Hosts whose site moved, to the host it sent the web view to.
+  static final Map<String, String> _movedHosts = {};
+
+  /// The page [asked] ended on when its site only moved to another host:
+  /// [shown] is the same page there. Null when it is another page, such as a
+  /// login or an advertisement.
+  static Uri? movedPage(String asked, String? shown) {
+    final from = Uri.tryParse(asked);
+    final to = Uri.tryParse(shown ?? '');
+    if (from == null ||
+        to == null ||
+        from.host.isEmpty ||
+        to.host.isEmpty ||
+        from.host == to.host ||
+        to.scheme != 'https' ||
+        to.hasPort ||
+        to.userInfo.isNotEmpty) {
+      return null;
+    }
+    String page(Uri uri) => [
+      ...uri.pathSegments.where((segment) => segment.isNotEmpty),
+      Uri.decodeQueryComponent(uri.query),
+    ].join('/');
+    return page(from) == page(to) ? to : null;
+  }
+
+  /// Sends later requests for [from] straight to [to]. A redirect loses the
+  /// cookies on the way, so a check passed at the new host did not count.
+  static void noteMoved(String from, String to) {
+    _movedHosts
+      ..remove(to)
+      ..[from] = to;
+  }
+
+  static String currentHost(String host) => _movedHosts[host] ?? host;
 
   static Map<String, String> getCookiesPref(
     String url, {
@@ -184,7 +236,7 @@ class MClient {
           element.host != null &&
           element.cookie != null &&
           element.cookie!.isNotEmpty &&
-          _hostsMatch(host, element.host!),
+          hostsMatch(host, element.host!),
     );
     if (matching.isEmpty) return {};
     final cookieMap = <String, String>{};
@@ -234,14 +286,15 @@ class MClient {
     if (cookies.isNotEmpty) {
       final host = Uri.parse(url).host;
       final newCookie = cookies.join("; ");
-      final existingCookies = settingsRepository.current.cookiesList ?? [];
-      final filteredCookies = removeCookiesForHost(existingCookies, host);
-      filteredCookies.add(
-        MCookie()
-          ..host = host
-          ..cookie = newCookie,
+      // Read inside the update: two checks can finish at the same moment.
+      await settingsRepository.update(
+        (s) => s.cookiesList = [
+          ...removeCookiesForHost(s.cookiesList ?? [], host),
+          MCookie()
+            ..host = host
+            ..cookie = newCookie,
+        ],
       );
-      await settingsRepository.update((s) => s.cookiesList = filteredCookies);
     }
     ua = normalizeUserAgent(ua);
     if (ua.isNotEmpty) {
@@ -254,7 +307,7 @@ class MClient {
     String host,
   ) {
     return allCookies
-        .where((cookie) => !_hostsMatch(host, cookie.host!))
+        .where((cookie) => !hostsMatch(host, cookie.host!))
         .toList();
   }
 
@@ -274,6 +327,7 @@ class MCookieManager extends InterceptorContract {
 
   @override
   Future<BaseRequest> interceptRequest({required BaseRequest request}) async {
+    request = followMove(request);
     // Two fields, not the whole settings row: it holds lists that grow with
     // the library, and this runs for every request.
     final cookie = MClient.getCookiesPref(
@@ -288,7 +342,8 @@ class MCookieManager extends InterceptorContract {
       userAgent:
           settingsRepository.fieldOrNull((s) => s.userAgentProperty()) ??
           defaultUserAgent,
-      useDefaultUserAgent: useDefaultUserAgent,
+      useDefaultUserAgent:
+          useDefaultUserAgent || MClient.isOpenToBrowser(request.url.host),
     );
     try {
       if (reqcopyWith != null) {
@@ -317,6 +372,25 @@ class MCookieManager extends InterceptorContract {
   }
 }
 
+/// [request] at the host its site moved to, if it did. One that carries
+/// credentials of its own stays: they were meant for the old host.
+@visibleForTesting
+BaseRequest followMove(BaseRequest request) {
+  final host = MClient.currentHost(request.url.host);
+  if (host == request.url.host) return request;
+  const own = {
+    HttpHeaders.authorizationHeader,
+    HttpHeaders.cookieHeader,
+    HttpHeaders.hostHeader,
+  };
+  if (request.headers.keys.any((key) => own.contains(key.toLowerCase()))) {
+    return request;
+  }
+  return request.copyWith(
+    url: request.url.replace(scheme: 'https', host: host),
+  );
+}
+
 /// Linux WebViews can persist `navigator.userAgent` as a JSON string, including
 /// the outer quotes. Normalize both newly captured and already saved values so
 /// they cannot keep producing rejected requests after an app update.
@@ -333,7 +407,8 @@ String normalizeUserAgent(String userAgent) {
 }
 
 /// Applies the configured browser identity as a fallback. Extensions that need
-/// a source-specific user agent keep their explicit header.
+/// a source-specific user agent keep their explicit header, unless a Cloudflare
+/// clearance goes with it (see [applyStoredRequestHeaders]).
 @visibleForTesting
 void applyDefaultUserAgent(BaseRequest request, String? userAgent) {
   if (hasUserAgentHeader(request.headers) || userAgent == null) return;
@@ -358,6 +433,16 @@ void applyStoredRequestHeaders(
   if (cookieHeaders.isNotEmpty &&
       request.headers[HttpHeaders.cookieHeader] == null) {
     request.headers.addAll(cookieHeaders);
+    // Cloudflare accepts a clearance only together with the user agent it was
+    // given to, so a source's own one would make the passed check worthless.
+    if ((cookieHeaders[HttpHeaders.cookieHeader] ?? '').contains(
+          'cf_clearance=',
+        ) &&
+        normalizeUserAgent(userAgent ?? '').isNotEmpty) {
+      request.headers.removeWhere(
+        (key, _) => key.toLowerCase() == HttpHeaders.userAgentHeader,
+      );
+    }
   }
   if (cookieHeaders.isNotEmpty || useDefaultUserAgent) {
     applyDefaultUserAgent(request, userAgent);
@@ -424,7 +509,20 @@ class LoggerInterceptor extends InterceptorContract {
         print(content);
         Logger.add(LoggerLevel.info, content);
       }
-      if (cloudflare) {
+      final url = response.request?.url.toString() ?? '';
+      // A search lists a plain refusal as well. Elsewhere that stays what it
+      // was, the source's own error.
+      final listed =
+          (cloudflare || response.statusCode == HttpStatus.forbidden) &&
+          ChallengeDeferral.note(url, response.statusCode);
+      if (listed) _logBlock(response);
+      // 404 is left out: some sites answer a search without results with it.
+      if (!cloudflare &&
+          (response.statusCode == HttpStatus.tooManyRequests ||
+              response.statusCode >= 500)) {
+        ChallengeDeferral.noteError(url, response.statusCode);
+      }
+      if (cloudflare && !listed) {
         final scope = Zone.current[_cloudflareAlertScopeKey];
         if (scope is CloudflareAlertScope) {
           scope._record(response);
@@ -436,6 +534,31 @@ class LoggerInterceptor extends InterceptorContract {
 
     return response;
   }
+}
+
+/// Whether a blocked request looked like the browser that passed the check.
+/// Only yes or no: the values themselves must not reach a shared log.
+void _logBlock(BaseResponse response) {
+  final headers = {
+    for (final MapEntry(:key, :value)
+        in response.request?.headers.entries ??
+            const <MapEntry<String, String>>[])
+      key.toLowerCase(): value,
+  };
+  final cleared =
+      headers[HttpHeaders.cookieHeader]?.contains('cf_clearance=') ?? false;
+  final browser = normalizeUserAgent(
+    settingsRepository.fieldOrNull((s) => s.userAgentProperty()) ?? '',
+  );
+  AppLogger.log(
+    'Blocked by ${response.request?.url.host} (HTTP ${response.statusCode}), '
+    'challenge: ${isCloudflare(response)}, clearance sent: $cleared, '
+    'user agent: ${switch (headers[HttpHeaders.userAgentHeader]) {
+      null => 'none',
+      final sent when sent == browser => 'the browser\'s',
+      _ => 'the source\'s own',
+    }}',
+  );
 }
 
 final _cloudflareAlertScopeKey = Object();
@@ -528,6 +651,8 @@ class ResolveCloudFlareChallenge extends RetryPolicy {
     if (!showCloudFlareError) return false;
     if (!isCloudflare(response)) return false;
     final url = response.request!.url.toString();
+    // The search that asked lists the block and checks it by itself.
+    if (ChallengeDeferral.note(url, response.statusCode)) return false;
 
     // Prefer an external Cloudflare-bypass proxy (FlareSolverr / Byparr) when
     // one is configured. It also works on Linux, where the in-app webview
@@ -679,9 +804,6 @@ Future<void> stopwebviewServer() async {
 }
 
 Future<void> _handleResolveCf(HttpRequest request) async {
-  int time = 0;
-  bool timeOut = false;
-  bool solved = false;
   try {
     final body = await utf8.decoder.bind(request).join();
     final data = jsonDecode(body) as Map<String, dynamic>;
@@ -695,75 +817,10 @@ Future<void> _handleResolveCf(HttpRequest request) async {
       return;
     }
 
-    final webUri = flutter_inappwebview.WebUri(url);
-
-    // Whether the challenge actually passed is determined by Cloudflare's
-    // own cf_clearance cookie, which it only sets once the challenge is
-    // solved. The previous check (a string search for '#challenge-success-
-    // text' in document.head.innerHTML) is unreliable: Cloudflare's
-    // challenge template references that id in a <style> block in <head>
-    // from the very first load, pass or fail, so the search was true
-    // immediately and the resolver silently ran out the clock without ever
-    // saving cookies.
-    Future<bool> hasClearanceCookie(
-      flutter_inappwebview.InAppWebViewController? controller,
-    ) async {
-      try {
-        final cookies = await flutter_inappwebview.CookieManager.instance(
-          webViewEnvironment: webViewEnvironment,
-        ).getCookies(url: webUri, webViewController: controller);
-        return cookies.any((c) => c.name == 'cf_clearance');
-      } catch (_) {
-        return false;
-      }
-    }
-
-    flutter_inappwebview.HeadlessInAppWebView? headlessWebView;
-    headlessWebView = flutter_inappwebview.HeadlessInAppWebView(
-      webViewEnvironment: webViewEnvironment,
-      initialUrlRequest: flutter_inappwebview.URLRequest(url: webUri),
-      onLoadStop: (controller, url) async {
-        solved = await hasClearanceCookie(controller);
-
-        await Future.doWhile(() async {
-          if (!timeOut && !solved) {
-            solved = await hasClearanceCookie(controller);
-          }
-          if (!solved) {
-            await Future.delayed(const Duration(milliseconds: 300));
-          }
-          return !solved && !timeOut;
-        });
-
-        if (solved) {
-          final ua =
-              await controller.evaluateJavascript(
-                source: "navigator.userAgent",
-              ) ??
-              "";
-          await MClient.setCookie(url.toString(), ua, controller);
-        }
-      },
-    );
-
-    headlessWebView.run();
-
-    await Future.doWhile(() async {
-      timeOut = time == 15;
-      if (solved || timeOut) {
-        return false;
-      }
-      await Future.delayed(const Duration(seconds: 1));
-      time++;
-      return true;
-    });
-    try {
-      headlessWebView.dispose();
-    } catch (_) {}
-
+    final outcome = await CloudflareChecks.instance.check(url);
     request.response
       ..headers.contentType = ContentType.json
-      ..write(jsonEncode({'result': solved}))
+      ..write(jsonEncode({'result': outcome.keepsCookies}))
       ..close();
   } catch (e) {
     request.response

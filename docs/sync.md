@@ -107,7 +107,7 @@ In the order they depend on each other:
 | Entity | Belongs to | Natural key |
 | --- | --- | --- |
 | `categories` | | |
-| `manga` (titles of every kind) | | `itemType`, `source`, `link` |
+| `manga` (titles of every kind) | | `itemType`, `source`, `link`, and `sourceId` when both have one |
 | `chapters` | a manga | the manga, `url` |
 | `tracks` | a manga | |
 | `histories` | a manga and a chapter | |
@@ -203,6 +203,9 @@ first with `fitSyncRow`:
   host keeps the stored one, remembers the new id as an alias, and answers
   with the remap for the device to adopt. Chapters merge the same way within
   their manga. Rows that point to an alias are rewritten to the canonical id.
+  The same link from another source, or another language of one source, is a
+  different title. Rows an earlier version joined get ids of their own again
+  before the next sync (`lib/services/sync/joined_titles.dart`).
 - **Children need a live parent.** A chapter, track, history or update whose
   manga is unknown or deleted is dropped, and a history needs its chapter.
 - **Deletions are tombstones.** A deleted row stays as a tombstone, so devices

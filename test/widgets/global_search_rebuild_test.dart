@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
@@ -14,6 +15,8 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/browse/global_search/global_search_screen.dart';
 import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_provider.dart';
+import 'package:mangayomi/services/get_popular.dart';
+import 'package:mangayomi/services/popular_snapshots.dart';
 import 'package:mangayomi/services/search.dart';
 import 'package:mangayomi/utils/headers.dart';
 
@@ -34,6 +37,10 @@ void main() {
       libraries: {Abi.current(): await isarTestLibraryPath()},
     );
     directory = Directory.systemTemp.createTempSync('global_search_rebuild');
+  });
+  tearDownAll(() => directory.deleteSync(recursive: true));
+
+  setUp(() async {
     isar = await Isar.open(
       [SourceSchema, MangaSchema, ChapterSchema],
       directory: directory.path,
@@ -53,25 +60,23 @@ void main() {
     );
   });
 
-  tearDownAll(() async {
-    await isar.close(deleteFromDisk: true);
-    directory.deleteSync(recursive: true);
-  });
-
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpScreen(WidgetTester tester, {List<String>? requests}) async {
     await tester.binding.setSurfaceSize(const Size(1200, 4000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    // Let the cards' library queries finish on real time, then unmount so
-    // their watches are cancelled. Otherwise closing the database waits on
-    // them forever.
     addTearDown(() async {
-      for (var i = 0; i < 5; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
       await tester.pumpWidget(const SizedBox());
+      // Native query completions queue microtasks on this test's fake clock.
+      // Drain them until Isar has finished every transaction, before the
+      // binding discards that clock.
+      final drain = Timer.periodic(
+        const Duration(milliseconds: 1),
+        (_) => tester.binding.asyncBarrier(),
+      );
+      try {
+        expect(await isar.close(deleteFromDisk: true), isTrue);
+      } finally {
+        drain.cancel();
+      }
     });
     await tester.pumpWidget(
       ProviderScope(
@@ -79,8 +84,21 @@ void main() {
           showNSFWStateProvider.overrideWithValue(true),
           onlyIncludePinnedSourceStateProvider.overrideWithValue(false),
           headersProvider.overrideWith((ref, args) => const {}),
+          popularSnapshotsProvider.overrideWithValue(
+            PopularSnapshots(directory: () async => directory),
+          ),
+          getPopularProvider.overrideWith((ref, args) async {
+            requests?.add('popular');
+            return MPages(list: []);
+          }),
           searchProvider.overrideWith((ref, args) async {
+            requests?.add(args.query);
             final name = args.source.name!;
+            if (args.query != 'result') {
+              return MPages(
+                list: [MManga(name: '${args.query} $name', link: '/match')],
+              );
+            }
             // Sources answer one after another, so the group fills in over
             // several frames while results are on screen.
             await Future<void>.delayed(
@@ -101,7 +119,7 @@ void main() {
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: GlobalSearchScreen(search: 'query', itemType: ItemType.manga),
+          home: GlobalSearchScreen(search: 'result', itemType: ItemType.manga),
         ),
       ),
     );
@@ -114,7 +132,44 @@ void main() {
       builder.stream,
   ];
 
-  testWidgets('results, the no-results group and its order', (tester) async {
+  testWidgets('changing the query clears old failures and skips Popular', (
+    tester,
+  ) async {
+    final requests = <String>[];
+    await pumpScreen(tester, requests: requests);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(find.text('2 sources failed'), findsOneWidget);
+    expect(find.text('1 source with no results'), findsOneWidget);
+    expect(requests, List.filled(names.length, 'result'));
+
+    Future<void> submit(String text) async {
+      await tester.enterText(find.byType(TextFormField), text);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    for (final query in ['second', 'third']) {
+      requests.clear();
+      await submit(query);
+      expect(requests, List.filled(names.length, query));
+      expect(find.byType(ExpansionTile), findsNothing);
+      expect(find.byType(MangaGlobalImageCard), findsNWidgets(names.length));
+    }
+    requests.clear();
+    final field = tester.element(find.byType(TextFormField));
+    await tester.tap(
+      find.byTooltip(MaterialLocalizations.of(field).clearButtonTooltip),
+    );
+    await tester.pumpAndSettle();
+    expect(requests, List.filled(names.length, 'popular'));
+    expect(find.text('5 sources with no results'), findsOneWidget);
+  });
+
+  testWidgets('results, the failed and no-results groups and their order', (
+    tester,
+  ) async {
     await pumpScreen(tester);
     // A frame per 10 ms, so each source finishes in a frame of its own. In
     // one long pump they all finish together and are reported in rebuild
@@ -132,11 +187,13 @@ void main() {
       }
     }
     expect(find.byType(MangaGlobalImageCard), findsNWidgets(6));
-    expect(find.text('3 sources with no results'), findsOneWidget);
+    expect(find.text('2 sources failed'), findsOneWidget);
+    expect(find.text('1 source with no results'), findsOneWidget);
     // Collapsed: the failed sources are not listed yet.
     expect(find.text('Broken B'), findsNothing);
 
-    await tester.tap(find.text('3 sources with no results'));
+    await tester.tap(find.text('2 sources failed'));
+    await tester.tap(find.text('1 source with no results'));
     await tester.pumpAndSettle();
     final listed = [
       for (final tile in tester.widgetList<ListTile>(
@@ -148,11 +205,12 @@ void main() {
         if (tile.subtitle != null)
           ((tile.title as Text).data, (tile.subtitle as Text).data),
     ];
-    // In the order the sources finished, with the error on one line.
+    // The failed ones first, each group in the order the sources finished and
+    // with the line breaks taken out of the error.
     expect(listed, [
-      ('Broken B', 'Failed! Exception: Broken B failed: HTTP 500'),
+      ('Broken B', 'Exception: Broken B failed: HTTP 500'),
+      ('Broken E', 'Exception: Broken E failed: HTTP 500'),
       ('Empty D', 'No result'),
-      ('Broken E', 'Failed! Exception: Broken E failed: HTTP 500'),
     ]);
   });
 

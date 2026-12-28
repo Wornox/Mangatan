@@ -108,6 +108,24 @@ void main() {
     expect(saved(1), isTrue);
   });
 
+  test('an error document is not saved as a page', () async {
+    final result = await run(
+      1,
+      MockClient((_) async => http.Response('<html>Blocked</html>', 200)),
+    );
+    expect(result, isA<PagesFailedException>());
+    expect(dir.listSync(), isEmpty);
+  });
+
+  test('a novel chapter may be an HTML document', () async {
+    await downloadPage(
+      page(1),
+      MockClient((_) async => http.Response('<html>Chapter</html>', 200)),
+      itemType: ItemType.novel,
+    );
+    expect(dir.listSync(), hasLength(1));
+  });
+
   test('asks for an image and keeps the headers of the page', () async {
     late Map<String, String> sent;
     await downloadPage(

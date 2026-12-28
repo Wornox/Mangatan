@@ -13,6 +13,7 @@ import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/modules/browse/extension/extension_screen.dart';
+import 'package:mangayomi/modules/browse/global_search/global_search_screen.dart';
 import 'package:mangayomi/modules/browse/sources/sources_screen.dart';
 import 'package:mangayomi/modules/widgets/entry_badge_chip.dart';
 import 'package:mangayomi/modules/widgets/tv_row_button.dart';
@@ -33,7 +34,8 @@ class BrowseScreen extends ConsumerStatefulWidget {
   ConsumerState<BrowseScreen> createState() => _BrowseScreenState();
 }
 
-enum BrowseTabKind { sources, extensions }
+/// The pages of each media, in the order of their tabs.
+enum BrowseTabKind { search, sources, extensions }
 
 class BrowseTab {
   final ItemType type;
@@ -61,11 +63,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
   late TabController _tabBarController;
   late List<BrowseTab> _tabList;
 
-  /// Sources or Extensions, off TV: the media is picked by the segmented
-  /// control above it, so this bar only ever has two tabs. Kept in step with
+  /// Search, Sources or Extensions, off TV: the media is picked by the
+  /// segmented control above it, so this bar only ever has three tabs. Kept in step with
   /// [_tabBarController], which stays the one truth for every layout.
   late final TabController _kindController = TabController(
-    length: 2,
+    length: BrowseTabKind.values.length,
     initialIndex: _tabList.isEmpty
         ? 0
         : _tabList[_tabBarController.index].kind.index,
@@ -76,19 +78,18 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
   // layout so only anime shows, and respect media types hidden in Settings.
   // Recomputed live so toggling "Anime only" or hiding a media type updates
   // the tabs without a restart. Defaults to isTv, user-overridable. See #729.
+  // On TV the search stays behind its button: its field opens the keyboard,
+  // and the tab strip there lists every media's pages in one row.
   List<BrowseTab> _computeTabList(bool animeOnly, List<String> hideItems) => [
-    if (!animeOnly && !hideItems.contains("/MangaLibrary"))
-      const BrowseTab(ItemType.manga, BrowseTabKind.sources),
-    if (!hideItems.contains("/AnimeLibrary"))
-      const BrowseTab(ItemType.anime, BrowseTabKind.sources),
-    if (!animeOnly && !hideItems.contains("/NovelLibrary"))
-      const BrowseTab(ItemType.novel, BrowseTabKind.sources),
-    if (!animeOnly && !hideItems.contains("/MangaLibrary"))
-      const BrowseTab(ItemType.manga, BrowseTabKind.extensions),
-    if (!hideItems.contains("/AnimeLibrary"))
-      const BrowseTab(ItemType.anime, BrowseTabKind.extensions),
-    if (!animeOnly && !hideItems.contains("/NovelLibrary"))
-      const BrowseTab(ItemType.novel, BrowseTabKind.extensions),
+    for (final kind in BrowseTabKind.values)
+      if (kind != BrowseTabKind.search || !isTv) ...[
+        if (!animeOnly && !hideItems.contains("/MangaLibrary"))
+          BrowseTab(ItemType.manga, kind),
+        if (!hideItems.contains("/AnimeLibrary"))
+          BrowseTab(ItemType.anime, kind),
+        if (!animeOnly && !hideItems.contains("/NovelLibrary"))
+          BrowseTab(ItemType.novel, kind),
+      ],
   ];
 
   @override
@@ -106,7 +107,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
     _tabBarController.addListener(_onTabChanged);
   }
 
-  /// Each media's Sources and Extensions pages, side by side, off TV. One
+  /// Each media's Search, Sources and Extensions pages, side by side, off TV. One
   /// controller per media, so a media can be put on the right page while it
   /// is not on show: the one tab controller they used to share only moved a
   /// hidden pair when its animation value changed, and a swipe between the
@@ -119,7 +120,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
     () => PageController(initialPage: _kindController.index),
   );
 
-  /// A swipe between Sources and Extensions of the media on show.
+  /// A swipe between the pages of the media on show.
   void _onPageSwiped(ItemType type, int page) {
     // A hidden media's pages being put in place report it too.
     if (_tabList.isEmpty || type != _tabList[_tabBarController.index].type) {
@@ -239,13 +240,12 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
     }
   }
 
-  /// The top-bar action icons, which differ per tab (see #729): Sources =
-  /// global-search + filter; Extensions = add + search + language filter.
-  List<Widget> _actions(
-    BuildContext context,
-    bool isExtensionTab,
-    ItemType tabType,
-  ) {
+  /// The top-bar action icons, which differ per tab (see #729): Search and
+  /// Sources = filter, with global search on TV, which has no tab for it;
+  /// Extensions = add + search + language filter.
+  List<Widget> _actions(BuildContext context, BrowseTab currentTab) {
+    final tabType = currentTab.type;
+    final isExtensionTab = currentTab.kind == BrowseTabKind.extensions;
     return [
       _isSearch
           ? SeachFormTextField(
@@ -267,7 +267,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (!isExtensionTab && isDesktop && tabType != ItemType.novel)
+                if (currentTab.kind == BrowseTabKind.sources &&
+                    isDesktop &&
+                    tabType != ItemType.novel)
                   IconButton(
                     tooltip: context.l10n.import,
                     focusColor: Theme.of(context).colorScheme.primary
@@ -294,28 +296,29 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
                       color: context.shiori.color.fgMuted,
                     ),
                   ),
-                IconButton(
-                  tooltip: isExtensionTab
-                      ? MaterialLocalizations.of(context).searchFieldLabel
-                      : context.l10n.global_search,
-                  splashRadius: 20,
-                  onPressed: () {
-                    if (isExtensionTab) {
-                      setState(() {
-                        _isSearch = true;
-                      });
-                    } else {
-                      context.push('/globalSearch', extra: (null, tabType));
-                    }
-                  },
-                  icon: Icon(
-                    fill: 1,
-                    !isExtensionTab
-                        ? Symbols.travel_explore_rounded
-                        : Symbols.search_rounded,
-                    color: context.shiori.color.fgMuted,
+                if (isExtensionTab || isTv)
+                  IconButton(
+                    tooltip: isExtensionTab
+                        ? MaterialLocalizations.of(context).searchFieldLabel
+                        : context.l10n.global_search,
+                    splashRadius: 20,
+                    onPressed: () {
+                      if (isExtensionTab) {
+                        setState(() {
+                          _isSearch = true;
+                        });
+                      } else {
+                        context.push('/globalSearch', extra: (null, tabType));
+                      }
+                    },
+                    icon: Icon(
+                      fill: 1,
+                      !isExtensionTab
+                          ? Symbols.travel_explore_rounded
+                          : Symbols.search_rounded,
+                      color: context.shiori.color.fgMuted,
+                    ),
                   ),
-                ),
               ],
             ),
       IconButton(
@@ -377,6 +380,12 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
   }
 
   List<Widget> _tabViews() => _tabList.map((tab) {
+    if (tab.kind == BrowseTabKind.search) {
+      return GlobalSearchScreen.inBrowse(
+        itemType: tab.type,
+        active: tab == _tabList[_tabBarController.index],
+      );
+    }
     if (tab.kind == BrowseTabKind.sources) {
       return SourcesScreen(
         itemType: tab.type,
@@ -395,7 +404,6 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
   Widget _buildTvLayout(
     BuildContext context,
     BrowseTab currentTab,
-    bool isExtensionTab,
     AppLocalizations l10n,
   ) {
     final horizontalInsets = tvOverscanHorizontalInsets(context);
@@ -431,7 +439,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
                       ),
                     ),
                     const Spacer(),
-                    ..._actions(context, isExtensionTab, currentTab.type),
+                    ..._actions(context, currentTab),
                   ],
                 ),
               ),
@@ -523,7 +531,6 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
       return SizedBox.shrink();
     }
     final currentTab = _tabList[_tabBarController.index];
-    final isExtensionTab = currentTab.kind == BrowseTabKind.extensions;
 
     // Browse stays mounted between visits, so a request made while it is
     // already built (an empty library sending the user to its sources) is
@@ -538,7 +545,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
     });
     final l10n = l10nLocalizations(context)!;
     if (isTv) {
-      return _buildTvLayout(context, currentTab, isExtensionTab, l10n);
+      return _buildTvLayout(context, currentTab, l10n);
     }
     final types = [
       for (final tab in _tabList)
@@ -560,10 +567,10 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
             collapsed && hasMediaSwitch
                 ? currentTab.type.localized(l10n)
                 : l10n.browse,
-            style: Theme.of(context).appBarTheme.titleTextStyle!,
+            style: Theme.of(context).appBarTheme.titleTextStyle,
           ),
         ),
-        actions: _actions(context, isExtensionTab, currentTab.type),
+        actions: _actions(context, currentTab),
       ),
       // The switch and the tabs sit in the body, so the switch can fold
       // away while the list scrolls without resizing the app bar.
@@ -571,8 +578,8 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
         collapsed: _headerCollapsed,
         child: Column(
           children: [
-            // The media first, then what to browse for it: two tabs instead
-            // of six.
+            // The media first, then what to browse for it: three tabs
+            // instead of nine.
             if (hasMediaSwitch)
               ValueListenableBuilder<bool>(
                 valueListenable: _headerCollapsed,
@@ -611,40 +618,48 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
               ),
             TabBar(
               controller: _kindController,
+              labelPadding: const EdgeInsets.symmetric(
+                horizontal: ShioriSpace.s4,
+              ),
               onTap: (kind) =>
                   _open(currentTab.type, BrowseTabKind.values[kind]),
               tabs: [
+                // The word alone: as the hint of a field it ends in dots.
+                Tab(text: l10n.search.replaceFirst(RegExp(r'[\s.…]+$'), '')),
                 Tab(text: l10n.sources),
                 Tab(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(l10n.extensions),
-                      ExtensionUpdateNumbersBadge(itemType: currentTab.type),
-                    ],
+                  // A third of a phone is tight for a long word and a badge.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(l10n.extensions),
+                        ExtensionUpdateNumbersBadge(itemType: currentTab.type),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
-            // Sources and Extensions of the media picked above, side by
-            // side, so a swipe moves between them as a tap on their tabs
-            // does.
+            // The pages of the media picked above, side by side, so a swipe
+            // moves between them as a tap on their tabs does.
             //
-            // Each media's pair is mounted up front and kept, and switching
+            // Each media's pages are mounted up front and kept, and switching
             // media fades through between them: rebuilding the lists on
             // every switch showed a loading frame first, a visible hitch.
             // Only the page on show of each is built (a PageView builds
-            // the current page), so this loads each media's sources and
-            // leaves its extensions until they are opened.
+            // the current page), so this leaves the others until they
+            // are opened.
             //
-            // A swipe past the last page opens the next media's Sources, and
-            // past the first one the previous media's Extensions, as if the
-            // pairs were one row of pages; the media slides along with it.
+            // A swipe past the last page opens the next media's Search, and
+            // past the first one the previous media's Extensions, as if they
+            // were one row of pages; the media slides along with it.
             Expanded(
               child: SideSwipeDetector(
                 enabled: hasMediaSwitch,
                 onNext: mediaIndex + 1 < types.length
-                    ? () => _open(types[mediaIndex + 1], BrowseTabKind.sources)
+                    ? () => _open(types[mediaIndex + 1], BrowseTabKind.search)
                     : null,
                 onPrevious: mediaIndex > 0
                     ? () =>

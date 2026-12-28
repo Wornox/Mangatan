@@ -22,6 +22,7 @@ import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/services/mihon_source_preferences.dart';
 import 'package:mangayomi/services/http/cf_proxy_store.dart';
+import 'package:mangayomi/services/http/cloudflare_check.dart';
 
 import '../../models/manga.dart';
 import '../interface.dart';
@@ -29,6 +30,7 @@ import 'models.dart';
 
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/utils/constant.dart';
+import 'package:mangayomi/utils/log/logger.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 
 /// Some Mihon sources return memo data without repeating the requested slug.
@@ -96,32 +98,44 @@ class MihonExtensionService implements ExtensionService {
     if (!Platform.isLinux && cfPort == 0) {
       await webviewServer();
     }
-    var response = await send(getCookie());
-    if (_isForbiddenResponse(response)) {
-      final proxyUrl = requestHeaders == null
-          ? CfProxyStore.url.trim()
-          : (requestHeaders!['cf-proxy-url'] ?? '').trim();
-      if (proxyUrl.isNotEmpty &&
-          await solveWithCfProxy(proxyUrl, source.baseUrl!)) {
-        response = await send(getCookie());
-      } else if (!Platform.isLinux && cfPort > 0 && source.baseUrl != null) {
-        // No proxy configured: let this app's WebView solve the challenge,
-        // then retry with the cookies it stored.
-        try {
-          final resolveRes = await client.post(
-            Uri.parse('http://127.0.0.1:$cfPort/resolve_cf'),
-            body: jsonEncode({'url': source.baseUrl!}),
-          );
-          if (resolveRes.statusCode == 200) {
-            final data = jsonDecode(resolveRes.body) as Map<String, dynamic>;
-            if (data['result'] == true) {
-              response = await send(getCookie());
-            }
-          }
-        } catch (_) {}
+    // Null when the source's site refused the extension's request.
+    Future<http.Response?> attempt() async {
+      try {
+        final response = await send(getCookie());
+        return _isForbiddenResponse(response) ? null : response;
+      } on MihonBridgeResponseException catch (error) {
+        if (error.siteStatus != 403) rethrow;
+        return null;
       }
     }
-    return response;
+
+    final response = await attempt();
+    if (response != null) return response;
+    final url = source.baseUrl ?? '';
+    if (ChallengeDeferral.note(url, 403)) throw SourceBlockedException(url);
+
+    final outcome = await _passCheck(url);
+    final retried = outcome?.keepsCookies ?? false ? await attempt() : null;
+    if (outcome?.keepsCookies ?? false) {
+      AppLogger.log(
+        '${source.name} after its check: '
+        '${retried == null ? 'still blocked' : 'answered'}',
+      );
+    }
+    return retried ?? (throw SourceBlockedException(url, outcome: outcome));
+  }
+
+  /// Runs the automatic check on [url]: through the configured proxy, or in
+  /// this app's web view. Its cookies are stored for the next request.
+  Future<CloudflareOutcome?> _passCheck(String url) async {
+    if (url.isEmpty) return null;
+    final proxyUrl = requestHeaders == null
+        ? CfProxyStore.url.trim()
+        : (requestHeaders!['cf-proxy-url'] ?? '').trim();
+    if (proxyUrl.isNotEmpty && await solveWithCfProxy(proxyUrl, url)) {
+      return CloudflareOutcome.passed;
+    }
+    return CloudflareChecks.instance.check(url);
   }
 
   @override
@@ -600,41 +614,57 @@ class MihonExtensionService implements ExtensionService {
     return decodeMihonSourcePreferences(source.preferenceList);
   }
 
-  List<dynamic> _convertFilters(List<dynamic> filters) {
-    return filters.expand((e) sync* {
-      if (e is TextFilter) {
-        yield {"name": e.name, "stateString": e.state, "type": "TextFilter"};
-      } else if (e is GroupFilter) {
-        yield {
-          "name": e.name,
-          "stateList": e.state.expand((e) sync* {
-            if (e is CheckBoxFilter) {
-              yield {
-                "name": e.name,
-                "stateBoolean": e.state,
-                "type": "CheckBoxFilter",
-              };
-            } else if (e is TriStateFilter) {
-              yield {
-                "name": e.name,
-                "stateInt": e.state,
-                "type": "TriStateFilter",
-              };
-            }
-          }).toList(),
-          "type": "GroupFilter",
-        };
-      } else if (e is SelectFilter) {
-        yield {"name": e.name, "stateInt": e.state, "type": "SelectFilter"};
-      } else if (e is SortFilter) {
-        yield {
-          "name": e.name,
-          "stateSort": {"ascending": e.state.ascending, "index": e.state.index},
-          "type": "SortFilter",
-        };
-      }
-    }).toList();
-  }
+  Map<String, Object>? _choiceFilter(Object? filter) => switch (filter) {
+    CheckBoxFilter() => {
+      'name': filter.name,
+      'stateBoolean': filter.state,
+      'type': 'CheckBoxFilter',
+    },
+    TriStateFilter() => {
+      'name': filter.name,
+      'stateInt': filter.state,
+      'type': 'TriStateFilter',
+    },
+    SelectFilter() => {
+      'name': filter.name,
+      'stateInt': filter.state,
+      'type': 'SelectFilter',
+    },
+    _ => null,
+  };
+
+  List<Map<String, Object>> _convertFilters(List<dynamic> filters) => [
+    for (final filter in filters)
+      if (filter is TextFilter)
+        {'name': filter.name, 'stateString': filter.state, 'type': 'TextFilter'}
+      else if (filter is GroupFilter)
+        {
+          'name': filter.name,
+          'stateList': [
+            for (final child in filter.state) ?_choiceFilter(child),
+          ],
+          'type': 'GroupFilter',
+        }
+      else if (filter is CheckBoxFilter)
+        // Only JGroupFilter has stateBoolean. For standalone checkboxes the
+        // manga and anime bridges both read it from the first stateList entry.
+        {
+          'name': filter.name,
+          'stateList': [_choiceFilter(filter)],
+          'type': 'CheckBoxFilter',
+        }
+      else if (filter is SortFilter)
+        {
+          'name': filter.name,
+          'stateSort': {
+            'ascending': filter.state.ascending,
+            'index': filter.state.index,
+          },
+          'type': 'SortFilter',
+        }
+      else
+        ?_choiceFilter(filter),
+  ];
 
   Map<String, String> getCookie() {
     if (requestHeaders != null) {

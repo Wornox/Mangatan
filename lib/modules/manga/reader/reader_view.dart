@@ -206,6 +206,28 @@ class MangaChapterPageGallery extends ConsumerStatefulWidget {
   }
 }
 
+/// ListController.getOffsetToReveal prepares a jump by scheduling another
+/// layout. Calling it from a layout listener keeps the strip laying out even
+/// at rest. Use the delegate's measurement-only lookup for progress tracking.
+class _ReaderListController extends ListController {
+  double Function(int)? _measureStart;
+
+  @override
+  void setDelegate(delegate) {
+    super.setDelegate(delegate);
+    _measureStart = (index) =>
+        delegate.getOffsetToReveal(index, 0.0, estimationOnly: true);
+  }
+
+  @override
+  void unsetDelegate(delegate) {
+    super.unsetDelegate(delegate);
+    if (!isAttached) _measureStart = null;
+  }
+
+  double itemStart(int index) => _measureStart!(index);
+}
+
 class _MangaChapterPageGalleryState
     extends ConsumerState<MangaChapterPageGallery>
     with
@@ -530,8 +552,9 @@ class _MangaChapterPageGalleryState
         last++;
       }
     }
-    final start = _itemStart(first);
-    final end = _itemStart(last) + _listController.extentForIndex(last).$1;
+    final start = _listController.itemStart(first);
+    final lastStart = first == last ? start : _listController.itemStart(last);
+    final end = lastStart + _listController.extentForIndex(last).$1;
     return (start, end - start);
   }
 
@@ -539,12 +562,6 @@ class _MangaChapterPageGalleryState
     _initialContinuousJumpPending = false;
     _initialContinuousTargetIndex = null;
   }
-
-  // The package exposes this only for testing. It is the same prefix
-  // lookup jumpToItem uses internally, without starting a second scroll.
-  double _itemStart(int index) =>
-      // ignore: invalid_use_of_visible_for_testing_member
-      _listController.getOffsetToReveal(index, 0);
 
   double _fractionAt(int index) {
     if (!_listController.isAttached ||
@@ -609,7 +626,7 @@ class _MangaChapterPageGalleryState
     _savedPageIndex,
   );
 
-  late final ListController _listController = ListController();
+  late final _listController = _ReaderListController();
   late final ScrollController _continuousScrollController = ScrollController();
   bool _readProgressScheduled = false;
   bool _initialContinuousJumpPending = false;
@@ -1305,7 +1322,6 @@ class _MangaChapterPageGalleryState
           last < _listController.numberOfItems) {
         final page = pages[last];
         final pos = _continuousScrollController.position;
-        final edge = _itemStart(last) + _listController.extentForIndex(last).$1;
         final completed =
             page.isTransitionPage ||
             page.chapter?.id != chapter.id ||
@@ -1313,15 +1329,26 @@ class _MangaChapterPageGalleryState
                 (last + 1 >= pages.length ||
                     pages[last + 1].index != page.index ||
                     pages[last + 1].chapter?.id != chapter.id) &&
-                pageEndVisible(edge, pos.pixels, pos.viewportDimension));
-        final changed = _endVisible != completed;
+                pageEndVisible(
+                  _listController.itemStart(last) +
+                      _listController.extentForIndex(last).$1,
+                  pos.pixels,
+                  pos.viewportDimension,
+                ));
         _endVisible = completed;
         final idx = pages[actualIndex].index;
+        // The strip also reports layout passes while the reader sits still.
+        // Restarting the save timer on each one can postpone it indefinitely.
+        // Compare the page itself since the slider updates the display index
+        // before the strip moves. _updateDisplayIndex handles new labels below.
+        final progress = (actualIndex, _withinPage, completed);
         if (idx != null &&
-            (changed || !pageChanged) &&
+            progress != _lastContinuousProgress &&
+            idx == _currentPageDisplayIndex.value &&
             !_readerController.incognitoMode) {
           _schedulePageSave(idx);
         }
+        _lastContinuousProgress = progress;
       }
 
       // ── Next-chapter preloading: trigger when near the end ──
@@ -1502,6 +1529,7 @@ class _MangaChapterPageGalleryState
   }
 
   Timer? _pageSaveTimer;
+  (int, double, bool)? _lastContinuousProgress;
 
   /// Saves page [idx] as the reading position once the reader rests on it.
   /// Saving only on dispose loses the page whenever the reader is never

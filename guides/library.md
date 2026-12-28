@@ -6,6 +6,10 @@ There is a library for manga, anime and novels. **Settings > Appearance >
 Customize navigation** can group them behind one Library tab.
 
 - **Add a title:** find it through Browse and add it to the library.
+- **The same title from several sources:** press **Add anyway** when the app
+  says it is already in the library. Each copy is an entry of its own, with
+  its own chapters and progress. Pressing the heart on one removes only that
+  one, on your synced devices too. No setup needed.
 - **Filter:** Downloaded, Unread or Unwatched, Started, Bookmarked,
   Completed, Tracked.
 - **Sort:** alphabetically, last read or watched, last update check, unread
@@ -29,6 +33,13 @@ reorder and delete categories. A category can be left out of library updates.
 - **Settings > General > Automatic library updates** sets a schedule, with
   **Only on Wi-Fi** and rules for skipping completed, unread or unstarted
   series. **Check every entry when the app starts** is there too.
+- While it runs, a message at the bottom counts the finished titles and names
+  the one being checked, with its source. When the update ends, it says how many
+  titles were checked and how many failed. A list names the failed ones.
+- A title that takes five seconds or longer is noted in **About > Share logs**.
+- The **Stop** button at the top ends it at once.
+- A source that gives no answer for two minutes counts as failed, and its other
+  titles are skipped in that update. The rest of the library is still checked.
 - **Updates** lists what was found. **Update errors** lists titles that could
   not be checked.
 - **Calendar** guesses the next release from earlier ones.
@@ -39,6 +50,18 @@ reorder and delete categories. A category can be left out of library updates.
 - **Current chapter** (or **Current episode**) scrolls the list to where you
   are and highlights it. It is hidden until you have progress, for titles
   split into seasons, and on the Android TV anime page.
+- **Jump**, next to it, asks for a number and scrolls the list to that
+  chapter or episode, highlighted but not opened. It works for manga, anime
+  and novels and needs no setup.
+  - Decimals work (12.5 or 12,5). A whole number that only exists in parts
+    goes to the first part (12.1 for 12).
+  - A number the title does not have is refused in the popup.
+  - When seasons in one list start their numbering over, it goes to the season
+    you are in.
+  - A chapter your filters hide cannot be shown, so the list goes to the
+    nearest one and says so.
+  - It is hidden for titles split into seasons, and on the Android TV anime
+    page.
 - **Chapter order** is first to last for titles whose sort you never picked.
   The **Filter / Sort / Display** sheet changes it, filters chapters and
   picks scanlator groups.
@@ -59,8 +82,8 @@ See [anime seasons](../docs/anime-seasons.md).
 **Tracking** links the title to a tracker: status, score, progress and dates.
 See [trackers](trackers-and-statistics.md).
 
-The button appears once at least one tracker, or **Track on this device**, is
-set up on this device.
+The button is greyed out until a tracker, or **Track on this device**, is set up
+on this device. Tapping it then opens the tracking settings.
 
 ## History
 

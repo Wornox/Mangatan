@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:mangayomi/eval/model/m_pages.dart';
 import 'package:mangayomi/main.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/services/local_source_browser.dart';
 import 'package:mangayomi/services/extension_page.dart';
+import 'package:mangayomi/services/popular_snapshots.dart';
 import 'package:mangayomi/services/perf/perf_metrics.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -21,10 +24,13 @@ Future<MPages?> getPopular(
     );
   }
 
-  return fetchExtensionPage(
+  final snapshots = ref.read(popularSnapshotsProvider);
+  final pages = await fetchExtensionPage(
     ref,
     page: page,
     source: source,
     serviceType: 'getPopular',
   );
+  if (page == 1) unawaited(snapshots.save(source, pages));
+  return pages;
 });

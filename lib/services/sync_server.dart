@@ -55,6 +55,7 @@ import 'package:mangayomi/services/sync/cross_device_sync_storage.dart';
 import 'package:mangayomi/services/sync/google_drive_oauth.dart';
 import 'package:mangayomi/services/sync/google_drive_refresh_token_store.dart';
 import 'package:mangayomi/services/sync/google_drive_sync_storage.dart';
+import 'package:mangayomi/services/sync/joined_titles.dart';
 import 'package:mangayomi/services/sync/library_change_sync.dart';
 import 'package:mangayomi/services/sync/mangatan_epub_blob_storage.dart';
 import 'package:mangayomi/services/sync/mangatan_epub_sync_service.dart';
@@ -118,6 +119,9 @@ String _syncMilliseconds(Duration duration) =>
 @riverpod
 class SyncServer extends _$SyncServer {
   static final Set<int> _syncsInProgress = <int>{};
+  final _drivePackets = ChimahonDrivePacketCache();
+
+  void clearDrivePacketCache() => _drivePackets.clear();
 
   /// Forgets syncs a previous app launch in the same test process left
   /// unfinished (see ChimahonRestoreSyncCoordinator.resetForTest).
@@ -349,6 +353,7 @@ class SyncServer extends _$SyncServer {
       // session, which the once-at-launch sweep in main.dart couldn't have
       // seen yet. See lib/utils/client_id.dart.
       await backfillMissingClientIds();
+      await separateJoinedTitles(generateClientId);
       if (!ref.mounted) return false;
 
       final notifier = ref.read(synchingProvider(syncId: syncId).notifier);
@@ -465,6 +470,7 @@ class SyncServer extends _$SyncServer {
           tokens = await oauth.refresh(refreshToken);
         } on GoogleDriveOAuthException catch (error) {
           if (error.requiresReauthentication) {
+            clearDrivePacketCache();
             await tokenStore.clearRefreshToken();
             await _currentSyncNotifier.setGoogleDriveConnected(false);
             throw const SyncStorageException(
@@ -478,7 +484,7 @@ class SyncServer extends _$SyncServer {
         if (tokens.refreshToken != refreshToken) {
           rotatedGoogleRefreshToken = tokens.refreshToken;
         }
-        final driveStorage = GoogleDriveSyncStorage(
+        final driveStorage = ChimahonDriveSyncStorage(
           accessToken: tokens.accessToken,
           deviceId: deviceId,
         );
@@ -497,6 +503,7 @@ class SyncServer extends _$SyncServer {
         // it as a directory name.
         deferredPayloadScope =
             'google-drive|$googleOAuthClientId|$permissionId';
+        driveStorage.usePacketCache(_drivePackets, scope: deferredPayloadScope);
         // Migrate sidecars made by early builds that incorrectly keyed them
         // to a refresh token. Both values are known during token rotation.
         legacyDeferredPayloadScopes
@@ -628,6 +635,7 @@ class SyncServer extends _$SyncServer {
             'No remote Chimahon sync data found',
           );
         }
+        remote.requireAuthoritativeDownload();
         final backup = measureDownloadPhaseSync(
           'decode',
           () => codec.decode(remote.bytes).backup,

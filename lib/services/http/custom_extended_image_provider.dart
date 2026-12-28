@@ -326,6 +326,7 @@ class CustomExtendedNetworkImageProvider
     bool includeLive = true,
   }) async {
     final String md5Key = cacheKey ?? keyToMd5(normalizeCacheUrl(url));
+    _failedUntil.remove('$md5Key|${_referer ?? ''}');
     try {
       final Directory cacheImagesDirectory = await StorageProvider()
           .createCacheDirectory(imageCacheFolderName);
@@ -376,7 +377,7 @@ class CustomExtendedNetworkImageProvider
 
     final String md5Key = cacheKey ?? keyToMd5(normalizeCacheUrl(key.url));
     final failureKey = '$md5Key|${key._referer ?? ''}';
-    final failedUntil = _failedUntil[failureKey];
+    final failedUntil = timeLimit == null ? null : _failedUntil[failureKey];
     if (failedUntil != null) {
       if (DateTime.now().isBefore(failedUntil)) {
         return Future<ui.Codec>.error(

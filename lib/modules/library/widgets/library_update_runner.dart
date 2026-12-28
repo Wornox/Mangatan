@@ -1,4 +1,3 @@
-import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/eval/model/m_bridge.dart';
@@ -24,48 +23,79 @@ Future<void> updateLibrary({
     AppLogger.log("$itemtype library is empty. Nothing to update.");
     return;
   }
+  // The run outlives this widget when the user opens another page, and a
+  // disposed widget's ref throws.
+  final container = ProviderScope.containerOf(context, listen: false);
+  final updater = container.read(libraryUpdateProvider.notifier);
   // Don't start a second concurrent run.
-  if (ref.read(libraryUpdateProvider).running) return;
-  ref.read(libraryUpdateProvider.notifier).begin();
-  botToast(
-    context.l10n.updating_library("0", "0", "0"),
-    fontSize: 13, // shiori: compact toast typography for library update HUD
-    second: 30,
-    alignY: !context.isTablet ? 0.85 : 1,
-  );
-  final result = await ref
-      .read(libraryUpdateProvider.notifier)
-      .runUpdate(
-        mangaList: mangaList,
-        itemtype: itemtype,
-        wholeLibrary: wholeLibrary,
-        onProgress: (done, failed, total) {
-          if (!context.mounted) return;
-          botToast(
-            context.l10n.updating_library(done, failed, total),
+  if (container.read(libraryUpdateProvider).running) return;
+
+  void Function()? closeProgress;
+  // Shown until the next step replaces it: one slow source must not make a
+  // running update look finished.
+  void showProgress(int done, int failed, int total, [Manga? checking]) {
+    final closePrevious = closeProgress;
+    closeProgress = !context.mounted
+        ? null
+        : botToast(
+            [
+              context.l10n.updating_library(done, failed, total),
+              // Which title is being waited for, and from where.
+              if (checking != null)
+                [checking.name, checking.source].nonNulls.join(' • '),
+            ].join('\n'),
+            maxLines: 3,
             fontSize:
                 13, // shiori: compact toast typography for library update HUD
-            second: 10,
+            second: null,
             alignY: !context.isTablet ? 0.85 : 1,
             animationDuration: 0,
             dismissDirections: [DismissDirection.none],
             onlyOne: false,
           );
-        },
-      );
+    closePrevious?.call();
+  }
+
+  updater.begin();
+  final LibraryUpdateResult result;
+  try {
+    showProgress(0, 0, mangaList.length);
+    result = await updater.runUpdate(
+      mangaList: mangaList,
+      itemtype: itemtype,
+      wholeLibrary: wholeLibrary,
+      onStart: (manga, done, failed, total) =>
+          showProgress(done, failed, total, manga),
+      onProgress: showProgress,
+    );
+  } catch (_) {
+    closeProgress?.call();
+    rethrow;
+  } finally {
+    updater.end();
+  }
   final failures = result.failures;
   final failed = failures.length;
   if (result.queued > 0) {
-    ref.invalidate(processDownloadsProvider());
-    ref.read(processDownloadsProvider());
+    container.invalidate(processDownloadsProvider());
+    container.read(processDownloadsProvider());
   }
-  ref.read(libraryUpdateProvider.notifier).end();
   await Future.delayed(const Duration(seconds: 1));
-  BotToast.cleanAll();
+  closeProgress?.call();
+  if (context.mounted) {
+    final l10n = context.l10n;
+    botToast(
+      (result.done < result.total
+          ? l10n.library_update_stopped
+          : l10n.library_update_finished)(result.done, result.total, failed),
+      second: 5,
+      alignY: !context.isTablet ? 0.85 : 1,
+    );
+  }
   // Persist this run's failures (empty list clears any previous ones) so they
   // can be reviewed and migrated away later from the Updates tab's error
   // screen, in addition to the dialog below.
-  ref.read(updateErrorsProvider.notifier).set(failures);
+  container.read(updateErrorsProvider.notifier).set(failures);
   if (context.mounted && failures.isNotEmpty) {
     // Show the failures in a dismissible dialog rather than a transient toast,
     // so the list can be reviewed at the user's pace and isn't missed when many

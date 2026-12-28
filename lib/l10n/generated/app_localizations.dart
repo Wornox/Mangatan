@@ -1419,6 +1419,12 @@ abstract class AppLocalizations {
   /// **'Couldn’t share logs. Please try again.'**
   String get share_logs_failed;
 
+  /// No description provided for @logs_saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs saved to {path}'**
+  String logs_saved(String path);
+
   /// No description provided for @failed.
   ///
   /// In en, this message translates to:
@@ -1803,6 +1809,36 @@ abstract class AppLocalizations {
   /// **'Current episode'**
   String get current_episode;
 
+  /// No description provided for @jump.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump'**
+  String get jump;
+
+  /// No description provided for @jump_to_chapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to chapter'**
+  String get jump_to_chapter;
+
+  /// No description provided for @jump_to_episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to episode'**
+  String get jump_to_episode;
+
+  /// No description provided for @no_chapter_with_number.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no chapter {number}'**
+  String no_chapter_with_number(String number);
+
+  /// No description provided for @no_episode_with_number.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no episode {number}'**
+  String no_episode_with_number(String number);
+
   /// No description provided for @current_hidden.
   ///
   /// In en, this message translates to:
@@ -1832,6 +1868,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Popular'**
   String get popular;
+
+  /// No description provided for @populars.
+  ///
+  /// In en, this message translates to:
+  /// **'Populars'**
+  String get populars;
+
+  /// No description provided for @popular_not_refreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh, showing the saved list'**
+  String get popular_not_refreshed;
 
   /// No description provided for @open_in_browser.
   ///
@@ -1916,6 +1964,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No result'**
   String get no_result;
+
+  /// Under a source in global search that only returned titles unlike the searched one. Tapping opens the source's own search, which shows them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{No good match. Tap to see 1 other title} other{No good match. Tap to see {count} other titles}}'**
+  String no_good_match(int count);
 
   /// No description provided for @send.
   ///
@@ -3243,6 +3297,18 @@ abstract class AppLocalizations {
   /// **'Updating library ({cur} / {max}) - Failed: {failed}'**
   String updating_library(Object cur, Object failed, Object max);
 
+  /// No description provided for @library_update_finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Library update finished: {checked} of {total} checked, {failed} failed'**
+  String library_update_finished(int checked, int total, int failed);
+
+  /// No description provided for @library_update_stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Library update stopped: {checked} of {total} checked, {failed} failed'**
+  String library_update_stopped(int checked, int total, int failed);
+
   /// No description provided for @next_chapter.
   ///
   /// In en, this message translates to:
@@ -3896,6 +3962,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Repository already exists!'**
   String get repo_already_exists;
+
+  /// No description provided for @add_recommended_repos.
+  ///
+  /// In en, this message translates to:
+  /// **'Add recommended'**
+  String get add_recommended_repos;
+
+  /// No description provided for @recommended_repos_added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added: {names}'**
+  String recommended_repos_added(String names);
+
+  /// No description provided for @recommended_repos_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not be read, try again later: {names}'**
+  String recommended_repos_failed(String names);
+
+  /// No description provided for @recommended_repos_none_new.
+  ///
+  /// In en, this message translates to:
+  /// **'All recommended repositories are already added.'**
+  String get recommended_repos_none_new;
 
   /// No description provided for @add_repo.
   ///
@@ -5805,7 +5895,67 @@ abstract class AppLocalizations {
   /// **'Mangayomi could not finish starting up'**
   String get startup_failed;
 
-  /// Header of the collapsed group in global search holding every source that failed or found nothing.
+  /// No description provided for @sources_blocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 source blocked the request} other{{count} sources blocked the request}}'**
+  String sources_blocked(int count);
+
+  /// No description provided for @blocked_checking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the page in the background'**
+  String get blocked_checking;
+
+  /// No description provided for @blocked_needs_person.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudflare wants a person to check. Tap to open the page'**
+  String get blocked_needs_person;
+
+  /// No description provided for @blocked_refused.
+  ///
+  /// In en, this message translates to:
+  /// **'The site itself blocks this connection. Another network may work'**
+  String get blocked_refused;
+
+  /// No description provided for @blocked_unreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The site\'s page did not open in time. Tap to try it yourself'**
+  String get blocked_unreachable;
+
+  /// No description provided for @blocked_page_missing.
+  ///
+  /// In en, this message translates to:
+  /// **'The site has no page at this address (404). The source may be out of date'**
+  String get blocked_page_missing;
+
+  /// No description provided for @blocked_after_check.
+  ///
+  /// In en, this message translates to:
+  /// **'The page opens in a browser, but the site still blocks the app'**
+  String get blocked_after_check;
+
+  /// No description provided for @source_unreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The site could not be reached. It may be offline, or blocked on this network'**
+  String get source_unreachable;
+
+  /// No description provided for @source_extension_error.
+  ///
+  /// In en, this message translates to:
+  /// **'The extension may need an update: {message}'**
+  String source_extension_error(String message);
+
+  /// Header of the collapsed group in global search holding every source that gave an error instead of an answer.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 source failed} other{{count} sources failed}}'**
+  String sources_failed(int count);
+
+  /// Header of the collapsed group in global search holding every source that answered and found nothing.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 source with no results} other{{count} sources with no results}}'**

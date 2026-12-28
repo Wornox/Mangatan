@@ -2,35 +2,49 @@
 
 ## Get a build
 
-Builds are unfinished test builds. The newest ones are on the public
-[test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview),
-with no GitHub account needed.
+**[Download the newest version](https://github.com/Wornox/Mangatan/releases/latest)**.
+No GitHub account is needed.
 
-- **Windows:** use the small Mangatan Builds app, which lists the builds and
-  starts the one you pick.
-- **Android** (64-bit ARM): download a build marked **Android, updates your real
-  app**. It replaces the installed Mangatan Sync, so back up first. Previews are
-  apps of their own and leave it alone.
+**Android** (64-bit ARM, Android 7 or later)
 
-See [try a test build](try-a-test-build.md) for the steps.
+1. On the phone, download the file ending in `android-arm64-v8a.apk` and open it.
+2. Allow the browser to install apps if Android asks, then press **Install**.
 
-**Windows for everyday use:** builds from the test builds page keep their own
-library and never sync. For a build that uses your own library and syncs, sign
-in to GitHub, open **Actions > Device builds**, pick the latest successful run
-and download `Mangatan-windows-x64.zip` (not the one ending in `-preview`).
-Extract it to a folder of its own and run `mangayomi.exe`.
+**Windows** (10 or 11, x64)
 
-Other platforms
-the code supports (macOS, Linux, iOS) are not built or tested by this fork.
+1. Download the file ending in `windows-x64.zip` and extract it to a folder of
+   its own.
+2. Run `mangayomi.exe` in that folder. If Windows shows a warning because the
+   app is not signed, choose **More info**, then **Run anyway**.
+
+Other platforms the code supports (macOS, Linux, iOS) are not built or tested
+by this fork.
+
+To try unfinished work before it is released, see
+[try a test build](try-a-test-build.md).
+
+### Version numbers
+
+This fork counts its own versions from 1.0.0. That one is based on Mangatan
+1.3.6, so a lower number than upstream's does not mean an older app. **About**
+shows the version. The number after it in the name of a test build, such as 271,
+counts every build and never goes down.
 
 ## Updating
 
-- Install the new APK over the old one. Android refuses a build number lower
-  than the installed one.
-- On Windows, replace the program folder of your everyday build. Your data is
-  stored elsewhere.
-- Turn off **About > Check for app updates on startup**. The in-app updater
-  still looks at the upstream project's releases, not at this fork.
+Make a [backup](backup-and-data.md) first.
+
+- **Android:** install the new APK over the old one. Your data stays. Android
+  refuses a build number lower than the installed one.
+- **Windows:** close the app and replace everything in its folder with the new
+  files. Your data is stored elsewhere.
+- **The new version window.** With **About > Check for app updates on startup**
+  on, the app says when this fork has a newer version and shows its notes. It
+  has no download button: get the version from the
+  [releases page](https://github.com/Wornox/Mangatan/releases/latest). **About
+  > Check for update** looks right away. New versions of the original Mangatan
+  are not announced. There is nothing to set up.
+  Test builds do not check on startup.
 
 ## Alongside Mangayomi
 
@@ -52,7 +66,9 @@ install from a repository you choose.
 
 1. Open **Settings > Browse**.
 2. Open **Manage Manga Repo URLs** (or Anime, or Novel), press **+** and
-   paste the repository's address. It ends in `.json` or `.pb`.
+   paste the repository's address. It ends in `.json` or `.pb`. Or press
+   **+ Add recommended**: see
+   [Recommended repositories](recommended-repositories.md).
 3. Open **Browse > Extensions** and install what you want.
 4. The source now shows under **Browse > Sources**. Pin the ones you use.
 
@@ -72,6 +88,10 @@ are. On Windows and other desktops they need the proxy server bundle:
 2. Press **Download** and wait for "Files installed".
 3. The server starts with the app. **Start** and **Stop** are on the same
    screen.
+
+The installed server starts straight away. A newer version is looked for and
+downloaded in the background, and used the next time the app starts. To have it
+at once, press **Update files** on the same screen.
 
 ## A synced title says "Source is not installed!"
 

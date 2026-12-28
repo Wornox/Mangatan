@@ -59,13 +59,23 @@ updates and most settings. **Downloads, extensions,
 dictionaries, tracker logins and Local tracking stay on each
 device.** When two devices change the same thing, the newest change wins.
 
+Copies of one title from different sources, or from two languages of one
+source, stay separate entries. Builds before 260 could mix them up, so
+removing one from the library removed both. Update every device, and the sync
+server if you run one. The next sync tells mixed-up copies apart. If a copy is
+already gone, add it again.
+
 Missing source after syncing? See
 [getting started](getting-started.md#a-synced-title-says-source-is-not-installed).
 
 ## Chimahon-compatible sync
 
 - **Google Drive** (desktop): sign in through the browser. Linux needs a
-  keyring, see [requirements](../docs/linux_google_drive_sync.md).
+  keyring, see [requirements](../docs/linux_google_drive_sync.md). Chimahon's
+  current sync format and its older single backup file both work. Use the same
+  Google account as Chimahon and choose two-way sync: download-only stops when
+  Chimahon has stored changes in the current format. See
+  [what is synced](../docs/chimahon_sync_compatibility.md).
 - **WebDAV** (desktop): address, user name and app password. The server must
   support strong ETags, see [WebDAV sync](../docs/webdav_chimahon_sync.md).
 - **SyncYomi:** server address and API token.

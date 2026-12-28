@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/services/http/m_client.dart';
+import 'package:mangayomi/utils/constant.dart';
 
 void main() {
   test('a desktop verification redirect only saves on a source host', () {
@@ -157,5 +158,68 @@ void main() {
 
       expect(request.headers, isEmpty);
     });
+  });
+
+  test('a moved site is told from a redirect to another page', () {
+    String? moved(String asked, String? shown) =>
+        MClient.movedPage(asked, shown)?.host;
+    const asked = 'https://old.test/?s=mr+zombie&page=1';
+
+    expect(moved(asked, 'https://new.test//?s=mr%20zombie&page=1'), 'new.test');
+    expect(moved(asked, asked), isNull);
+    expect(moved(asked, 'https://new.test/login'), isNull);
+    expect(moved(asked, 'https://new.test/'), isNull);
+    expect(moved(asked, 'http://new.test/?s=mr+zombie&page=1'), isNull);
+    expect(moved(asked, 'null'), isNull);
+  });
+
+  test('requests follow a site that moved, without credentials', () async {
+    MClient.noteMoved('before.test', 'after.test');
+    http.BaseRequest request([Map<String, String> headers = const {}]) =>
+        http.Request('POST', Uri.parse('https://before.test/a?b=c'))
+          ..body = 'text'
+          ..headers.addAll(headers);
+
+    final sent = await MCookieManager(
+      null,
+    ).interceptRequest(request: request({'Referer': 'https://before.test/'}));
+    expect('${sent.url}', 'https://after.test/a?b=c');
+    expect((sent as http.Request).body, 'text');
+    expect(sent.headers['Referer'], 'https://before.test/');
+
+    for (final own in ['Cookie', 'Authorization']) {
+      expect(followMove(request({own: 'x'})).url.host, 'before.test');
+    }
+  });
+
+  test('a clearance goes with the user agent it was given to', () {
+    String? sentWith(String cookie) {
+      final request = http.Request('GET', Uri.parse('https://source.example/'))
+        ..headers['User-Agent'] = 'Source browser';
+      applyStoredRequestHeaders(
+        request,
+        cookieHeaders: {HttpHeaders.cookieHeader: cookie},
+        userAgent: 'Checked browser',
+        useDefaultUserAgent: false,
+      );
+      expect(request.headers[HttpHeaders.cookieHeader], cookie);
+      return request.headers[HttpHeaders.userAgentHeader];
+    }
+
+    expect(sentWith('cf_clearance=token'), 'Checked browser');
+    expect(sentWith('session=token'), 'Source browser');
+  });
+
+  test('a site that let the web view in gets its user agent', () async {
+    Future<String?> sentTo(String url) async {
+      final request = await MCookieManager(null)
+          .interceptRequest(request: http.Request('GET', Uri.parse(url)));
+      return request.headers[HttpHeaders.userAgentHeader];
+    }
+
+    MClient.noteOpenToBrowser('https://open.test/search?q=1');
+    expect(await sentTo('https://open.test/other'), defaultUserAgent);
+    expect(await sentTo('https://api.open.test/'), defaultUserAgent);
+    expect(await sentTo('https://elsewhere.test/'), isNull);
   });
 }

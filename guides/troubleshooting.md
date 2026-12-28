@@ -6,16 +6,18 @@
 | An extension fails on Windows but works on Android | Check the [extension server](getting-started.md#extension-server-mihon-extensions-on-desktop) is running and up to date |
 | "Something went wrong" on a chapter | See [when a chapter does not load](when-a-chapter-does-not-load.md) |
 | Sync fails | Read the dialog. Check the host is open and reachable, and pair again if the device was removed |
-| A site blocks requests | Open the title in **Webview** once, or set a Cloudflare bypass proxy in General |
+| A site blocks requests | See [blocked sources](blocked-sources.md) |
 | Lookup does nothing | See [tap to look up](tap-to-look-up.md#if-it-does-not-work) |
 | The app closes during video on Windows | Turn off **GPU video output** in the player's decoder settings |
 | APK will not install over the old one | It has a lower build number or another signing key |
+| The version went from 1.3.6 to 1.0.0 | That is right, see [version numbers](getting-started.md#version-numbers) |
 
 ## Reporting a problem
 
 - **About > Error reports** keeps errors the app caught, with a likely cause.
   Copy one.
-- **About > Share logs** sends recent activity, version and device details.
+- **About > Share logs** sends recent activity, version and device details. On
+  Windows it asks where to save them as a text file, which you can then attach.
   Turn on **Save logs across restarts** first for a crash.
 - Note the build number, the device and the steps that lead to the problem.
   Check logs for private information before posting them anywhere public.

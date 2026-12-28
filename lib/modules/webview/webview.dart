@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mangayomi/modules/more/settings/general/providers/general_state_provider.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/services/external_browser.dart';
+import 'package:mangayomi/services/http/cloudflare_check.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/utils/constant.dart';
 import 'package:mangayomi/utils/error_toast.dart';
@@ -22,7 +23,17 @@ import 'package:mangayomi/utils/share.dart';
 class MangaWebView extends ConsumerStatefulWidget {
   final String url;
   final String title;
-  const MangaWebView({super.key, required this.url, required this.title});
+
+  /// Closes the page by itself, returning true, once the site's Cloudflare
+  /// check has passed. For pages opened only to get past one.
+  final bool closeWhenPassed;
+
+  const MangaWebView({
+    super.key,
+    required this.url,
+    required this.title,
+    this.closeWhenPassed = false,
+  });
 
   @override
   ConsumerState<MangaWebView> createState() => _MangaWebViewState();
@@ -38,6 +49,8 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
     super.didChangeDependencies();
     if (_initialized) return;
     _initialized = true;
+    // Linux cannot read the web view's cookies this way.
+    if (widget.closeWhenPassed && !Platform.isLinux) _watchCheck();
     if (Platform.isLinux || Platform.isWindows) {
       _runWebViewDesktop();
     } else {
@@ -53,12 +66,41 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
     // (e.g. router/back) without going through _popWebviewRoute — otherwise the
     // periodic timer keeps hitting a closed WebView and pins this State.
     _cookieTimer?.cancel();
+    _checkTimer?.cancel();
     if (Platform.isLinux) {
       _closeDesktopWebview();
     } else {
       _closeBrowser();
     }
     super.dispose();
+  }
+
+  CloudflareObserver? _check;
+  Timer? _checkTimer;
+  bool _checking = false;
+
+  void _watchCheck() {
+    final check = _check = CloudflareObserver(widget.url);
+    unawaited(check.prepare());
+    _checkTimer = Timer.periodic(const Duration(milliseconds: 500), (_) async {
+      final controller = _webViewController;
+      if (_checking || controller == null) return;
+      _checking = true;
+      try {
+        if (!((await check.poll(controller))?.keepsCookies ?? false)) return;
+        await check.save(controller);
+        // Not again when the user is closing it at the same moment.
+        if (!mounted || _routePopped) return;
+        if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+        _checkTimer?.cancel();
+        _routePopped = true;
+        Navigator.pop(context, true);
+      } catch (e, stackTrace) {
+        recordError(e, stack: stackTrace, source: 'webview check');
+      } finally {
+        _checking = false;
+      }
+    });
   }
 
   bool _browserClosed = false;
@@ -193,6 +235,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
         controller: (controller) {
           _webViewController = controller;
         },
+        check: _check,
         onProgress: (progress) async {
           final canGoback = await _webViewController?.canGoBack();
           final canGoForward = await _webViewController?.canGoForward();
@@ -213,7 +256,10 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
           // dispose() and the in-app close button don't try to close/dispose
           // it again, then pop this route once.
           _browserClosed = true;
-          if (mounted) Navigator.pop(context);
+          if (mounted && !_routePopped) {
+            _routePopped = true;
+            Navigator.pop(context);
+          }
         },
       );
       await browser!.openUrlRequest(
@@ -417,7 +463,10 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
                       onWebViewCreated: (controller) async {
                         _webViewController = controller;
                       },
+                      onReceivedHttpError: (_, request, response) =>
+                          _check?.httpError(request, response),
                       onLoadStart: (controller, url) async {
+                        _check?.loadStarted();
                         setState(() {
                           _url = url.toString();
                         });
@@ -442,6 +491,7 @@ class _MangaWebViewState extends ConsumerState<MangaWebView> {
                             return NavigationActionPolicy.ALLOW;
                           },
                       onLoadStop: (controller, url) async {
+                        unawaited(_check?.loadStopped(controller));
                         if (mounted) {
                           setState(() {
                             _url = url.toString();
@@ -497,11 +547,13 @@ class MyInAppBrowser extends InAppBrowser {
   void Function(InAppWebViewController) controller;
   void Function(int) onProgress;
   void Function() onExitCallback;
+  final CloudflareObserver? check;
   MyInAppBrowser({
     required this.context,
     required this.controller,
     required this.onProgress,
     required this.onExitCallback,
+    this.check,
   }) : super(webViewEnvironment: webViewEnvironment);
 
   @override
@@ -520,8 +572,16 @@ class MyInAppBrowser extends InAppBrowser {
   }
 
   @override
+  void onLoadStart(url) => check?.loadStarted();
+
+  @override
+  void onReceivedHttpError(request, errorResponse) =>
+      check?.httpError(request, errorResponse);
+
+  @override
   void onLoadStop(url) async {
     if (webViewController != null) {
+      unawaited(check?.loadStopped(webViewController!));
       final ua =
           await webViewController!.evaluateJavascript(
             source: "navigator.userAgent",

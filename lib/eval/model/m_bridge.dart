@@ -900,7 +900,8 @@ const List<String> _textualDateFormats = [
 /// toast before it runs. Returns a function that dismisses the toast.
 void Function() botToast(
   String title, {
-  int second = 10,
+  // Null keeps the toast until its returned function closes it.
+  int? second = 10,
   double? fontSize,
   double alignX = 0,
   double alignY = 0.99,
@@ -924,13 +925,16 @@ void Function() botToast(
     onlyOne: onlyOne,
     dismissDirections: dismissDirections,
     align: Alignment(alignX, alignY),
-    duration: Duration(seconds: second),
+    duration: second == null ? null : Duration(seconds: second),
     animationDuration: Duration(milliseconds: animationDuration),
     animationReverseDuration: Duration(milliseconds: animationDuration),
     toastBuilder: (cancel) {
       void resolveChallenge() {
         cancel();
-        context?.push("/mangawebview", extra: {'url': url, 'title': ''});
+        context?.push(
+          "/mangawebview",
+          extra: {'url': url, 'title': '', 'closeWhenPassed': true},
+        );
       }
 
       return Padding(

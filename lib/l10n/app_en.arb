@@ -379,6 +379,14 @@
   "share_app_logs": "Share logs",
   "share_app_logs_subtitle": "Includes recent activity, errors, app version and device details.",
   "share_logs_failed": "Couldn’t share logs. Please try again.",
+  "logs_saved": "Logs saved to {path}",
+  "@logs_saved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "failed": "Failed!",
   "n_days_ago": "{days} days ago",
   "today": "Today",
@@ -448,11 +456,20 @@
   "resume": "Resume",
   "current_chapter": "Current chapter",
   "current_episode": "Current episode",
+  "jump": "Jump",
+  "jump_to_chapter": "Jump to chapter",
+  "jump_to_episode": "Jump to episode",
+  "no_chapter_with_number": "There is no chapter {number}",
+  "@no_chapter_with_number": {"placeholders": {"number": {"type": "String"}}},
+  "no_episode_with_number": "There is no episode {number}",
+  "@no_episode_with_number": {"placeholders": {"number": {"type": "String"}}},
   "current_hidden": "Hidden by your filters",
   "current_hidden_nearest": "Hidden by your filters. Showing the nearest one.",
   "read": "Read",
   "watch": "Watch",
   "popular": "Popular",
+  "populars": "Populars",
+  "popular_not_refreshed": "Could not refresh, showing the saved list",
   "open_in_browser": "Open in browser",
   "clear_cookie": "Clear cookie",
   "show_page_number": "Show page number",
@@ -467,6 +484,15 @@
   "previous": "Previous {char}",
   "no_more_chapter": "There's no more chapter",
   "no_result": "No result",
+  "no_good_match": "{count, plural, =1{No good match. Tap to see 1 other title} other{No good match. Tap to see {count} other titles}}",
+  "@no_good_match": {
+    "description": "Under a source in global search that only returned titles unlike the searched one. Tapping opens the source's own search, which shows them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "send": "Send",
   "delete": "Delete",
   "start_downloading": "Start downloading now",
@@ -700,6 +726,34 @@
   "fullscreen_wayland_info": "Under Wayland, not applied on opening: switching the window to fullscreen can freeze the app (a Flutter bug).",
   "update_library": "Update library",
   "updating_library": "Updating library ({cur} / {max}) - Failed: {failed}",
+  "library_update_finished": "Library update finished: {checked} of {total} checked, {failed} failed",
+  "@library_update_finished": {
+    "placeholders": {
+      "checked": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "library_update_stopped": "Library update stopped: {checked} of {total} checked, {failed} failed",
+  "@library_update_stopped": {
+    "placeholders": {
+      "checked": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "next_chapter": "Next chapter",
   "next_5_chapters": "Next 5 chapters",
   "next_10_chapters": "Next 10 chapters",
@@ -809,6 +863,24 @@
   "sources_cleared": "Sources cleared!!!",
   "repo_added": "Source repository added!",
   "repo_already_exists": "Repository already exists!",
+  "add_recommended_repos": "Add recommended",
+  "recommended_repos_added": "Added: {names}",
+  "@recommended_repos_added": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "recommended_repos_failed": "Could not be read, try again later: {names}",
+  "@recommended_repos_failed": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "recommended_repos_none_new": "All recommended repositories are already added.",
   "add_repo": "Add Repository?",
   "add_repo_sources_to_add": "Extension lists that will be added:",
   "add_repo_warning": "Extensions from these repositories run inside the app. Only add repositories you trust.",
@@ -1300,9 +1372,41 @@
   "source": "Source",
   "something_went_wrong": "Something went wrong",
   "startup_failed": "Mangayomi could not finish starting up",
+  "sources_blocked": "{count, plural, =1{1 source blocked the request} other{{count} sources blocked the request}}",
+  "@sources_blocked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "blocked_checking": "Checking the page in the background",
+  "blocked_needs_person": "Cloudflare wants a person to check. Tap to open the page",
+  "blocked_refused": "The site itself blocks this connection. Another network may work",
+  "blocked_unreachable": "The site's page did not open in time. Tap to try it yourself",
+  "blocked_page_missing": "The site has no page at this address (404). The source may be out of date",
+  "blocked_after_check": "The page opens in a browser, but the site still blocks the app",
+  "source_unreachable": "The site could not be reached. It may be offline, or blocked on this network",
+  "source_extension_error": "The extension may need an update: {message}",
+  "@source_extension_error": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "sources_failed": "{count, plural, =1{1 source failed} other{{count} sources failed}}",
+  "@sources_failed": {
+    "description": "Header of the collapsed group in global search holding every source that gave an error instead of an answer.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "sources_with_no_results": "{count, plural, =1{1 source with no results} other{{count} sources with no results}}",
   "@sources_with_no_results": {
-    "description": "Header of the collapsed group in global search holding every source that failed or found nothing.",
+    "description": "Header of the collapsed group in global search holding every source that answered and found nothing.",
     "placeholders": {
       "count": {
         "type": "int"

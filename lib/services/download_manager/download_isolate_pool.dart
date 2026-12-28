@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:isolate';
 import 'dart:async';
 import 'dart:io';
@@ -563,7 +564,12 @@ Future<void> processPageDownloads(
     while (queue.isNotEmpty && !gaveUp) {
       final pageUrl = queue.removeFirst();
       try {
-        await downloadPage(pageUrl, client, fallbackClient: fallbackClient);
+        await downloadPage(
+          pageUrl,
+          client,
+          fallbackClient: fallbackClient,
+          itemType: params.itemType,
+        );
         completed++;
         failuresInARow = 0;
         replyPort.send(
@@ -613,6 +619,7 @@ Future<void> downloadPage(
   PageUrl pageUrl,
   Client client, {
   Client? fallbackClient,
+  ItemType itemType = ItemType.manga,
 }) async {
   const patience = Duration(seconds: 30);
   var attempt = 0;
@@ -640,7 +647,13 @@ Future<void> downloadPage(
       if (builder.isEmpty) {
         throw DownloadPoolException('the site sent an empty page');
       }
-      return builder.takeBytes();
+      final bytes = builder.takeBytes();
+      if (itemType == ItemType.manga) {
+        _validateMangaPage(
+          Response.bytes(bytes, 200, headers: response.headers),
+        );
+      }
+      return bytes;
     },
     3,
     // Once both clients have been told so.
@@ -653,7 +666,16 @@ Future<void> downloadPage(
   final targetFile = File(
     path.setExtension(pageUrl.fileName!, detectImageExtension(bytes)),
   );
-  await targetFile.writeAsBytes(bytes);
+  // Resume and CBZ packing trust the final filename. If a pause kills this
+  // worker mid-write, only the temporary file may be left behind.
+  final partial = File('${pageUrl.fileName!}.part');
+  try {
+    await partial.writeAsBytes(bytes);
+    await partial.rename(targetFile.path);
+  } catch (_) {
+    if (await partial.exists()) await partial.delete();
+    rethrow;
+  }
 }
 
 /// Process a video file download
@@ -706,7 +728,7 @@ Future<void> downloadFile(
 ) async {
   try {
     if (itemType != ItemType.anime) {
-      await downloadPage(pageUrl, client);
+      await downloadPage(pageUrl, client, itemType: itemType);
     } else {
       // Retain bytes between attempts only when the server supplies a validator.
       // If it ignores Range/If-Range, restart instead of appending a full body.
@@ -835,6 +857,39 @@ Future<void> downloadFile(
     throw DownloadPoolException(
       'Failed to process file: ${pageUrl.fileName!}',
       e,
+    );
+  }
+}
+
+final _pageErrorPrefix = RegExp(
+  r'^(?:<!doctype|<html\b|<head\b|<body\b|\{|\[)',
+  caseSensitive: false,
+);
+
+void _validateMangaPage(Response response) {
+  final bytes = response.bodyBytes;
+  // Content-Length refers to the encoded body when the client decompresses it.
+  final encoding = response.headers[HttpHeaders.contentEncodingHeader];
+  final expected = int.tryParse(
+    response.headers[HttpHeaders.contentLengthHeader] ?? '',
+  );
+  if ((encoding == null || encoding == 'identity') &&
+      expected != null &&
+      bytes.length < expected) {
+    throw DownloadPoolException('Incomplete manga page');
+  }
+
+  // Some sources serve real images with the wrong Content-Type. Check the
+  // body for common error documents while preserving unknown image formats.
+  final prefix = utf8
+      .decode(
+        Uint8List.sublistView(bytes, 0, min(bytes.length, 256)),
+        allowMalformed: true,
+      )
+      .trimLeft();
+  if (prefix.isEmpty || _pageErrorPrefix.hasMatch(prefix)) {
+    throw DownloadPoolException(
+      'Expected a manga page, received an empty or error response',
     );
   }
 }

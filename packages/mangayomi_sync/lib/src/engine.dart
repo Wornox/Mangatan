@@ -11,6 +11,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'same_title.dart';
 import 'store.dart';
 import 'validation.dart';
 
@@ -75,7 +76,22 @@ class SyncEngine {
 
     for (final row in request.rows['manga']!) {
       final incoming = row['clientId'] as int;
-      final clientId = _adopt('manga', incoming, _mangaKey(row), mangaRemap);
+      final clientId = _adopt(
+        'manga',
+        incoming,
+        _mangaKey(row),
+        mangaRemap,
+        // Languages of one source share its name and their titles' links.
+        same: (stored) {
+          final held = jsonDecode(stored.data!) as Map<String, dynamic>;
+          return isSameSource(
+            sourceId: row['sourceId'] as int?,
+            source: row['source'] as String?,
+            otherSourceId: held['sourceId'] as int?,
+            otherSource: held['source'] as String?,
+          );
+        },
+      );
       row['clientId'] = clientId;
       if (_upsert('manga', row, naturalKey: _mangaKey(row))) {
         applied['manga']!.add(clientId);
@@ -158,17 +174,21 @@ class SyncEngine {
   }
 
   /// The clientId to store [incoming] under: the one already stored for the
-  /// same [naturalKey] when [incoming] is new, recorded in [remap] for the
-  /// device to adopt.
+  /// same [naturalKey], and passing [same], when [incoming] is new, recorded
+  /// in [remap] for the device to adopt.
   int _adopt(
     String entity,
     int incoming,
     String? naturalKey,
-    Map<int, int> remap,
-  ) {
+    Map<int, int> remap, {
+    bool Function(StoredRow stored)? same,
+  }) {
     var clientId = _canonical(entity, incoming);
     if (naturalKey != null && _store.get(entity, clientId) == null) {
-      final match = _store.liveByNaturalKey(entity, naturalKey);
+      final match = _store
+          .liveByNaturalKey(entity, naturalKey)
+          .where((stored) => same == null || same(stored))
+          .firstOrNull;
       if (match != null && match.clientId != clientId) {
         clientId = match.clientId;
         _store.put(

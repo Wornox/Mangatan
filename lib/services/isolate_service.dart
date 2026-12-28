@@ -14,11 +14,33 @@ import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/services/http/m_client.dart';
 import 'package:mangayomi/utils/log/log.dart';
 
+/// The filters to search with: [filters], or the source's own defaults when
+/// there are none.
+///
+/// A search over many sources has no filters to pass, but extensions read
+/// theirs by position. Without them some fail, and some search the wrong thing
+/// and answer with unrelated titles. The Mihon server fills in the defaults by
+/// itself, and the other kinds do not read filters in a title search.
+@visibleForTesting
+List<dynamic> searchFilters(ExtensionService service, List<dynamic> filters) {
+  if (filters.isNotEmpty) return filters;
+  return switch (service.source.sourceCodeLanguage) {
+    SourceCodeLanguage.javascript ||
+    SourceCodeLanguage.dart => service.getFilterList().filters,
+    _ => filters,
+  };
+}
+
 class _IsolateData {
   final SendPort sendPort;
   final RootIsolateToken rootIsolateToken;
+  final String databaseDirectory;
 
-  _IsolateData({required this.sendPort, required this.rootIsolateToken});
+  _IsolateData({
+    required this.sendPort,
+    required this.rootIsolateToken,
+    required this.databaseDirectory,
+  });
 }
 
 class _IsolateWorker {
@@ -35,6 +57,7 @@ class _IsolateWorker {
       _IsolateData(
         sendPort: receivePort!.sendPort,
         rootIsolateToken: rootToken,
+        databaseDirectory: isar.directory!,
       ),
     );
 
@@ -120,7 +143,7 @@ class GetIsolateService {
       case 'getLatestUpdates':
         return service.getLatestUpdates(page!);
       case 'search':
-        return service.search(query!, page!, filters!);
+        return service.search(query!, page!, searchFilters(service, filters!));
       case 'getVideoList':
         return service.getVideoList(url!);
       case 'getPageList':
@@ -143,7 +166,12 @@ class GetIsolateService {
 
     await initializeDateFormatting();
 
-    isar = await StorageProvider().initDB(null, inspector: kDebugMode);
+    // The main isolate already selected the directory and ran migrations.
+    // Repeating them here can mark an already refreshed tracker as pending.
+    isar = await StorageProvider().openDatabase(
+      isolateData.databaseDirectory,
+      inspector: kDebugMode,
+    );
 
     final receivePort = ReceivePort();
     Zone.current
