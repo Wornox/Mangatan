@@ -103,7 +103,9 @@ import 'package:mangayomi/modules/more/settings/appearance/providers/app_ui_scal
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/utils/startup_error_hint.dart';
 export 'package:mangayomi/services/discord_rpc.dart' show discordRpc;
+import 'package:mangayomi/services/app_folders.dart';
 import 'package:mangayomi/services/perf/startup_trace.dart';
+import 'package:mangayomi/utils/restart_app.dart';
 import 'package:mangayomi/services/preview_library_copy.dart';
 import 'package:mangayomi/services/preview_profile.dart';
 
@@ -220,25 +222,39 @@ void main(List<String> args) async {
     // Caught errors are kept for everyone, unlike the verbose log behind
     // "Enable logs". Anything raised before this is held in memory and
     // written out here.
-    unawaited(
-      storage
-          .getDefaultDirectory()
-          .then((directory) async {
-            await CrashReports.init(directory);
-            // After CrashReports, because a native crash from the last run
-            // is recorded into it.
-            await NativeCrashHandler.init(directory);
-          })
-          .catchError((_) {}),
-    );
     Object? startupError;
     try {
-      isar = await storage.initDB(null, inspector: kDebugMode);
-      if (isPreviewBuild) {
-        await cleanPreviewLibrary(
-          isar,
-          hasPreviewProfile ? PreviewProfile.ofThisUser().library : null,
-        );
+      if (AppFolders.canMoveData) (await AppFolders.load()).checkData();
+    } catch (error) {
+      // Not written to the log, which is in the folder that is missing.
+      startupError = error;
+    }
+    final dataFolderFailed = startupError != null;
+    if (!dataFolderFailed) {
+      unawaited(
+        storage
+            .getDefaultDirectory()
+            .then((directory) async {
+              await CrashReports.init(directory);
+              // After CrashReports, because a native crash from the last run
+              // is recorded into it.
+              await NativeCrashHandler.init(directory);
+            })
+            .catchError((_) {}),
+      );
+    }
+    try {
+      if (!dataFolderFailed) {
+        isar = await storage.initDB(null, inspector: kDebugMode);
+        if (AppFolders.canMoveData) {
+          await (await AppFolders.load()).takeCarried(isar);
+        }
+        if (isPreviewBuild) {
+          await cleanPreviewLibrary(
+            isar,
+            hasPreviewProfile ? PreviewProfile.ofThisUser().library : null,
+          );
+        }
       }
     } catch (e, st) {
       AppLogger.log('DB init failed: $e\n$st', logLevel: LogLevel.error);
@@ -250,7 +266,10 @@ void main(List<String> args) async {
     if (Platform.isAndroid) FlutterForegroundTask.initCommunicationPort();
     runApp(
       startupError != null
-          ? _StartupErrorApp(error: startupError.toString())
+          ? _StartupErrorApp(
+              error: startupError.toString(),
+              dataFolderFailed: dataFolderFailed,
+            )
           : ProviderScope(
               child: MyApp(
                 initialAppLink: initialDesktopAppLinkFromArguments(
@@ -301,7 +320,10 @@ void _handleUncaughtError(Object error, StackTrace stack) {
 
 class _StartupErrorApp extends StatelessWidget {
   final String error;
-  const _StartupErrorApp({required this.error});
+
+  /// Whether the folder the user chose for the library is the problem.
+  final bool dataFolderFailed;
+  const _StartupErrorApp({required this.error, this.dataFolderFailed = false});
 
   @override
   Widget build(BuildContext context) {
@@ -336,6 +358,27 @@ class _StartupErrorApp extends StatelessWidget {
                   error,
                   style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                 ),
+                if (dataFolderFailed) ...[
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      const FilledButton(
+                        onPressed: restartApp,
+                        child: Text('Try again'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () async {
+                          await AppFolders.forgetData();
+                          await restartApp();
+                        },
+                        child: const Text('Use the default folder'),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

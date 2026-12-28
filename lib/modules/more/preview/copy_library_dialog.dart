@@ -1,12 +1,11 @@
 import 'dart:io';
-import 'dart:ui' show AppExitType;
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/services/preview_library_copy.dart';
 import 'package:mangayomi/services/preview_profile.dart';
 import 'package:mangayomi/utils/error_toast.dart';
+import 'package:mangayomi/utils/restart_app.dart';
 import 'package:shiori/shiori.dart';
 
 // Only test builds show these, so they are in English and not in the
@@ -26,16 +25,8 @@ Future<void> showCopyLibraryDialog(BuildContext context) async {
     context: context,
     barrierDismissible: false,
     builder: (_) =>
-        CopyLibraryDialog(profile: profile, source: source, restart: _restart),
+        CopyLibraryDialog(profile: profile, source: source, restart: restartApp),
   );
-}
-
-Future<void> _restart() async {
-  await Process.start(Platform.resolvedExecutable, [
-    restartedArgument,
-  ], mode: ProcessStartMode.detached);
-  // Stops the extension server on the way out, as closing the window does.
-  await ServicesBinding.instance.exitApplication(AppExitType.cancelable);
 }
 
 class CopyLibraryDialog extends StatefulWidget {

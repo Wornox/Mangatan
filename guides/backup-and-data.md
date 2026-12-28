@@ -22,4 +22,5 @@ server's data does not overwrite what you restored.
 ## Storage
 
 Set the download location, clear the chapter and episode cache (now or on
-every launch), and run **Clean up** under Library maintenance.
+every launch), and run **Clean up** under Library maintenance. To move the
+library itself, see [Choosing folders](folders.md).

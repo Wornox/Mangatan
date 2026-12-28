@@ -1,4 +1,7 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
+import 'package:mangayomi/modules/more/data_and_storage/providers/auto_backup.dart';
+import 'package:mangayomi/modules/more/settings/downloads/providers/downloads_state_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +54,8 @@ void main() {
               .overrideWith((ref) async => throw StateError('offline test')),
           // Reads Isar, which is not open in a test.
           localFoldersStateProvider.overrideWith(_StubLocalFolders.new),
+          downloadLocationStateProvider.overrideWith(_StubDownloads.new),
+          autoBackupLocationStateProvider.overrideWith(_StubBackups.new),
           hideItemsStateProvider.overrideWith(_StubHideItems.new),
           mergeLibraryNavMobileStateProvider.overrideWith(_StubMergeNav.new),
         ],
@@ -309,6 +314,46 @@ void main() {
         find.widgetWithText(OutlinedButton, 'Restore a backup'),
         findsNothing,
       );
+    });
+  });
+
+  group('folders', () {
+    testWidgets('are chosen on a page of their own, off the usual way', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Choose folders'));
+      await tester.pumpAndSettle();
+      expect(find.text('Download location'), findsOneWidget);
+      expect(find.text('Backup location'), findsOneWidget);
+      // Leaving from here would end the first run in the middle of it.
+      expect(find.widgetWithText(TextButton, 'Skip for now'), findsNothing);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome to Mangayomi'), findsOneWidget);
+    });
+
+    testWidgets('are not offered on a television', (tester) async {
+      debugIsTvOverride = true;
+      await pump(tester);
+      expect(find.text('Choose folders'), findsNothing);
+    });
+
+    testWidgets('a chosen folder shows, and can be taken back', (tester) async {
+      final previous = FilePickerPlatform.instance;
+      FilePickerPlatform.instance = _FolderPicker('/picked/downloads');
+      addTearDown(() => FilePickerPlatform.instance = previous);
+      await pump(tester);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Choose folders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Download location'));
+      await tester.pumpAndSettle();
+      expect(find.text('/picked/downloads'), findsOneWidget);
+      await tester.tap(find.byTooltip('Use the default folder'));
+      await tester.pumpAndSettle();
+      expect(find.text('/picked/downloads'), findsNothing);
+      expect(find.text('/default/downloads'), findsOneWidget);
     });
   });
 
@@ -608,6 +653,37 @@ class _StubRepoState extends ExtensionsRepoState {
   // the add as failed.
   @override
   Future<void> set(List<Repo> value) async => state = value;
+}
+
+class _FolderPicker extends FilePickerPlatform {
+  _FolderPicker(this.path);
+  final String path;
+
+  @override
+  Future<String?> getDirectoryPath({
+    String? dialogTitle,
+    String? initialDirectory,
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    AndroidOptions androidOptions = const AndroidOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => path;
+}
+
+class _StubDownloads extends DownloadLocationState {
+  @override
+  (String, String) build() => ('/default/downloads', '');
+
+  @override
+  void set(String location) => state = (state.$1, location);
+}
+
+class _StubBackups extends AutoBackupLocationState {
+  @override
+  (String, String) build() => ('/default/backup', '');
+
+  @override
+  void set(String location) => state = (state.$1, location);
 }
 
 class _StubLocalFolders extends LocalFoldersState {
