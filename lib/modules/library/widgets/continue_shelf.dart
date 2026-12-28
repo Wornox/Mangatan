@@ -10,6 +10,7 @@ import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
+import 'package:mangayomi/services/reading_profiles.dart';
 import 'package:mangayomi/utils/extensions/chapter_extensions.dart';
 import 'package:shiori/shiori.dart';
 
@@ -29,7 +30,7 @@ final continueShelfProvider = NotifierProvider<ContinueShelfState, bool>(
 );
 
 /// A series to pick up again: where the reader stopped, and how far through
-/// the series that is.
+/// that chapter or episode they were.
 class ContinueEntry {
   const ContinueEntry({
     required this.manga,
@@ -40,8 +41,34 @@ class ContinueEntry {
   final Manga manga;
   final Chapter chapter;
 
-  /// Read chapters over all chapters, 0 to 1.
+  /// How far through [chapter] the reader is, 0 to 1. 0 when not known.
   final double progress;
+}
+
+/// How long a chapter is, in the unit its saved position counts in: pages for
+/// manga, milliseconds for anime. Novels save a fraction, so theirs is 1.
+/// 0 when it is not known, as for an episode never opened on this version.
+num chapterLength(Manga manga, Chapter chapter) => switch (manga.itemType) {
+  ItemType.manga => ReadingProfile.series(
+    'manga',
+    manga.id,
+  ).get('pages.${chapter.id}', 0),
+  ItemType.anime => int.tryParse(chapter.duration ?? '') ?? 0,
+  ItemType.novel => 1,
+};
+
+/// How far through [chapter] its saved position is, 0 to 1. Returns 0 when
+/// that cannot be told, so that no bar is drawn rather than a wrong one.
+double chapterProgress(Chapter chapter, num length) {
+  if (chapter.isRead ?? false) return 1;
+  final saved = chapter.lastPageRead ?? '';
+  // '1' is also what every media type stores for "not started".
+  if (saved == '1') return 0;
+  final position = double.tryParse(saved) ?? 0;
+  // A position past the end means the two are not in the same unit, such as
+  // a source that gives the running time in seconds.
+  if (!(position > 0 && length > 0 && position <= length)) return 0;
+  return position / length;
 }
 
 /// The series to offer under "Continue": the most recently read first, each
@@ -54,6 +81,7 @@ List<ContinueEntry> continueEntries(
   required Map<int, Chapter> chapterById,
   required Map<int, Manga> mangaById,
   int limit = 12,
+  num Function(Manga, Chapter) lengthOf = chapterLength,
 }) {
   int when(History h) => int.tryParse(h.date ?? '') ?? 0;
   final sorted = [...history]..sort((a, b) => when(b).compareTo(when(a)));
@@ -64,13 +92,11 @@ List<ContinueEntry> continueEntries(
     final manga = mangaById[chapter?.mangaId ?? h.mangaId];
     if (chapter == null || manga == null || manga.id == null) continue;
     if (!(manga.favorite ?? false) || !seen.add(manga.id!)) continue;
-    final chapters = manga.chapters.toList();
-    final read = chapters.where((c) => c.isRead ?? false).length;
     out.add(
       ContinueEntry(
         manga: manga,
         chapter: chapter,
-        progress: chapters.isEmpty ? 0 : read / chapters.length,
+        progress: chapterProgress(chapter, lengthOf(manga, chapter)),
       ),
     );
     if (out.length == limit) break;
