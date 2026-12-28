@@ -46,4 +46,5 @@ in the reader or player to see them.
 ## Incognito and About
 
 Incognito mode records no history. **About** shows the version, licenses,
-error reports and **Share logs**.
+error reports, **Share logs** and the
+[check for new versions](getting-started.md#updating).

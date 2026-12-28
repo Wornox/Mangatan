@@ -86,6 +86,11 @@ Future<UpdateInfo?> checkForUpdate(Ref ref) async {
   return _getUpdateIfAvailable();
 }
 
+/// Where this fork publishes its versions. Upstream counts its own, so 1.3.6
+/// there is older than 1.0.0 here.
+const releasesApiUrl =
+    'https://api.github.com/repos/Wornox/Mangatan/releases?per_page=30';
+
 /// Compares the running version against the latest release.
 /// Returns [UpdateInfo] when an update is available and assets for the current
 /// platform are ready, or `null` when already up-to-date or assets are still building.
@@ -152,12 +157,8 @@ Future<UpdateInfo?> performManualUpdateCheck() => _getUpdateIfAvailable();
 Future<UpdateInfo?> _fetchLatestRelease() async {
   try {
     final http = MClient.init(reqcopyWith: {'useDartHttpClient': true});
-    // The newest published release, pre-releases included: Mangatan ships
-    // its betas to the same channel.
     final res = await http.get(
-      Uri.parse(
-        'https://api.github.com/repos/1Selxo/Mangatan/releases?per_page=10',
-      ),
+      Uri.parse(releasesApiUrl),
       headers: {'Accept': 'application/vnd.github.v3+json'},
     );
     if (res.statusCode != 200) {
@@ -166,43 +167,44 @@ Future<UpdateInfo?> _fetchLatestRelease() async {
       }
       return null;
     }
-    final release = (jsonDecode(res.body) as List<dynamic>)
-        .cast<Map<String, dynamic>>()
-        .where((release) => release['draft'] != true)
-        .firstOrNull;
-    if (release == null) return null;
-    final tagName =
-        (release['tag_name'] as String?) ?? (release['name'] as String?) ?? '';
-    // Tags may carry a prefix (private-v1.2.3); the version is the numbers
-    // and any pre-release after them.
-    final cleanVersion =
-        RegExp(r'\d+(?:\.\d+)*(?:-[0-9A-Za-z.]+)?')
-            .firstMatch(tagName)
-            ?.group(0) ??
-        '';
-    if (cleanVersion.isEmpty) return null;
-
-    final body = (release['body'] as String?) ?? '';
-    final htmlUrl = (release['html_url'] as String?) ?? '';
-    final rawAssets = release['assets'] as List<dynamic>? ?? [];
-    final assets = <UpdateAsset>[
-      for (final asset in rawAssets.cast<Map<String, dynamic>>())
-        if (asset['browser_download_url'] case final Object url)
-          UpdateAsset('$url', size: (asset['size'] as num?)?.toInt() ?? 0),
-    ];
-
-    return UpdateInfo(
-      version: cleanVersion,
-      notes: body,
-      pageUrl: htmlUrl,
-      assets: assets,
-      publishedAt: DateTime.tryParse((release['published_at'] as String?) ?? '')
-          ?.toLocal(),
-    );
+    return newestRelease(jsonDecode(res.body) as List<dynamic>);
   } catch (e, st) {
     if (kDebugMode) {
       log('Error fetching latest release: $e\n$st');
     }
     return null;
   }
+}
+
+/// The newest version among GitHub's [releases], or `null` without one.
+/// Versions are tagged v1.2.3 or v1.2.3-beta.1; the page of test builds, with
+/// the tag "preview", is not one.
+@visibleForTesting
+UpdateInfo? newestRelease(List<dynamic> releases) {
+  final versionTag = RegExp(r'^v(\d+(?:\.\d+)*(?:-[0-9A-Za-z.]+)?)$');
+  UpdateInfo? newest;
+  for (final release in releases.cast<Map<String, dynamic>>()) {
+    if (release['draft'] == true) continue;
+    final version = versionTag
+        .firstMatch((release['tag_name'] as String?) ?? '')
+        ?.group(1);
+    if (version == null) continue;
+    if (newest != null && compareVersions(newest.version, version) >= 0) {
+      continue;
+    }
+    final assets = release['assets'] as List<dynamic>? ?? [];
+    newest = UpdateInfo(
+      version: version,
+      notes: (release['body'] as String?) ?? '',
+      pageUrl: (release['html_url'] as String?) ?? '',
+      assets: [
+        for (final asset in assets.cast<Map<String, dynamic>>())
+          if (asset['browser_download_url'] case final Object url)
+            UpdateAsset('$url', size: (asset['size'] as num?)?.toInt() ?? 0),
+      ],
+      publishedAt: DateTime.tryParse((release['published_at'] as String?) ?? '')
+          ?.toLocal(),
+    );
+  }
+  return newest;
 }

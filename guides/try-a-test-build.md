@@ -4,7 +4,8 @@ Every pull request into the work branch builds a preview for Windows, and one fo
 Android when somebody asks for it. Every merge builds the real app for both. The
 newest 15 builds of each are on the public
 [test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview).
-They are unfinished work.
+They are unfinished work. For finished versions, see
+[getting started](getting-started.md#get-a-build).
 
 ## Windows: Mangatan Builds
 
@@ -75,7 +76,9 @@ change on the phone, for example in the thread where the change was made.
 
 ### Update the real app
 
-Every merge also builds the real app. On the
+The finished versions are on the
+[releases page](https://github.com/Wornox/Mangatan/releases/latest). To get merged
+work before it is released: every merge also builds the real app. On the
 [test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview), tap
 **Android, updates your real app** under the build you want. It keeps your data,
 but make a backup first. Android refuses a build with a lower number than the one

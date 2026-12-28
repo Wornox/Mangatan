@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## Mangatan Sync 1.0.0+271 - 2026-12-28
+
+The first version of this fork with a number of its own. It is based on
+Mangatan 1.3.6. Everything that differs from it is in the
+[release notes](docs/releases/sync-v1.0.0.md).
+
+- The update check looks at this fork's releases, not upstream's.
+- Extensions that ask for a lowest app version are checked against the Mangatan
+  version this fork is based on, so its own lower number hides none.
 
 - Fixed sync mixing up two library copies of one title from different sources,
   or from two languages of one source. Removing one copy from the library
@@ -11,8 +19,7 @@
   chapter. The error message names the page and the reason.
 - Fixed extensions built with Kotlin 2.4, such as Kavita 1.6.31, failing on
   Windows with "must be InterfaceMethodref constant".
-- The new version window no longer offers to download or open upstream's
-  release, which would replace this app. It still shows the version and notes.
+- The new version window has no download button. It shows the version and notes.
 - **Share logs** saves a text file on Windows, where the share window failed.
 
 ## 1.3.6+228 - 2026-12-26

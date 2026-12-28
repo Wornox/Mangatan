@@ -40,7 +40,7 @@ class DownloadFileScreen extends ConsumerStatefulWidget {
   final List<String>? androidAbis;
 
   /// Whether the dialog has a button that gets the update. Off in this fork:
-  /// the releases are upstream's, and installing one would replace this app.
+  /// new versions are installed by hand from the releases page.
   final bool offerDownload;
 
   const DownloadFileScreen({

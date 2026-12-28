@@ -25,9 +25,13 @@ import 'package:mangayomi/services/mihon_source_preferences.dart';
 import 'package:mangayomi/utils/error_toast.dart';
 import 'package:mangayomi/utils/extension_language_defaults.dart';
 import 'package:mangayomi/utils/log/logger.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/utils/ascii_json.dart';
+
+/// The Mangatan version this fork contains. Extensions name the lowest app
+/// version they need by upstream's numbers, not by this fork's own. Raise it
+/// when a newer upstream version is merged in.
+const upstreamVersion = '1.3.6';
 
 /// The extensions [repo] lists for [itemType] that this version of the app
 /// can run. A Mihon APK becomes one row per source it holds, all sharing the
@@ -71,8 +75,6 @@ Future<List<Source>> fetchRepoSources({
     catalogError = error;
     catalogStackTrace = stackTrace;
   }
-  final info = await PackageInfo.fromPlatform();
-
   final ids = await MihonSourceIds.load(isar, itemType);
   final allSources = (catalog?.entries ?? const <Map<String, dynamic>>[])
       .expand((e) sync* {
@@ -149,7 +151,7 @@ Future<List<Source>> fetchRepoSources({
             source.sourceCodeLanguage == SourceCodeLanguage.lnreader ||
             source.appMinVerReq == null ||
             source.appMinVerReq!.isEmpty ||
-            compareVersions(info.version, source.appMinVerReq!) > -1,
+            compareVersions(upstreamVersion, source.appMinVerReq!) > -1,
       )
       .toList();
   if (allSources.isEmpty) {

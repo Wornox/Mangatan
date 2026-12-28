@@ -1,13 +1,23 @@
-# Mangatan (personal fork)
+# Mangatan Sync
 
-This is a hobby project: a fork of
-[1Selxo/Mangatan](https://github.com/1Selxo/Mangatan), which builds on
-[Mangayomi](https://github.com/kodjodevf/mangayomi), changed for personal
-use. It is an app for reading manga and novels, watching anime and learning
-languages through dictionary lookup and OCR.
+An app for reading manga and novels, watching anime and learning languages
+through dictionary lookup and OCR, on Windows and Android.
 
-It is not the official Mangatan, and the upstream authors do not support it.
-Report problems with this fork here, not upstream.
+**Mangatan Sync 1.0.0 is based on [Mangatan](https://github.com/1Selxo/Mangatan)
+1.3.6**, which builds on [Mangayomi](https://github.com/kodjodevf/mangayomi).
+It has everything Mangatan 1.3.6 has, plus the changes listed below.
+
+This is a hobby project for personal use. It is not the official Mangatan, and
+the upstream authors do not support it. Report problems with this fork here,
+not upstream.
+
+## Download
+
+**[Newest version](https://github.com/Wornox/Mangatan/releases/latest)** for
+Windows (x64) and Android (64-bit ARM). See
+[how to install it](guides/getting-started.md#get-a-build). Other platforms are
+not built or tested here. Unfinished work is on the
+[test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview).
 
 ## Guides
 
@@ -15,26 +25,104 @@ Report problems with this fork here, not upstream.
 function and how to set it up. Start with
 [getting started](guides/getting-started.md).
 
-## What this fork changes
+## Everything changed compared with Mangatan 1.3.6
 
-- Device pairing for native sync, with a **Sync** button in the navigation,
-  sync after reading, and an auto sync option of 1 minute.
-- **Add source** button for synced titles whose extension is missing.
-- Chapters listed first to last by default, and a **Current chapter** button.
-- One-tap Jitendex, tap to look up and copy, and whole-sentence translation in
-  the dictionary popup.
-- Images load from sites that require a Referer, dropped connections are
-  retried, and one failing page no longer loses a chapter download.
-- Extensions such as Kavita load on Windows.
-- A phone-like layout in narrow desktop windows.
-- Its own Android app ID, so it installs next to Mangayomi.
+### Sync between your devices ([guide](guides/sync.md))
 
-## Builds
+- Pair devices with a QR code or a link. Native sync then runs over an
+  encrypted connection, without an account or password.
+- A **Sync** button in the navigation, which says why when it cannot sync.
+- Sync starts by itself after a finished chapter or episode and after adding or
+  removing a title. Auto sync can run every minute.
+- A change made while a sync is running is no longer left out.
+- Copies of one title from different sources, or two languages of one source,
+  stay separate. Removing one no longer removes the other.
+- **Add source** on a synced title whose extension is missing installs it from
+  your repositories and reopens the chapter.
 
-These are unfinished test builds for Windows (x64) and Android (arm64), on the
-[test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview).
-See [how to get a build](guides/getting-started.md#get-a-build). Other platforms are not built
-or tested here.
+### Finding titles ([guide](guides/searching-many-sources.md))
+
+- **Search** is the first tab of Browse, next to Sources and Extensions, and
+  keeps its results while you look at the other tabs.
+- All sources are searched at the same time, so a slow one holds up nothing.
+- Only titles that match your words are shown. Small typing mistakes are fine.
+- The Populars of each source are saved and show at once. **Refresh** loads new
+  ones.
+- Each source is searched with its own default filters, which fixes sources
+  that failed or returned unrelated titles.
+- Sources that failed are listed apart from those that found nothing, with the
+  reason in plain words.
+- **Add recommended** adds the known working extension repositories with one
+  button ([guide](guides/recommended-repositories.md)).
+
+### Blocked sites and connections
+
+- Cloudflare checks run in the background and many pass without a tap. Those
+  that want a person are listed, and the page closes by itself afterwards
+  ([guide](guides/blocked-sources.md)).
+- The list of blocked sources says what the block is: a check, a refused
+  connection, a missing page or a page that did not open.
+- Sites that moved to another address are followed after their check.
+- Requests are repeated when a site drops the connection without answering
+  ([guide](guides/when-a-chapter-does-not-load.md)).
+- Images load from sites that refuse requests without a Referer.
+- The reader says when a site no longer has a chapter.
+
+### Library and title pages ([guide](guides/library.md))
+
+- **Current chapter** scrolls the list to where you are, and **Jump** to a
+  chapter or episode number.
+- Chapters and episodes are listed first to last, unless you picked a sort.
+- The **Tracking** button is always there, greyed out until a tracker is set up.
+- A library update no longer hangs on a source that does not answer. It names
+  the title being checked, says at the end how many failed, and stops at once
+  when you press **Stop**.
+
+### Dictionary and translation ([guide](guides/tap-to-look-up.md))
+
+- **Download Jitendex** installs a Japanese to English dictionary with one
+  button.
+- A tap on recognized text copies the whole speech bubble, and a finger tap
+  always looks the word up.
+- **Translate whole sentence** in the popup shows the English and every word
+  with its reading, form and meanings.
+- The popup says when no dictionary is installed or a word is not found, and
+  scrolls with the mouse wheel on Windows.
+
+### Video ([guide](guides/watching-anime-on-windows.md))
+
+- The watch position is saved every 5 seconds, on pause and on closing, so a
+  crash loses a few seconds at most.
+- A resumed episode on Android no longer starts over.
+- Windows decodes video in software by default, which avoids a crash in Intel's
+  graphics driver. A crash when closing the window is fixed.
+
+### Downloads ([guide](guides/downloads-and-local-files.md))
+
+- One page that will not load no longer loses the chapter. The other pages are
+  kept, expired addresses are renewed, and the message names the page and the
+  reason.
+
+### Windows and Android app
+
+- Extensions built with Kotlin 2.4, such as Kavita 1.6.31, work on Windows.
+- Desktop windows as narrow as a phone get the phone layout.
+- The Windows download runs without installing the Visual C++ runtime first.
+- **Share logs** saves a text file on Windows, where the share window failed.
+- The Android app has its own ID, so it installs next to Mangayomi.
+- The app is called Mangatan Sync, has its own version numbers and looks for
+  new versions of this fork, not of upstream.
+
+### Test builds ([guide](guides/try-a-test-build.md))
+
+- **Mangatan Builds**, a small app for Windows and one for Android, lists the
+  test builds and starts or installs the one you pick.
+- Test builds keep [their own library](guides/preview-library.md) and never
+  sync. On Windows, a button copies your library into them.
+
+### Documentation
+
+- [Guides](guides/README.md) for every function and how to set it up.
 
 ## Building it yourself
 

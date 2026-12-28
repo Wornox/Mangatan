@@ -7,7 +7,8 @@ Kitsu, SIMKL and trakt.
 
 1. Open **Settings > Tracking** and log in to a service.
 2. Keep **Update progress after reading** on.
-3. On each title press **Tracking** and pick the matching entry.
+3. On each title press **Tracking** and pick the matching entry. The button is
+   greyed out, and opens these settings, until a tracker is set up.
 
 The sync to a tracker is one way: the app updates the service. **Logins are
 per device** and are not synced.

@@ -10,6 +10,7 @@
 | Lookup does nothing | See [tap to look up](tap-to-look-up.md#if-it-does-not-work) |
 | The app closes during video on Windows | Turn off **GPU video output** in the player's decoder settings |
 | APK will not install over the old one | It has a lower build number or another signing key |
+| The version went from 1.3.6 to 1.0.0 | That is right, see [version numbers](getting-started.md#version-numbers) |
 
 ## Reporting a problem
 

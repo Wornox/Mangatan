@@ -82,8 +82,8 @@ See [anime seasons](../docs/anime-seasons.md).
 **Tracking** links the title to a tracker: status, score, progress and dates.
 See [trackers](trackers-and-statistics.md).
 
-The button appears once at least one tracker, or **Track on this device**, is
-set up on this device.
+The button is greyed out until a tracker, or **Track on this device**, is set up
+on this device. Tapping it then opens the tracking settings.
 
 ## History
 
