@@ -13,7 +13,8 @@ import 'package:mangayomi/modules/more/about/providers/get_package_info.dart';
 import 'package:mangayomi/modules/more/about/providers/logs_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
-import 'package:mangayomi/services/fetch_sources_list.dart' show upstreamVersion;
+import 'package:mangayomi/services/fetch_sources_list.dart'
+    show upstreamVersion;
 import 'package:mangayomi/services/app_log_export.dart';
 import 'package:mangayomi/services/crash_report.dart';
 import 'package:mangayomi/utils/log/logger.dart';

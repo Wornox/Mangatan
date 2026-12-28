@@ -24,8 +24,11 @@ Future<void> showCopyLibraryDialog(BuildContext context) async {
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) =>
-        CopyLibraryDialog(profile: profile, source: source, restart: restartApp),
+    builder: (_) => CopyLibraryDialog(
+      profile: profile,
+      source: source,
+      restart: restartApp,
+    ),
   );
 }
 
