@@ -38,6 +38,7 @@ import 'package:mangayomi/services/download_manager/download_queue_order.dart';
 import 'package:mangayomi/services/download_manager/m_downloader.dart';
 import 'package:mangayomi/services/download_manager/page_download_failure.dart';
 import 'package:mangayomi/services/download_manager/downloaded_manga_artifact.dart';
+import 'package:mangayomi/utils/extensions/chapter_extensions.dart';
 import 'package:mangayomi/services/get_video_list.dart';
 import 'package:mangayomi/services/get_chapter_pages.dart';
 import 'package:mangayomi/services/http/m_client.dart';
@@ -98,6 +99,7 @@ Future<void> downloadChapter(
   // start delay/jitter (#621) apply no matter how the download was started.
   final sourceKey = chapterSourceKey(chapter);
   var acquired = false;
+  var touchedFiles = false;
   try {
     final maxConcurrent = ref.read(allowConcurrentDownloadsStateProvider)
         ? ref.read(concurrentDownloadsStateProvider)
@@ -150,6 +152,10 @@ Future<void> downloadChapter(
       chapter,
     ))!;
     await storageProvider.createDirectorySafely(mangaMainDirectory.path);
+    touchedFiles = true;
+    if (itemType == ItemType.anime) {
+      await chapter.clearLostEpisode(mangaMainDirectory);
+    }
     final metadataHeaders = (manga.isLocalArchive ?? false)
         ? null
         : ref.read(
@@ -838,6 +844,19 @@ Future<void> downloadChapter(
     keepAlive.close();
   } finally {
     await progressWrites.catchError((Object _) {});
+    // Cancelled on the way, even while the last parts were being joined:
+    // nothing on the list points to these files any more.
+    if (touchedFiles) {
+      // Lets a cancel still being written reach the list first.
+      await dbWriteQueue.run(() {});
+      if (isDownloadCancelled(chapter)) {
+        try {
+          await chapter.deleteCancelledEpisode();
+        } catch (_) {
+          // Files left behind must not hold the queue.
+        }
+      }
+    }
     if (acquired) DownloadGate.instance.release(sourceKey);
     unscheduleDownload(chapter.id);
     keepAlive.close();
