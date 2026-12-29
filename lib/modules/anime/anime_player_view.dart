@@ -79,6 +79,7 @@ import 'package:mangayomi/services/aniskip.dart';
 import 'package:mangayomi/services/mining/anime_sentence_audio_service.dart';
 import 'package:mangayomi/services/get_video_list.dart';
 import 'package:mangayomi/services/external_video.dart';
+import 'package:mangayomi/services/download_manager/jimaku_download.dart';
 import 'package:mangayomi/services/mining/jimaku_service.dart';
 import 'package:mangayomi/services/mining/dictionary_profile_resolver.dart';
 import 'package:mangayomi/services/mining/desktop_scene_capture.dart';
@@ -1380,13 +1381,13 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
       }
     } else if (!restoredJimaku && (_firstVid.subtitles?.isNotEmpty ?? false)) {
       try {
-        await _setSubtitleTrack(
-          _externalSubtitle(
-            subtitleFor(_firstVid.subtitles!, _subtitleOrder) ??
-                _firstVid.subtitles!.first,
-          ),
-          revision: revision,
-        );
+        final starting = startingSubtitle(_firstVid.subtitles!, _subtitleOrder);
+        if (starting != null) {
+          await _setSubtitleTrack(
+            _externalSubtitle(starting),
+            revision: revision,
+          );
+        }
       } catch (_) {}
     }
     if (!restoredJimaku) unawaited(_useSubtitlesOfSub(generation, revision));
@@ -1424,7 +1425,20 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
         }
       } catch (_) {}
     }
-    if (!restoredJimaku) await _autoLoadJimakuSubtitle(revision);
+    if (restoredJimaku) return;
+    if (_jimakuTracks.isEmpty) {
+      await _autoLoadJimakuSubtitle(revision);
+    } else {
+      // A new stream drops added tracks: list them again, unselected.
+      try {
+        await _attachJimakuSubtitles(null, revision);
+      } catch (error) {
+        AppLogger.log(
+          'Could not restore Jimaku subtitles: $error',
+          logLevel: LogLevel.warning,
+        );
+      }
+    }
   }
 
   SubtitleTrack _externalSubtitle(vid.Track track, {String? title}) {
@@ -1827,15 +1841,19 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
         if (cues.isNotEmpty) firstParsedPath ??= subtitleFile.path;
         _jimakuTracks[track] = cues;
       }
+      // A search switches to the result. Loading by itself only adds it to the
+      // menu, so the chosen subtitle stays.
       // Keep unknown encodings available for mpv's decoder, but prefer a
       // track that can also populate the cue list and sentence timings.
       await _attachJimakuSubtitles(
-        firstParsedPath ?? _jimakuTracks.keys.first.id,
+        showFeedback ? firstParsedPath ?? _jimakuTracks.keys.first.id : null,
         revision,
       );
-      if (showFeedback && _canSelectSubtitle(revision)) {
+      if (_canSelectSubtitle(revision)) {
         botToast(
-          subtitleFiles.length == 1
+          !showFeedback
+              ? 'Japanese subtitles available'
+              : subtitleFiles.length == 1
               ? 'Jimaku subtitle added'
               : 'Added ${subtitleFiles.length} Jimaku subtitles',
           second: 3,
@@ -1907,10 +1925,15 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
     }
   }
 
-  Future<void> _attachJimakuSubtitles(String selectedPath, int revision) async {
-    final selected = _jimakuTracks.keys.firstWhere(
-      (track) => track.id == selectedPath,
-    );
+  /// Adds the Jimaku tracks to the player, and switches to [selectedPath] if
+  /// there is one.
+  Future<void> _attachJimakuSubtitles(
+    String? selectedPath,
+    int revision,
+  ) async {
+    final selected = selectedPath == null
+        ? null
+        : _jimakuTracks.keys.firstWhere((track) => track.id == selectedPath);
     final platform = _player.platform;
     if (platform is NativePlayer) {
       for (final subtitle in _jimakuTracks.keys) {
@@ -1925,7 +1948,9 @@ mp.register_script_message('call_button_${button.id}_long', button${button.id}lo
         ]);
       }
     }
-    await _setSubtitleTrack(selected, revision: revision);
+    if (selected != null) {
+      await _setSubtitleTrack(selected, revision: revision);
+    }
   }
 
   void _updateRpcTimestamp() {
