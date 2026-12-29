@@ -13,6 +13,8 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+      - shell: bash
+        run: command -v unzip || choco install unzip --yes --no-progress
       - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.4"
