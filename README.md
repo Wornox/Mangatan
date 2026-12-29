@@ -3,7 +3,7 @@
 An app for reading manga and novels, watching anime and learning languages
 through dictionary lookup and OCR, on Windows and Android.
 
-**Mangatan Sync 1.0.1 is based on [Mangatan](https://github.com/1Selxo/Mangatan)
+**Mangatan Sync 1.0.2 is based on [Mangatan](https://github.com/1Selxo/Mangatan)
 1.3.6**, which builds on [Mangayomi](https://github.com/kodjodevf/mangayomi).
 It has everything Mangatan 1.3.6 has, plus the changes listed below.
 
@@ -78,6 +78,10 @@ function and how to set it up. Start with
   chapter or episode number.
 - Chapters and episodes are listed first to last, unless you picked a sort.
 - The **Tracking** button is always there, greyed out until a tracker is set up.
+- The blue bar in the **Continue** row shows how far you are in that chapter or
+  episode, not how much of the series is finished.
+- **Reset progress** makes the selected episodes look like you never started
+  them.
 - A library update no longer hangs on a source that does not answer. It names
   the title being checked, says at the end how many failed, and stops at once
   when you press **Stop**.
@@ -89,9 +93,12 @@ function and how to set it up. Start with
 - A tap on recognized text copies the whole speech bubble, and a finger tap
   always looks the word up.
 - **Translate whole sentence** in the popup shows the English and every word
-  with its reading, form and meanings.
+  with its reading, form and meanings. It works on manga pages and on
+  subtitles ([guide](guides/video-player.md#look-up-and-translate-subtitles)).
+- You choose the subtitle languages in which the popup opens. English is off
+  at first.
 - The popup says when no dictionary is installed or a word is not found, and
-  scrolls with the mouse wheel on Windows.
+  scrolls with the mouse wheel and touchpad on Windows.
 
 ### Video ([guide](guides/watching-anime-on-windows.md))
 
@@ -102,13 +109,19 @@ function and how to set it up. Start with
   downloads. Each anime can have its own order for audio and subtitles, and its
   own server. A Dub can use the Sub's subtitles, and a failed stream no longer
   turns a Sub into a Dub ([guide](guides/audio-and-server.md)).
+- **Sub / Dub** in the player's **Audio** tab switches while you watch, and the
+  episode continues where it was.
+- Japanese subtitles that Jimaku loads by itself are added to the menu, and the
+  subtitle you chose stays ([guide](guides/video-player.md#subtitles)).
 - Windows decodes video in software by default, which avoids a crash in Intel's
   graphics driver. A crash when closing the window is fixed.
 
 ### Downloads ([guide](guides/downloads-and-local-files.md))
 
-- Deleting an episode removes all its files, subtitles and unfinished parts
-  too, so the next download starts fresh.
+- Episodes whose source sends the sound apart from the picture are saved with
+  their sound, in several languages when the source has them.
+- Deleting an episode, or cancelling its download, removes all its files, so
+  the next download starts fresh. A cancelled download stops at once.
 - One page that will not load no longer loses the chapter. The other pages are
   kept, expired addresses are renewed, and the message names the page and the
   reason.
