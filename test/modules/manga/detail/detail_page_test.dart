@@ -171,14 +171,16 @@ void main() {
       ),
     );
     db.writeTxnSync(() => db.mangas.putSync(anime));
-    await openDetail(tester, MangaReaderDetail(mangaId: anime.id!));
+    // Each time as a new page.
+    Widget page() => MangaReaderDetail(key: UniqueKey(), mangaId: anime.id!);
+    await openDetail(tester, page());
     expect(find.text('Audio & server'), findsOneWidget);
     expect(find.text('Sequels'), findsNothing);
 
     // Kitsu has no sequels, AniList does.
     track(3);
     track(2);
-    await pumpUpdates(tester);
+    await openDetail(tester, page());
     expect(find.text('Audio & server'), findsOneWidget);
     expect(find.text('Sequels'), findsOneWidget);
     expect(tester.takeException(), isNull);

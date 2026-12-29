@@ -200,6 +200,7 @@ class _DetailActions extends ConsumerWidget {
       ),
     );
     return StreamBuilder<List<Track>>(
+      initialData: trackRepository.getAllByMangaId(manga.id),
       stream: trackRepository.watchByMangaId(manga.id!),
       builder: (context, snapshot) {
         final tracks = snapshot.data ?? const <Track>[];
