@@ -15,7 +15,8 @@ Based on Mangatan 1.3.6. See the [release notes](docs/releases/sync-v1.0.2.md).
 - Fixed scrolling the dictionary popup with the mouse wheel on Windows.
 - The bar in the **Continue** row shows progress in the chapter or episode.
 - Added **Reset progress** for selected episodes.
-@@EXPLORE@@
+- Fixed **Recommendations**, **Watch order** and **Sequels** not opening from a
+  title page.
 
 ## Mangatan Sync 1.0.1+278 - 2026-12-28
 

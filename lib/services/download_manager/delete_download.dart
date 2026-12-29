@@ -11,16 +11,19 @@ String hlsPartsPrefix(int? chapterId) => '.tmp_hls_${chapterId ?? 0}_';
 /// exact matches go, so other chapters are untouched.
 ///
 /// A file that cannot be deleted, because it is playing for example, does
-/// not keep the others.
-void deleteDownloadLeftovers(
+/// not keep the others. Returns the paths that stayed.
+List<String> deleteDownloadLeftovers(
   Directory directory, {
   required Iterable<String> baseNames,
   required int? chapterId,
 }) {
+  final kept = <String>[];
   void delete(FileSystemEntity entity) {
     try {
       if (entity.existsSync()) entity.deleteSync(recursive: true);
-    } catch (_) {}
+    } catch (_) {
+      kept.add(entity.path);
+    }
   }
 
   for (final name in baseNames.toSet()) {
@@ -40,4 +43,5 @@ void deleteDownloadLeftovers(
       }
     }
   } catch (_) {}
+  return kept;
 }

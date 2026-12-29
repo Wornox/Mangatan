@@ -66,8 +66,13 @@ class M3u8Downloader {
     AppLogger.log(message);
   }
 
+  void _stopIfCancelled() {
+    if (DownloadIsolatePool.instance.isCancelled('m3u8_${chapter.id}')) {
+      throw M3u8DownloaderException('Download cancelled');
+    }
+  }
+
   void close() {
-    DownloadIsolatePool.instance.cancelTask('m3u8_${chapter.id}');
     isolateChapsSendPorts.remove('${chapter.id}');
   }
 
@@ -115,6 +120,7 @@ class M3u8Downloader {
       // Before the video, whose file marks the episode as downloaded.
       await downloadAudio([...audios, ...inPlaylist], onProgress);
       await _downloadPlaylist(m3u8Url, fileName, playlistUri, body, onProgress);
+      _stopIfCancelled();
       await _downloadSubtitles();
     } catch (e) {
       AppLogger.log("Download failed", logLevel: LogLevel.error);
@@ -144,6 +150,7 @@ class M3u8Downloader {
       if (files.isEmpty) await directory.delete(recursive: true);
     }
     for (final MapEntry(key: name, value: track) in files.entries) {
+      _stopIfCancelled();
       final url = track.file!.trim();
       final output = path.join(directory.path, name);
       await directory.create(recursive: true);
@@ -170,6 +177,7 @@ class M3u8Downloader {
     String body,
     void Function(DownloadProgress) onProgress,
   ) async {
+    _stopIfCancelled();
     // Do not repeat the episode title: Windows directory enumeration can fail
     // on the resulting long path even when segment writes succeeded.
     final tempDir = path.join(
@@ -224,6 +232,7 @@ class M3u8Downloader {
 
   Future<void> _downloadSubtitles() async {
     for (var element in subtitles ?? <Track>[]) {
+      _stopIfCancelled();
       final subtitlesBase = subDownloadDir ?? downloadDir;
       final subtitleFile = File(
         path.join('${subtitlesBase}_subtitles', '${element.label}.srt'),
@@ -388,6 +397,7 @@ class M3u8Downloader {
   /// The playlist of parts behind [url], and the separate audio tracks named
   /// on the way to it.
   Future<(Uri, String, List<Track>)> _getMediaPlaylist(String url) async {
+    _stopIfCancelled();
     var playlistUri = Uri.parse(url);
     final audio = <Track>[];
     var body = await _withRetry(() => _getM3u8Body(playlistUri.toString()));

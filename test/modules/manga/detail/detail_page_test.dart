@@ -14,6 +14,7 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/source.dart';
+import 'package:mangayomi/models/track.dart';
 import 'package:mangayomi/modules/manga/detail/manga_detail_main.dart';
 import 'package:mangayomi/modules/manga/detail/providers/isar_providers.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
@@ -138,6 +139,51 @@ void main() {
     expect(find.textContaining('Chapter 2'), findsWidgets);
     expect(find.text('No estimate'), findsOneWidget);
     expect(find.text('Download EPUB'), findsNothing);
+  });
+
+  testWidgets('a tracked anime has Sequels beside Audio & server', (
+    tester,
+  ) async {
+    final anime = Manga(
+      source: 'Demo',
+      author: '',
+      artist: '',
+      genre: const [],
+      imageUrl: null,
+      lang: 'en',
+      link: '/anime',
+      name: 'Anime',
+      status: Status.ongoing,
+      description: '',
+      sourceId: null,
+      itemType: ItemType.anime,
+      favorite: true,
+    );
+    void track(int syncId) => db.writeTxnSync(
+      () => db.tracks.putSync(
+        Track(
+          mangaId: anime.id,
+          syncId: syncId,
+          mediaId: 21,
+          status: TrackStatus.watching,
+          itemType: ItemType.anime,
+        ),
+      ),
+    );
+    db.writeTxnSync(() => db.mangas.putSync(anime));
+    // Each time as a new page.
+    Widget page() => MangaReaderDetail(key: UniqueKey(), mangaId: anime.id!);
+    await openDetail(tester, page());
+    expect(find.text('Audio & server'), findsOneWidget);
+    expect(find.text('Sequels'), findsNothing);
+
+    // Kitsu has no sequels, AniList does.
+    track(3);
+    track(2);
+    await openDetail(tester, page());
+    expect(find.text('Audio & server'), findsOneWidget);
+    expect(find.text('Sequels'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('download-only novels offer an EPUB until its TOC arrives', (

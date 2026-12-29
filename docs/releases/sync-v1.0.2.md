@@ -19,7 +19,7 @@ These choices are kept on each device and are not synced.
 - Downloads follow the language order and server set under **Audio & server**.
 - **Cancelling stops the download at once.** Before, the rest of the episode could still be downloaded.
 - **Deleting or cancelling an episode removes everything it saved:** video, sound, subtitles, unfinished parts and the empty folders. A new download starts fresh.
-- The app says so when a file is in use and cannot be deleted.
+- When Windows still has a file in use, the app keeps trying for a few minutes, then says so. **Share logs** lists deleted and cancelled downloads.
 
 An episode that 1.0.1 saved without sound stays silent. Delete it and download it again.
 
@@ -34,7 +34,7 @@ An episode that 1.0.1 saved without sound stays silent. Delete it and download i
 
 - **The blue bar in the Continue row** shows how far you are in the chapter or episode named under the cover. Before, it showed how much of the series was finished. If a started episode has no bar, open it once.
 - **Reset progress:** hold or right-click an episode and press the circular arrow. The episode looks like you never started it. Downloads, bookmarks and trackers stay. This cannot be undone, and device sync carries it to your other devices.
-@@EXPLORE@@
+- **Recommendations, Watch order and Sequels** open again from an anime's page. **Sequels** needs the anime to be linked to MyAnimeList or AniList. It now also shows when another tracker was linked first.
 
 ## Download
 
@@ -100,6 +100,7 @@ Make a backup first (**More > Data and storage > Create backup**). Every step is
   episode, not how much of the series is finished.
 - **Reset progress** makes the selected episodes look like you never started
   them.
+- **Recommendations**, **Watch order** and **Sequels** open from the title page.
 - A library update no longer hangs on a source that does not answer. It names
   the title being checked, says at the end how many failed, and stops at once
   when you press **Stop**.

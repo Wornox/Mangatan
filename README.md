@@ -82,6 +82,7 @@ function and how to set it up. Start with
   episode, not how much of the series is finished.
 - **Reset progress** makes the selected episodes look like you never started
   them.
+- **Recommendations**, **Watch order** and **Sequels** open from the title page.
 - A library update no longer hangs on a source that does not answer. It names
   the title being checked, says at the end how many failed, and stops at once
   when you press **Stop**.

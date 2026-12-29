@@ -37,6 +37,15 @@ class DownloadIsolatePool {
   bool _initialized = false;
   Future<void>? _initializing;
   final Map<String, _PoolWorker> _runningTasks = {};
+
+  /// Cancelled tasks. A download is several tasks with other work between
+  /// them, and a cancel in between must stop the next one too.
+  final Set<String> _cancelled = {};
+
+  bool isCancelled(String taskId) => _cancelled.contains(taskId);
+
+  /// Forgets an earlier cancel, when a download is asked for again.
+  void allowTask(String taskId) => _cancelled.remove(taskId);
   void Function(SendPort)? _testWorkerEntryPoint;
 
   @visibleForTesting
@@ -113,7 +122,7 @@ class DownloadIsolatePool {
     String taskId,
     void Function(Exception) onError,
   ) async {
-    downloadTaskCancellation[taskId] = false;
+    downloadTaskCancellation[taskId] = isCancelled(taskId);
     try {
       if (!_initialized) await initialize();
     } catch (_) {
@@ -216,6 +225,7 @@ class DownloadIsolatePool {
 
   /// Cancel a download task
   void cancelTask(String taskId) {
+    _cancelled.add(taskId);
     if (downloadTaskCancellation.containsKey(taskId)) {
       downloadTaskCancellation[taskId] = true;
     }
@@ -280,6 +290,7 @@ class DownloadIsolatePool {
     }
     _workers.clear();
     _taskQueue.clear();
+    _cancelled.clear();
     _availableWorkers.clear();
     downloadTaskCancellation.clear();
     _initialized = false;
@@ -417,11 +428,13 @@ class _PoolWorker {
       // otherwise its per-source gate remains held forever.
       _cancelCurrent = null;
       terminated = true;
-      _isolate.kill(priority: Isolate.immediate);
-      _receivePort.close();
       taskPort.close();
-      task.sendPort.send(error);
-      if (!completer.isCompleted) completer.complete();
+      _closeFiles().whenComplete(() {
+        _isolate.kill(priority: Isolate.immediate);
+        _receivePort.close();
+        task.sendPort.send(error);
+        if (!completer.isCompleted) completer.complete();
+      });
     };
 
     taskPort.listen((message) {
@@ -448,6 +461,20 @@ class _PoolWorker {
     return completer.future;
   }
 
+  /// Has the worker close the files it is writing. A killed one leaves them
+  /// open for a while, and Windows does not delete an open file.
+  Future<void> _closeFiles() async {
+    final closed = ReceivePort();
+    _sendPort.send(_StopRequest(closed.sendPort));
+    try {
+      await closed.first.timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Stuck or gone already.
+    } finally {
+      closed.close();
+    }
+  }
+
   void dispose() {
     _isolate.kill();
     _receivePort.close();
@@ -467,6 +494,66 @@ class _WorkerTask {
     required this.params,
     required this.replyPort,
   });
+}
+
+/// Asks a worker to stop writing. It answers once its files are closed.
+class _StopRequest {
+  final SendPort replyPort;
+  _StopRequest(this.replyPort);
+}
+
+// The state of one worker: every isolate has its own copy.
+SendPort? _stopReply;
+int _filesBeingWritten = 0;
+final _stopWriting = <void Function()>{};
+
+void _stopWorker(_StopRequest request) {
+  _stopReply = request.replyPort;
+  for (final stop in _stopWriting.toList()) {
+    stop();
+  }
+  if (_filesBeingWritten == 0) _stopReply!.send(null);
+}
+
+/// Runs [body], which writes a file, unless the worker is to stop.
+Future<T> _writingFile<T>(Future<T> Function() body) async {
+  if (_stopReply != null) throw DownloadPoolException('Download cancelled');
+  _filesBeingWritten++;
+  try {
+    return await body();
+  } finally {
+    if (--_filesBeingWritten == 0) _stopReply?.send(null);
+  }
+}
+
+/// [source], which ends with an error when the worker is to stop.
+Stream<List<int>> _untilStopped(Stream<List<int>> source) {
+  late final StreamController<List<int>> controller;
+  StreamSubscription<List<int>>? subscription;
+  void stop() {
+    if (controller.isClosed) return;
+    controller.addError(DownloadPoolException('Download cancelled'));
+    controller.close();
+    subscription?.cancel().ignore();
+  }
+
+  controller = StreamController(
+    onListen: () {
+      _stopWriting.add(stop);
+      subscription = source.listen(
+        controller.add,
+        onError: controller.addError,
+        onDone: controller.close,
+      );
+    },
+    onPause: () => subscription?.pause(),
+    onResume: () => subscription?.resume(),
+    onCancel: () {
+      _stopWriting.remove(stop);
+      return subscription?.cancel();
+    },
+  );
+  return controller.stream;
 }
 
 /// Isolate worker entry point
@@ -507,33 +594,37 @@ Future<void> _runWorker(
     print('[Download worker] Ready');
   }
 
-  // Listen for tasks
-  await for (final message in receivePort) {
-    if (message is _WorkerTask) {
-      try {
-        if (message.type == _TaskType.fileDownload) {
-          final params = message.params as FileDownloadParams;
-          if (params.itemType == ItemType.anime) {
-            await _processFileDownload(params, message.replyPort, httpClient);
-          } else {
-            await processPageDownloads(
-              params,
-              message.replyPort,
-              httpClient,
-              fallbackClient: fallbackClient,
-            );
-          }
-        } else if (message.type == _TaskType.m3u8Download) {
-          await processM3u8Download(
-            message.params as M3u8DownloadParams,
+  Future<void> runTask(_WorkerTask message) async {
+    try {
+      if (message.type == _TaskType.fileDownload) {
+        final params = message.params as FileDownloadParams;
+        if (params.itemType == ItemType.anime) {
+          await _processFileDownload(params, message.replyPort, httpClient);
+        } else {
+          await processPageDownloads(
+            params,
             message.replyPort,
             httpClient,
+            fallbackClient: fallbackClient,
           );
         }
-      } catch (e) {
-        message.replyPort.send(DownloadPoolException('Task failed', e));
+      } else if (message.type == _TaskType.m3u8Download) {
+        await processM3u8Download(
+          message.params as M3u8DownloadParams,
+          message.replyPort,
+          httpClient,
+        );
       }
+    } catch (e) {
+      message.replyPort.send(DownloadPoolException('Task failed', e));
     }
+  }
+
+  // The pool gives a worker one task at a time. A request to stop must be
+  // heard while that task runs.
+  await for (final message in receivePort) {
+    if (message is _WorkerTask) unawaited(runTask(message));
+    if (message is _StopRequest) _stopWorker(message);
   }
 }
 
@@ -670,8 +761,10 @@ Future<void> downloadPage(
   // worker mid-write, only the temporary file may be left behind.
   final partial = File('${pageUrl.fileName!}.part');
   try {
-    await partial.writeAsBytes(bytes);
-    await partial.rename(targetFile.path);
+    await _writingFile(() async {
+      await partial.writeAsBytes(bytes);
+      await partial.rename(targetFile.path);
+    });
   } catch (_) {
     if (await partial.exists()) await partial.delete();
     rethrow;
@@ -799,50 +892,52 @@ Future<void> downloadFile(
         final progressWatch = Stopwatch()..start();
 
         final file = File(pageUrl.fileName!);
-        final sink = file.openWrite(
-          mode: append ? FileMode.append : FileMode.write,
-        );
-        try {
-          // Idle timeout: if no bytes arrive for 30s the connection has
-          // stalled, so fail (and retry) instead of hanging the whole
-          // download forever with no progress.
-          await for (var value in response.stream.timeout(
-            const Duration(seconds: 30),
-            onTimeout: (sink) => sink.addError(
-              TimeoutException('Download stalled (no data for 30s)'),
-            ),
-          )) {
-            sink.add(value);
-            received += value.length;
-            final percent = total > 0 ? (received / total * 100).toInt() : -1;
-            final shouldSend = percent >= 0
-                ? percent != lastPercent
-                : progressWatch.elapsedMilliseconds >= 250;
-            if (shouldSend) {
-              lastPercent = percent;
-              if (percent < 0) progressWatch.reset();
-              try {
-                replyPort.send(
-                  DownloadProgress(
-                    percent < 0 ? 0 : percent,
-                    100,
-                    pageUrl: pageUrl,
-                    itemType,
-                  ),
-                );
-              } catch (_) {}
+        await _writingFile(() async {
+          final sink = file.openWrite(
+            mode: append ? FileMode.append : FileMode.write,
+          );
+          try {
+            // Idle timeout: if no bytes arrive for 30s the connection has
+            // stalled, so fail (and retry) instead of hanging the whole
+            // download forever with no progress.
+            await for (var value in _untilStopped(response.stream).timeout(
+              const Duration(seconds: 30),
+              onTimeout: (sink) => sink.addError(
+                TimeoutException('Download stalled (no data for 30s)'),
+              ),
+            )) {
+              sink.add(value);
+              received += value.length;
+              final percent = total > 0 ? (received / total * 100).toInt() : -1;
+              final shouldSend = percent >= 0
+                  ? percent != lastPercent
+                  : progressWatch.elapsedMilliseconds >= 250;
+              if (shouldSend) {
+                lastPercent = percent;
+                if (percent < 0) progressWatch.reset();
+                try {
+                  replyPort.send(
+                    DownloadProgress(
+                      percent < 0 ? 0 : percent,
+                      100,
+                      pageUrl: pageUrl,
+                      itemType,
+                    ),
+                  );
+                } catch (_) {}
+              }
             }
+            if (received == 0 || (total > 0 && received != total)) {
+              throw DownloadPoolException(
+                'Incomplete video: received $received of $total bytes',
+              );
+            }
+          } finally {
+            await sink.flush();
+            await sink.close();
+            offset = validator != null ? await file.length() : 0;
           }
-          if (received == 0 || (total > 0 && received != total)) {
-            throw DownloadPoolException(
-              'Incomplete video: received $received of $total bytes',
-            );
-          }
-        } finally {
-          await sink.flush();
-          await sink.close();
-          offset = validator != null ? await file.length() : 0;
-        }
+        });
         try {
           await validateDownloadedVideoFile(file);
         } catch (_) {
@@ -963,46 +1058,49 @@ Future<void> _downloadSegment(
             'Failed to download segment: ${ts.name} (status ${response.statusCode})',
           );
         }
-        final sink = partial.openWrite();
-        try {
-          await sink.addStream(
-            response.stream.timeout(const Duration(seconds: 30)),
-          );
-          await sink.flush();
-        } finally {
-          await sink.close();
-        }
-        final length = await partial.length();
-        if (length == 0 ||
-            (response.contentLength != null &&
-                length != response.contentLength)) {
-          throw DownloadPoolException('Incomplete segment: ${ts.name}');
-        }
-        if (params.key != null) {
-          final bytes = await partial.readAsBytes();
-          final index = int.parse(ts.name.substringAfter('TS_'));
-          final decrypted = _aesDecrypt(
-            (params.mediaSequence ?? 0) + index - 1,
-            bytes,
-            params.key!,
-            iv: params.iv,
-          );
-          await partial.writeAsBytes(decrypted);
-        }
-        final contentType =
-            response.headers[HttpHeaders.contentTypeHeader] ?? '';
-        final head = await partial.openRead(0, 16).expand((b) => b).toList();
-        if (!isMp4OrAacPart(head) &&
-            (isLikelyMpegTs(ts.url, contentType) ||
-                contentType.toLowerCase().startsWith('image/') ||
-                contentType.toLowerCase().contains('text/html'))) {
-          final normalized = normalizeMpegTsSegment(
-            await partial.readAsBytes(),
-          );
-          await partial.writeAsBytes(normalized, flush: true);
-        }
-        // Only complete, decrypted segments may be reused after a retry.
-        await partial.rename(file.path);
+        await _writingFile(() async {
+          final sink = partial.openWrite();
+          try {
+            await sink.addStream(
+              _untilStopped(response.stream)
+                  .timeout(const Duration(seconds: 30)),
+            );
+            await sink.flush();
+          } finally {
+            await sink.close();
+          }
+          final length = await partial.length();
+          if (length == 0 ||
+              (response.contentLength != null &&
+                  length != response.contentLength)) {
+            throw DownloadPoolException('Incomplete segment: ${ts.name}');
+          }
+          if (params.key != null) {
+            final bytes = await partial.readAsBytes();
+            final index = int.parse(ts.name.substringAfter('TS_'));
+            final decrypted = _aesDecrypt(
+              (params.mediaSequence ?? 0) + index - 1,
+              bytes,
+              params.key!,
+              iv: params.iv,
+            );
+            await partial.writeAsBytes(decrypted);
+          }
+          final contentType =
+              response.headers[HttpHeaders.contentTypeHeader] ?? '';
+          final head = await partial.openRead(0, 16).expand((b) => b).toList();
+          if (!isMp4OrAacPart(head) &&
+              (isLikelyMpegTs(ts.url, contentType) ||
+                  contentType.toLowerCase().startsWith('image/') ||
+                  contentType.toLowerCase().contains('text/html'))) {
+            final normalized = normalizeMpegTsSegment(
+              await partial.readAsBytes(),
+            );
+            await partial.writeAsBytes(normalized, flush: true);
+          }
+          // Only complete, decrypted segments may be reused after a retry.
+          await partial.rename(file.path);
+        });
       } catch (_) {
         if (await partial.exists()) await partial.delete();
         rethrow;

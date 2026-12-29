@@ -86,8 +86,14 @@ between them in the player's **Audio** tab.
 A downloaded Dub also gets the Sub's subtitles, under the same conditions.
 
 Deleting a downloaded episode deletes everything saved with it: the video, its
-separate sound, its subtitles, also ones you added, and parts of an unfinished download. The next
-download starts fresh.
+separate sound, its subtitles, also ones you added, and parts of an unfinished
+download. Cancelling an episode's download does the same with what was saved so
+far. If old files of an episode are still there when you download it, they are
+deleted first, so a download always starts fresh.
+
+A file that is playing cannot be deleted on Windows. The app then says that
+some files are in use: close the episode, download it again and delete it.
+Deleted and cancelled downloads are listed in the log (**Share logs**).
 
 If a stream fails, the download tries the other streams of the same version. It
 never saves a Dub because a Sub broke.
