@@ -34,7 +34,10 @@ title page. See [audio language and server](audio-and-server.md).
   steps of 50 ms, type a value, copy the primary delay or reset it.
 - **Subtitle list** shows every line. Tap one to seek, or search it.
 - **Jimaku** (Japanese subtitles): add your API key under **Settings > Player
-  > Subtitles & Jimaku**. It can load matches automatically.
+  > Subtitles & Jimaku**. It can load matches automatically: they are added to
+  the subtitle menu, a popup says "Japanese subtitles available", and the
+  subtitle you had stays. Pick them in the menu to read them. **Search Jimaku**
+  in that menu switches to what it finds.
   Files saved as Shift JIS or UTF-16 are read as well.
 - **REGEX** removes speaker names, bracketed text or music symbols. See
   [filtering subtitles](../docs/subtitle-regex.md).
