@@ -9,9 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
 
 const _labels = [
-  'Remove OCR',
   'Current page OCR',
-  'Whole page OCR',
+  'Whole chapter OCR',
+  'Remove OCR',
   'Setting OCR',
 ];
 
@@ -91,6 +91,8 @@ void main() {
       expect((Offset.zero & size).contains(rect.topLeft), isTrue);
       expect((Offset.zero & size).contains(rect.bottomRight), isTrue);
     }
+    final tops = [for (final l in _labels) tester.getTopLeft(find.text(l)).dy];
+    expect(tops, [...tops]..sort(), reason: 'in the order asked for');
   }
 
   for (final size in const [Size(360, 740), Size(1915, 1155)]) {

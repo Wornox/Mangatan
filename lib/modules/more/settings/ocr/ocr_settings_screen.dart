@@ -235,6 +235,29 @@ class _OcrSettingsScreenState extends State<OcrSettingsScreen> {
                     ),
                   ),
                 ListTile(
+                  leading: const Icon(Icons.touch_app_outlined),
+                  title: const Text('OCR trigger'),
+                  subtitle: const Text(
+                    'Default for every manga. The reader settings can set '
+                    'another for one manga',
+                  ),
+                  trailing: DropdownButton<OcrScanTrigger>(
+                    value: _scanTrigger,
+                    items: [
+                      for (final trigger in OcrScanTrigger.values)
+                        DropdownMenuItem(
+                          value: trigger,
+                          child: Text(ocrScanTriggerLabel(trigger)),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _scanTrigger = value);
+                      unawaited(ReaderOcrState.setScanTrigger(value));
+                    },
+                  ),
+                ),
+                ListTile(
                   leading: const Icon(Icons.account_tree_outlined),
                   title: const Text('Parallel OCR tasks'),
                   subtitle: const Text('Higher values use more power'),
@@ -365,28 +388,6 @@ class _OcrSettingsScreenState extends State<OcrSettingsScreen> {
                   },
                 ),
                 const _SectionHeader('Behavior'),
-                ListTile(
-                  leading: const Icon(Icons.touch_app_outlined),
-                  title: const Text('Recognition trigger'),
-                  trailing: DropdownButton<OcrScanTrigger>(
-                    value: _scanTrigger,
-                    items: const [
-                      DropdownMenuItem(
-                        value: OcrScanTrigger.automatic,
-                        child: Text('Automatic'),
-                      ),
-                      DropdownMenuItem(
-                        value: OcrScanTrigger.manual,
-                        child: Text('On tap'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() => _scanTrigger = value);
-                      unawaited(ReaderOcrState.setScanTrigger(value));
-                    },
-                  ),
-                ),
                 SwitchListTile(
                   secondary: const Icon(Icons.cloud_download_outlined),
                   title: const Text('Use Mokuro website OCR'),

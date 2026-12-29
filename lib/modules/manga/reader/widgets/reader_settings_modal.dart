@@ -61,6 +61,7 @@ class ReaderSettingsModal {
     required VoidCallback onFullScreenToggle,
     required VoidCallback onAutoPageScroll,
     String seriesName = '',
+    int? mangaId,
   }) async {
     // Pause auto-scroll while settings are open
     final autoScrollWasRunning = autoScroll.value;
@@ -94,7 +95,7 @@ class ReaderSettingsModal {
         ),
 
         // General Tab
-        _GeneralTab(onFullScreenToggle: onFullScreenToggle),
+        _GeneralTab(mangaId: mangaId, onFullScreenToggle: onFullScreenToggle),
 
         // Custom Filter Tab
         _CustomFilterTab(filterOn: filterOn),
@@ -270,9 +271,10 @@ class _ReadingModeTab extends ConsumerWidget {
 
 /// What is changed while reading; the rest lives in Settings.
 class _GeneralTab extends ConsumerWidget {
+  final int? mangaId;
   final VoidCallback onFullScreenToggle;
 
-  const _GeneralTab({required this.onFullScreenToggle});
+  const _GeneralTab({required this.mangaId, required this.onFullScreenToggle});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -358,7 +360,7 @@ class _GeneralTab extends ConsumerWidget {
               const ReaderSwitchRow(ReaderSwitch.animatePageTransitions),
             ],
           ),
-          const ReaderOcrSettingsGroup(),
+          ReaderOcrSettingsGroup(mangaId: mangaId),
           ShioriSettingsGroup(
             title: ReaderSettingsSection.navigation.title(context),
             children: [

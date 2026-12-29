@@ -32,7 +32,6 @@ List<ShioriMenuItem> readerOcrMenuItems(
   );
 
   return [
-    item('Remove OCR', Symbols.layers_clear_rounded, ReaderOcrState.removeOcr),
     item(
       'Current page OCR',
       Symbols.document_scanner_rounded,
@@ -43,10 +42,11 @@ List<ShioriMenuItem> readerOcrMenuItems(
       ),
     ),
     item(
-      'Whole page OCR',
+      'Whole chapter OCR',
       Symbols.auto_stories_rounded,
       () => _scan(ReaderOcrState.scanWholeChapterManually),
     ),
+    item('Remove OCR', Symbols.layers_clear_rounded, ReaderOcrState.removeOcr),
     item('Setting OCR', Symbols.settings_rounded, () {
       if (context.mounted) context.push('/ocrSettings');
     }),

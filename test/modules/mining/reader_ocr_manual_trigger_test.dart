@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:mangayomi/models/chapter.dart';
+import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/modules/mining/widgets/reader_ocr_overlay.dart';
 import 'package:mangayomi/services/mining/mining_preferences.dart';
@@ -298,7 +300,10 @@ void main() {
 
     /// Opens a chapter of [count] pages whose text comes from a Mokuro file,
     /// each page shown by a controller, as in the reader.
-    Future<List<UChapDataPreload>> openChapter(int count) async {
+    Future<List<UChapDataPreload>> openChapter(
+      int count, {
+      int? mangaId,
+    }) async {
       final previousEngine = ReaderOcrState.engine.value;
       await ReaderOcrState.setEngine(OcrEnginePreference.mokuroOnly);
       await MiningPreferences.setMokuroWebsiteOcrEnabled(false);
@@ -322,8 +327,24 @@ void main() {
           ],
         }),
       );
+      final chapter = Chapter(id: mangaId, mangaId: mangaId, name: 'Chapter')
+        ..manga.value = Manga(
+          id: mangaId,
+          name: 'Manga',
+          source: '',
+          sourceId: null,
+          author: '',
+          artist: '',
+          genre: const [],
+          imageUrl: '',
+          lang: 'ja',
+          link: '',
+          status: Status.ongoing,
+          description: '',
+        );
       final pages = [for (var i = 0; i < count; i++) page(i)];
       for (final data in pages) {
+        if (mangaId != null) data.chapter = chapter;
         data.directory = folder;
         final controller = ReaderOcrController(data, imageKey: GlobalKey());
         addTearDown(controller.dispose);
@@ -393,6 +414,36 @@ void main() {
       expect(await textOf(pages), [0, 0, 0]);
       expect(ReaderOcrState.progress.value, isNull);
       await ReaderOcrState.scanWholeChapterManually();
+    });
+
+    test('a manga with its own trigger does not follow the default', () async {
+      addTearDown(() => ReaderOcrState.setMangaTrigger(7, null));
+      final pages = await openChapter(2, mangaId: 7);
+      await ReaderOcrState.setMangaTrigger(7, OcrScanTrigger.automatic);
+      expect(ReaderOcrState.scanTrigger.value, OcrScanTrigger.manual);
+      await ReaderOcrState.scanChapter(pages);
+      expect(await textOf(pages), [4, 4]);
+
+      final other = await openChapter(2, mangaId: 8);
+      await ReaderOcrState.scanChapter(other);
+      expect(await textOf(other), [0, 0]);
+
+      await ReaderOcrState.setScanTrigger(OcrScanTrigger.automatic);
+      await ReaderOcrState.setMangaTrigger(7, OcrScanTrigger.manual);
+      final next = await openChapter(2, mangaId: 7);
+      await ReaderOcrState.scanChapter(next);
+      expect(await textOf(next), [0, 0]);
+      expect(await MiningPreferences.getMangaOcrScanTriggers(), {
+        7: OcrScanTrigger.manual,
+      });
+
+      // Back to the default, which reads the open chapter at once.
+      await ReaderOcrState.setMangaTrigger(7, null);
+      expect(await MiningPreferences.getMangaOcrScanTriggers(), isEmpty);
+      for (var i = 0; i < 50 && (await textOf(next)).contains(0); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(await textOf(next), [4, 4]);
     });
 
     test('one page on request does not stop the whole chapter', () async {

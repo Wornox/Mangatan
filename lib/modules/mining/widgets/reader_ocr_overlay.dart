@@ -49,8 +49,15 @@ class ReaderOcrState {
   static final engine = ValueNotifier<OcrEnginePreference>(
     OcrEnginePreference.automatic,
   );
+
+  /// When pages are read, for every manga without its own [mangaTriggers].
   static final scanTrigger = ValueNotifier<OcrScanTrigger>(
     OcrScanTrigger.automatic,
+  );
+
+  /// The triggers set for single manga, by manga id, over [scanTrigger].
+  static final mangaTriggers = ValueNotifier<Map<int, OcrScanTrigger>>(
+    const {},
   );
   static final parallelOcrLimit = ValueNotifier<int>(1);
   static bool _initialized = false;
@@ -103,6 +110,7 @@ class ReaderOcrState {
         MiningPreferences.getParallelOcrLimit(),
         MiningPreferences.getOcrScanTrigger(),
         ReaderLookupTriggerState.initialize(),
+        MiningPreferences.getMangaOcrScanTriggers(),
       ]);
       enabled.value = values[0] as bool;
       boxOpacity.value = values[1] as double;
@@ -113,6 +121,7 @@ class ReaderOcrState {
       engine.value = values[6] as OcrEnginePreference;
       parallelOcrLimit.value = values[7] as int;
       scanTrigger.value = values[8] as OcrScanTrigger;
+      mangaTriggers.value = values[10] as Map<int, OcrScanTrigger>;
       _initialized = true;
     } finally {
       _initializing = null;
@@ -174,7 +183,7 @@ class ReaderOcrState {
   static OcrScanTrigger _triggerFor(UChapDataPreload page) =>
       _removedMangaIds.contains(_mangaIdOf(page))
       ? OcrScanTrigger.manual
-      : scanTrigger.value;
+      : mangaTriggers.value[_mangaIdOf(page)] ?? scanTrigger.value;
 
   static Future<void> setBoxOpacity(double value) async {
     await initialize();
@@ -242,17 +251,35 @@ class ReaderOcrState {
     await initialize();
     if (scanTrigger.value == value) return;
     scanTrigger.value = value;
-    if (value == OcrScanTrigger.manual && _activeScan != null) {
-      // Keep the current chapter for the toolbar, but stop its queued pages.
-      cancelScan(clearLast: false);
-    }
     await MiningPreferences.setOcrScanTrigger(value);
-    // Switching back to automatic scans any pending chapter immediately;
-    // switching to manual leaves already-scanned pages untouched and simply
-    // stops future background scans.
-    if (value == OcrScanTrigger.automatic &&
-        enabled.value &&
-        _lastScanPages.isNotEmpty) {
+    _applyTrigger();
+  }
+
+  /// Sets when the pages of one manga are read; null follows [scanTrigger].
+  static Future<void> setMangaTrigger(
+    int mangaId,
+    OcrScanTrigger? value,
+  ) async {
+    await initialize();
+    if (mangaTriggers.value[mangaId] == value) return;
+    final triggers = {...mangaTriggers.value}..remove(mangaId);
+    if (value != null) triggers[mangaId] = value;
+    mangaTriggers.value = triggers;
+    // Choosing automatic asks for the text again if it was removed.
+    if (value == OcrScanTrigger.automatic) _removedMangaIds.remove(mangaId);
+    await MiningPreferences.setMangaOcrScanTrigger(mangaId, value);
+    _applyTrigger();
+  }
+
+  /// Makes the open chapter follow a changed trigger: automatic reads its
+  /// pages at once, manual stops the pages still waiting. Pages already read
+  /// keep their text.
+  static void _applyTrigger() {
+    if (_lastScanPages.isEmpty) return;
+    if (_triggerFor(_lastScanPages.first) == OcrScanTrigger.manual) {
+      // Keep the current chapter for the toolbar.
+      if (_activeScan != null) cancelScan(clearLast: false);
+    } else if (enabled.value) {
       unawaited(
         scanChapter(
           _lastScanPages,

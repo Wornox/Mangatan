@@ -75,6 +75,16 @@ String ocrEngineLabel(OcrEnginePreference engine) => switch (engine) {
 /// background. See issue #35.
 enum OcrScanTrigger { automatic, manual }
 
+String ocrScanTriggerLabel(OcrScanTrigger trigger) => switch (trigger) {
+  OcrScanTrigger.automatic => 'Automatic',
+  OcrScanTrigger.manual => 'Manual',
+};
+
+String ocrScanTriggerDescription(OcrScanTrigger trigger) => switch (trigger) {
+  OcrScanTrigger.automatic => 'Scans pages in the background',
+  OcrScanTrigger.manual => 'Pick what to read in the OCR menu',
+};
+
 enum DictionaryThemePreference { system, light, dark, black }
 
 enum DictionaryLookupTrigger { leftClick, shift, middleClick }
@@ -413,6 +423,7 @@ class MiningPreferences {
   static const _ankiAudioLanguage = 'anki_audio_language';
   static const _ocrEngine = 'ocr_engine';
   static const _ocrScanTrigger = 'ocr_scan_trigger';
+  static const _mangaOcrScanTriggerPrefix = 'ocr_scan_trigger_manga_';
   static const _parallelOcrLimit = 'parallel_ocr_limit';
   static const _subtitleRegexFilters = 'subtitle_regex_filters';
   static const _subtitleLookupLanguages = 'subtitle_lookup_languages';
@@ -1089,6 +1100,37 @@ class MiningPreferences {
 
   static Future<void> setOcrScanTrigger(OcrScanTrigger value) async {
     await (await _boxOrNull())?.put(_ocrScanTrigger, value.name);
+  }
+
+  /// The triggers chosen for single manga, by manga id. A manga without one
+  /// follows [getOcrScanTrigger].
+  static Future<Map<int, OcrScanTrigger>> getMangaOcrScanTriggers() async {
+    final box = await _boxOrNull();
+    if (box == null) return const {};
+    return {
+      for (final key in box.keys.whereType<String>())
+        if (key.startsWith(_mangaOcrScanTriggerPrefix))
+          if ((
+                int.tryParse(key.substring(_mangaOcrScanTriggerPrefix.length)),
+                OcrScanTrigger.values.asNameMap()[box.get(key)],
+              )
+              case (final int mangaId, final OcrScanTrigger trigger))
+            mangaId: trigger,
+    };
+  }
+
+  /// Stores [value] for one manga; null makes it follow the default again.
+  static Future<void> setMangaOcrScanTrigger(
+    int mangaId,
+    OcrScanTrigger? value,
+  ) async {
+    final key = '$_mangaOcrScanTriggerPrefix$mangaId';
+    final box = await _boxOrNull();
+    if (value == null) {
+      await box?.delete(key);
+    } else {
+      await box?.put(key, value.name);
+    }
   }
 
   static Future<int> getParallelOcrLimit() async {
