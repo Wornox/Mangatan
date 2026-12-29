@@ -84,6 +84,7 @@ void main() {
     expect(sentenceSourceLanguage('你好', 'zh'), 'zh');
     expect(sentenceSourceLanguage('Hola', 'es'), 'es');
     expect(sentenceSourceLanguage('Hola', ''), 'auto');
+    expect(sentenceSourceLanguage('Bonjour', 'ja'), 'auto');
     expect(sentenceSourceLanguage('Good morning!', 'en'), isNull);
     expect(sentenceSourceLanguage('Good morning!', 'en-US'), isNull);
   });

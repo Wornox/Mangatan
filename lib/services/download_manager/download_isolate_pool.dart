@@ -37,6 +37,15 @@ class DownloadIsolatePool {
   bool _initialized = false;
   Future<void>? _initializing;
   final Map<String, _PoolWorker> _runningTasks = {};
+
+  /// Cancelled tasks. A download is several tasks with other work between
+  /// them, and a cancel in between must stop the next one too.
+  final Set<String> _cancelled = {};
+
+  bool isCancelled(String taskId) => _cancelled.contains(taskId);
+
+  /// Forgets an earlier cancel, when a download is asked for again.
+  void allowTask(String taskId) => _cancelled.remove(taskId);
   void Function(SendPort)? _testWorkerEntryPoint;
 
   @visibleForTesting
@@ -113,7 +122,7 @@ class DownloadIsolatePool {
     String taskId,
     void Function(Exception) onError,
   ) async {
-    downloadTaskCancellation[taskId] = false;
+    downloadTaskCancellation[taskId] = isCancelled(taskId);
     try {
       if (!_initialized) await initialize();
     } catch (_) {
@@ -216,6 +225,7 @@ class DownloadIsolatePool {
 
   /// Cancel a download task
   void cancelTask(String taskId) {
+    _cancelled.add(taskId);
     if (downloadTaskCancellation.containsKey(taskId)) {
       downloadTaskCancellation[taskId] = true;
     }
@@ -280,6 +290,7 @@ class DownloadIsolatePool {
     }
     _workers.clear();
     _taskQueue.clear();
+    _cancelled.clear();
     _availableWorkers.clear();
     downloadTaskCancellation.clear();
     _initialized = false;

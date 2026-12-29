@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/services/download_manager/jimaku_download.dart';
 import 'package:mangayomi/services/mining/jimaku_service.dart';
 
@@ -59,6 +60,7 @@ void main() {
           Directory('${dir.path}/episode316_subtitles').path,
         );
         expect(await files.single.readAsString(), contains('Hello'));
+        expect(files.single.uri.pathSegments.last, endsWith('(Jimaku).srt'));
       } finally {
         service.close();
         await dir.delete(recursive: true);
@@ -143,11 +145,11 @@ void main() {
             file.uri.pathSegments.last: await file.readAsString(),
         },
         {
-          '[Anime] S01E01.srt': '/anime.srt',
-          '[Live action] S01E01.srt': '/drama.srt',
-          '[Live action] S01E01.ASS': '/first.ass',
-          '[Live action] S01E01 (2).ASS': '/second.ass',
-          '[Live action] 花より男子１st ＃01 (resynced).srt': '/resync.srt',
+          '[Anime] S01E01 (Jimaku).srt': '/anime.srt',
+          '[Live action] S01E01 (Jimaku).srt': '/drama.srt',
+          '[Live action] S01E01 (Jimaku).ASS': '/first.ass',
+          '[Live action] S01E01 (2) (Jimaku).ASS': '/second.ass',
+          '[Live action] 花より男子１st ＃01 (resynced) (Jimaku).srt': '/resync.srt',
         },
       );
     },
@@ -169,5 +171,16 @@ void main() {
     } finally {
       service.close();
     }
+  });
+  test('a Jimaku file is picked only when Japanese is chosen', () {
+    final jimaku = Track(label: 'Show - 01 (Jimaku).ass', file: 'j');
+    final plain = Track(label: 'Show - 01 (Jimaku)', file: 's');
+    final english = Track(label: 'English', file: 'e');
+    expect(startingSubtitle([jimaku, english], ['English', 'ja']), english);
+    expect(startingSubtitle([jimaku, plain], ['English', 'ja']), isNull);
+    final german = Track(label: 'German', file: 'g');
+    expect(startingSubtitle([jimaku, german], ['English']), german);
+    expect(startingSubtitle([jimaku], ['Japanese']), jimaku);
+    expect(startingSubtitle([jimaku], ['ja']), jimaku);
   });
 }

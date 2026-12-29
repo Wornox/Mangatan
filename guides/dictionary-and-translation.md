@@ -1,7 +1,7 @@
 # Dictionary and translation
 
-The app looks up words in dictionaries you install. On manga pages and video
-text, the popup can also translate the whole sentence. See
+The app looks up words in dictionaries you install. On manga pages,
+subtitles and video text, the popup can also translate the whole sentence. See
 [tap to look up and copy](tap-to-look-up.md).
 
 The dictionary is stored on each device, so set up each one.
@@ -41,6 +41,8 @@ A click or tap on recognized text also copies the whole bubble and shows
 - **In the app:** tap a word, then press **Translate whole sentence** in the
   popup. It sends that bubble's text to Google Translate.
   [More](tap-to-look-up.md#translate-the-whole-sentence).
+- **In a video:** point at a Japanese subtitle and press the same button. See
+  [the video player](video-player.md#look-up-and-translate-subtitles).
 - **Elsewhere:** paste the copied text into any translator.
 
 ## Profiles

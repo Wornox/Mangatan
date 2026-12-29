@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:http/http.dart' as http;
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/main.dart' as app;
 import 'package:mangayomi/models/chapter.dart';
@@ -19,6 +20,7 @@ import 'package:mangayomi/models/video.dart';
 import 'package:mangayomi/modules/manga/download/providers/download_provider.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 import 'package:mangayomi/services/download_manager/download_isolate_pool.dart';
+import 'package:mangayomi/services/download_manager/m3u8/m3u8_downloader.dart';
 import 'package:mangayomi/services/get_video_list.dart';
 import 'package:mangayomi/utils/extensions/chapter_extensions.dart';
 import 'package:mangayomi/utils/headers.dart';
@@ -230,4 +232,112 @@ void main() {
       expect(db.downloads.getSync(1), isNull);
     });
   });
+
+  // Cancels while the server is asked for [at] and tells what it was asked
+  // for afterwards.
+  Future<List<String>> cancelHls(String at) async {
+    await setUpFiles();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const connectivity = MethodChannel(
+      'dev.fluttercommunity.plus/connectivity',
+    );
+    messenger.setMockMethodCallHandler(connectivity, (_) async => ['wifi']);
+    addTearDown(() => messenger.setMockMethodCallHandler(connectivity, null));
+    final client = M3u8Downloader.httpClient;
+    M3u8Downloader.httpClient = http.Client();
+    addTearDown(() => M3u8Downloader.httpClient = client);
+    DownloadIsolatePool.configureForTesting();
+    addTearDown(() => DownloadIsolatePool.instance.dispose());
+
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final asked = <String>[];
+    final reached = Completer<void>();
+    final cancelled = Completer<void>();
+    final part = [0, 0, 0, 24, ...'ftypisom'.codeUnits, ...List.filled(999, 1)];
+    server.listen((request) async {
+      final path = request.uri.path;
+      asked.add(path);
+      if (path == at) {
+        if (!reached.isCompleted) reached.complete();
+        await cancelled.future;
+      }
+      final response = request.response;
+      try {
+        if (path == '/master.m3u8') {
+          response.write(
+            '#EXTM3U\n'
+            '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Japanese",'
+            'LANGUAGE="ja",URI="/audio.m3u8"\n'
+            '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"\n/video.m3u8\n',
+          );
+        } else if (path.endsWith('.m3u8')) {
+          final name = path.replaceAll('.m3u8', '');
+          response.write(
+            '#EXTM3U\n'
+            '${[for (var i = 0; i < 40; i++) '#EXTINF:1,\n$name-$i.m4s'].join('\n')}'
+            '\n#EXT-X-ENDLIST\n',
+          );
+        } else {
+          response.add(part);
+        }
+        await response.close();
+      } catch (_) {
+        // The client went away.
+      }
+    });
+    final base = 'http://127.0.0.1:${server.port}';
+    final container = ProviderContainer(
+      overrides: [
+        headersProvider.overrideWith((ref, args) => {}),
+        getVideoListProvider.overrideWith(
+          (ref, args) async => (
+            [
+              Video('$base/master.m3u8', 'One', '$base/master.m3u8'),
+              Video('$base/other.m3u8', 'Two', '$base/other.m3u8'),
+            ],
+            false,
+            <String>[],
+            null,
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final chapter = episode();
+    final download = container.read(
+      downloadChapterProvider(chapter: chapter).future,
+    );
+    await reached.future.timeout(const Duration(seconds: 15));
+    final cancel = chapter.cancelDownloads(1);
+    final before = asked.length;
+    await cancel;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    cancelled.complete();
+    await download.timeout(const Duration(seconds: 20));
+    await dbWriteQueue.run(() {});
+    expect(db.downloads.getSync(1), isNull);
+    final after = asked.sublist(before);
+    expect(title.listSync().map((e) => p.basename(e.path)).toSet(), {
+      'Episode 12.mp4',
+      'cover.jpg',
+      'metadata.json',
+    }, reason: 'asked for after the cancel: $after');
+    return after;
+  }
+
+  for (final at in [
+    '/master.m3u8',
+    '/audio-20.m4s',
+    '/video.m3u8',
+    '/video-20.m4s',
+  ]) {
+    testWidgets('a stream cancelled at $at stops there', (tester) async {
+      await run(tester, () async {
+        // At most what was already on its way: requests, not a whole stream.
+        expect(await cancelHls(at), hasLength(lessThan(5)));
+      });
+    });
+  }
 }
