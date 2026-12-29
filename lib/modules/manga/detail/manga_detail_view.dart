@@ -105,6 +105,7 @@ import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/repositories/download_repository.dart';
 import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/repositories/track_repository.dart';
+import 'package:mangayomi/services/discovery/media_lookup_context.dart';
 import 'package:mangayomi/utils/manga_cover_actions.dart';
 import 'package:mangayomi/repositories/db_write_queue.dart';
 
@@ -165,8 +166,10 @@ class _DetailActions extends ConsumerWidget {
       onPressed: () => context.push(
         '/recommendations',
         extra: (
-          manga.name,
-          manga.itemType,
+          MediaLookupContext.fromManga(
+            manga,
+            tracks: trackRepository.getAllByMangaId(manga.id),
+          ),
           ref.read(algorithmWeightsStateProvider),
         ),
       ),
@@ -185,7 +188,16 @@ class _DetailActions extends ConsumerWidget {
     final watchOrder = _DetailAction(
       icon: Icons.format_list_numbered_outlined,
       label: l10n.watch_order,
-      onPressed: () => context.push('/watchOrder', extra: (manga.name, null)),
+      onPressed: () => context.push(
+        '/watchOrder',
+        extra: (
+          MediaLookupContext.fromManga(
+            manga,
+            tracks: trackRepository.getAllByMangaId(manga.id),
+          ),
+          null as Track?,
+        ),
+      ),
     );
     return StreamBuilder<List<Track>>(
       stream: trackRepository.watchByMangaId(manga.id!),
@@ -215,7 +227,10 @@ class _DetailActions extends ConsumerWidget {
               label: l10n.sequels,
               onPressed: () => context.push(
                 '/watchOrder',
-                extra: (manga.name, tracks.firstOrNull),
+                extra: (
+                  MediaLookupContext.fromManga(manga, tracks: tracks),
+                  tracks.firstOrNull,
+                ),
               ),
             ),
         ]);

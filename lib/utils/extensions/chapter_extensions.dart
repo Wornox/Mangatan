@@ -14,15 +14,18 @@ import 'package:mangayomi/utils/extensions/manga_extensions.dart';
 import 'package:mangayomi/providers/track_providers.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 import 'package:mangayomi/services/download_manager/delete_download.dart';
+import 'package:mangayomi/services/download_manager/download_gate.dart';
 import 'package:mangayomi/services/download_manager/download_isolate_pool.dart';
 import 'package:mangayomi/services/download_manager/downloaded_manga_artifact.dart';
 import 'package:mangayomi/services/download_manager/m_downloader.dart';
 import 'package:mangayomi/services/mining/mokuro_sidecar_path.dart';
 import 'package:mangayomi/utils/chapter_recognition.dart';
 import 'package:mangayomi/utils/extensions/string_extensions.dart';
+import 'package:mangayomi/utils/log/logger.dart';
 import 'package:path/path.dart' as p;
 import 'package:isar_community/isar.dart';
 import 'package:mangayomi/main.dart';
+import 'package:mangayomi/eval/model/m_bridge.dart' show botToast;
 
 extension ChapterExtension on Chapter {
   Future<void> pushToReaderView(
@@ -51,7 +54,79 @@ extension ChapterExtension on Chapter {
     }
   }
 
-  void cancelDownloads(int? downloadId) {
+  /// Stops a download and takes it off the list. What an episode's download
+  /// saved so far goes too, or its files would stay without the app knowing
+  /// of them. A download still running deletes them itself once it stopped,
+  /// see [deleteCancelledEpisode].
+  Future<void> cancelDownloads(int? downloadId) async {
+    final record = downloadRepository.getById(downloadId ?? id!);
+    AppLogger.log('Download cancelled: $_logName');
+    await _stopDownload(downloadId);
+    // One that never started has saved nothing.
+    final started = (record?.succeeded ?? 0) > 0 || (record?.failed ?? 0) > 0;
+    if (started && record?.isDownload != true && !isDownloadScheduled(id)) {
+      await deleteCancelledEpisode();
+    }
+  }
+
+  /// Deletes an episode's files after its download was cancelled. Pages of a
+  /// cancelled manga chapter stay, a later download continues with them.
+  Future<void> deleteCancelledEpisode() async {
+    if (manga.value?.itemType != ItemType.anime) return;
+    final directory = await StorageProvider().getMangaMainDirectory(this);
+    if (directory == null || !isDownloadCancelled(this)) return;
+    await _deleteEpisodeFiles(directory);
+  }
+
+  /// Clears what an earlier download of this episode left behind, so that a
+  /// new one starts fresh. The video is written last, so one without a
+  /// finished download on the list is such a leftover.
+  Future<void> clearLostEpisode(Directory mangaDirectory) async {
+    if (downloadRepository.getById(id!)?.isDownload == true) return;
+    final video = File(
+      p.join(
+        mangaDirectory.path,
+        '${name!.replaceForbiddenCharacters(' ')}.mp4',
+      ),
+    );
+    if (!video.existsSync()) return;
+    AppLogger.log('Old files found before the download: $_logName');
+    await _deleteEpisodeFiles(mangaDirectory);
+  }
+
+  Future<void> _deleteEpisodeFiles(Directory mangaDirectory) async {
+    final chapterDir = await StorageProvider().getMangaChapterDirectory(
+      this,
+      mangaMainDirectory: mangaDirectory,
+    );
+    _logDeleted(
+      deleteDownloadLeftovers(
+        mangaDirectory,
+        baseNames: [
+          name!.replaceForbiddenCharacters(' '),
+          if (chapterDir != null) p.basename(chapterDir.path),
+        ],
+        chapterId: id,
+      ),
+    );
+  }
+
+  String get _logName => '${manga.value?.name}, $name';
+
+  void _logDeleted(List<String> kept) {
+    AppLogger.log(
+      kept.isEmpty
+          ? 'Files deleted: $_logName'
+          : 'Files deleted: $_logName, except ${kept.map(p.basename).join(', ')}',
+    );
+    if (kept.isEmpty) return;
+    botToast(
+      '$name: some files are in use and could not be deleted. '
+      'Close the episode, then download and delete it again.',
+    );
+  }
+
+  Future<void> _stopDownload(int? downloadId) {
     // Cancel via the Isolate pool (new system)
     DownloadIsolatePool.instance.cancelTask('$id');
     DownloadIsolatePool.instance.cancelTask('m3u8_$id');
@@ -59,14 +134,14 @@ extension ChapterExtension on Chapter {
     // Clean the map for compatibility
     isolateChapsSendPorts.remove('$id');
 
-    downloadRepository.deleteAll([id!, ?downloadId]);
+    return downloadRepository.deleteAll([id!, ?downloadId]);
   }
 
   Future<void> deleteDownloadedFiles() async {
     final download = downloadRepository.getById(id!);
     if (download == null) return;
     // First, so a download still running does not write the files again.
-    cancelDownloads(download.id);
+    await _stopDownload(download.id);
 
     final storageProvider = StorageProvider();
     final chapterName = name!.replaceForbiddenCharacters(' ');
@@ -89,6 +164,7 @@ extension ChapterExtension on Chapter {
       );
     }
 
+    final kept = <String>[];
     for (final mangaDir in mangaDirList) {
       final chapterDir = await storageProvider.getMangaChapterDirectory(
         this,
@@ -104,15 +180,18 @@ extension ChapterExtension on Chapter {
       try {
         chapterDir?.deleteSync(recursive: true);
       } catch (_) {}
-      deleteDownloadLeftovers(
-        mangaDir,
-        baseNames: [
-          chapterName,
-          if (chapterDir != null) p.basename(chapterDir.path),
-        ],
-        chapterId: id,
+      kept.addAll(
+        deleteDownloadLeftovers(
+          mangaDir,
+          baseNames: [
+            chapterName,
+            if (chapterDir != null) p.basename(chapterDir.path),
+          ],
+          chapterId: id,
+        ),
       );
     }
+    _logDeleted(kept);
   }
 
   void updateTrackChapterRead(dynamic ref) {

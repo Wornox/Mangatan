@@ -4,7 +4,8 @@
 
 Use the download button on a chapter, or the download menu on a title.
 **More > Download queue** shows progress: pause, resume, retry, reorder or
-cancel.
+cancel. Cancelling an episode deletes what was saved of it so far. The pages of
+a cancelled chapter stay and are used when you download it again.
 
 An anime is downloaded in the languages and from the server set under
 [Audio & server](audio-and-server.md).
