@@ -87,16 +87,21 @@ reorder and delete categories. A category can be left out of library updates.
   **Sequels** appears only when the anime is linked to MyAnimeList or AniList. A
   test build starts without your tracker accounts, so it can be missing there.
 - **Webview** opens the title on its source's site.
-- **Reset progress** (the circular arrow) makes episodes look like you never
-  started them. Hold an episode, or right-click it, to select it, select more
-  if you like, then press the button in the bar at the bottom.
-  - It clears the saved position and the seen mark. Downloads, bookmarks and
-    trackers stay as they are.
-  - **Resume** goes back to the nearest earlier episode you have watched. With
-    none left, the anime leaves History and the **Continue** row, together
-    with its watch time in the statistics.
+- **Reset progress** (the circular arrow) makes manga chapters and anime
+  episodes look like you never started them. Hold a chapter or episode, or
+  right-click it, to select it, select more if you like, then press the button
+  in the bar at the bottom.
+  - It clears the saved page or position and the read or seen mark. Downloads,
+    bookmarks and trackers stay as they are.
+  - **Resume** goes back to the nearest earlier chapter or episode you have
+    read or watched, else to the nearest later one. With none left, the title
+    leaves History and the **Continue** row, together with its reading or watch
+    time in the statistics.
   - It cannot be undone, and device sync carries it to your other devices.
-  - It only shows for anime, when a selected episode has progress.
+  - It shows when something selected has progress, and not for novels.
+  - The button with the crossed-out checks marks as unread. It also starts a
+    chapter from its first page, but leaves History and **Resume** as they
+    are.
 - **Swiping a chapter** marks it read, bookmarks or downloads it. Set each
   direction in **Settings > Reader > Chapter swipe actions**.
 - A "Missing chapters" note means the source's numbering has gaps.

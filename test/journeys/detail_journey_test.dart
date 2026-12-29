@@ -121,6 +121,53 @@ void main() {
     expect(find.textContaining('Episode 1'), findsWidgets);
   });
 
+  testWidgets('resetting a manga chapter opens it at its first page again', (
+    tester,
+  ) async {
+    late int first, id;
+    final j = await Journey.start(
+      tester,
+      window: phoneWindow,
+      arrange: (seed) async {
+        final manga = await seed.manga('Kuso Onna');
+        final list = await seed.chapters(manga, 3, pages: 6);
+        list[0].isRead = true;
+        list[1].lastPageRead = '3';
+        await seed.db.writeTxn(() => seed.db.chapters.putAll(list));
+        await seed.history(manga, list[1]);
+        first = list[0].id!;
+        id = list[1].id!;
+        // The reader's own record of the page, next to the chapter's.
+        await seed.settings(
+          (s) => s.chapterPageIndexList = [
+            ChapterPageIndex()
+              ..chapterId = id
+              ..index = 2,
+          ],
+        );
+      },
+    );
+    // The first one is on the Continue row and starts the reader.
+    await j.tap(find.text('Kuso Onna').last);
+    await j.waitFor(chapterCount);
+
+    // Nothing to reset on a chapter that was never started.
+    await j.longPress(find.text('Chapter 3'));
+    expect(resetProgressButton, findsNothing);
+    await j.tap(find.text('Chapter 3'));
+
+    await j.longPress(find.text('Chapter 2'));
+    await j.tap(resetProgressButton);
+    await j.settle(rounds: 10);
+    expect(j.db.chapters.getSync(id)!.lastPageRead, '1');
+    expect(resetProgressButton, findsNothing);
+    // Resume now goes to the read chapter before it.
+    expect(j.db.historys.where().findAllSync().single.chapterId, first);
+
+    await j.openChapter('Chapter 2');
+    expect(j.pageIndicator, '1 / 6');
+  });
+
   testWidgets('selecting several chapters and bookmarking them', (
     tester,
   ) async {

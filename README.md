@@ -80,8 +80,8 @@ function and how to set it up. Start with
 - The **Tracking** button is always there, greyed out until a tracker is set up.
 - The blue bar in the **Continue** row shows how far you are in that chapter or
   episode, not how much of the series is finished.
-- **Reset progress** makes the selected episodes look like you never started
-  them.
+- **Reset progress** makes the selected chapters or episodes look like you
+  never started them.
 - **Recommendations**, **Watch order** and **Sequels** open from the title page.
 - A library update no longer hangs on a source that does not answer. It names
   the title being checked, says at the end how many failed, and stops at once
