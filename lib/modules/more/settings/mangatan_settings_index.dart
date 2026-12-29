@@ -18,7 +18,11 @@ final mangatanSettingsIndex = <SettingsEntry>[
   ),
   for (final (title, subtitle) in const [
     ('Show OCR in reader', 'Recognize text on manga pages'),
-    ('Recognition trigger', null),
+    (
+      'OCR trigger',
+      'Default for every manga. The reader settings can set another for one '
+          'manga',
+    ),
     ('Parallel OCR tasks', 'Higher values use more power'),
     ('Detect text boxes before OCR', null),
     ('Show box outlines', null),

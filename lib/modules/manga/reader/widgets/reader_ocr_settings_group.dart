@@ -30,10 +30,14 @@ class ReaderEInkSwitchRow extends StatelessWidget {
 /// Mangatan's OCR: which engine reads the page, when it runs, and how its
 /// boxes behave.
 class ReaderOcrSettingsGroup extends StatelessWidget {
-  const ReaderOcrSettingsGroup({super.key});
+  const ReaderOcrSettingsGroup({super.key, this.mangaId});
+
+  /// The open manga, whose own OCR trigger can be set here.
+  final int? mangaId;
 
   @override
   Widget build(BuildContext context) {
+    final mangaId = this.mangaId;
     unawaited(ReaderOcrState.initialize());
     return ShioriSettingsGroup(
       title: 'OCR',
@@ -50,27 +54,7 @@ class ReaderOcrSettingsGroup extends StatelessWidget {
             onChanged: (value) => unawaited(ReaderOcrState.setEngine(value)),
           ),
         ),
-        ValueListenableBuilder<OcrScanTrigger>(
-          valueListenable: ReaderOcrState.scanTrigger,
-          builder: (context, trigger, _) => ShioriValueRow<OcrScanTrigger>(
-            title: 'OCR trigger',
-            value: trigger,
-            options: const [
-              ShioriChoice(
-                OcrScanTrigger.automatic,
-                'Automatic',
-                subtitle: 'Scans pages in the background',
-              ),
-              ShioriChoice(
-                OcrScanTrigger.manual,
-                'Manual',
-                subtitle: 'Tap the OCR button to scan the current page',
-              ),
-            ],
-            onChanged: (value) =>
-                unawaited(ReaderOcrState.setScanTrigger(value)),
-          ),
-        ),
+        if (mangaId != null) _MangaOcrTriggerRow(mangaId: mangaId),
         ValueListenableBuilder<int>(
           valueListenable: ReaderOcrState.parallelOcrLimit,
           builder: (context, limit, _) => ShioriValueRow<int>(
@@ -107,4 +91,40 @@ class ReaderOcrSettingsGroup extends StatelessWidget {
       ],
     );
   }
+}
+
+/// When the pages of one manga are read: as the default in the OCR settings
+/// says, or its own way.
+class _MangaOcrTriggerRow extends StatelessWidget {
+  const _MangaOcrTriggerRow({required this.mangaId});
+
+  final int mangaId;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      ReaderOcrState.scanTrigger,
+      ReaderOcrState.mangaTriggers,
+    ]),
+    builder: (context, _) => ShioriValueRow<(OcrScanTrigger?,)>(
+      title: 'OCR trigger for this manga',
+      // In a record: a choice of null alone counts as none made.
+      value: (ReaderOcrState.mangaTriggers.value[mangaId],),
+      options: [
+        ShioriChoice(
+          (null,),
+          'Default (${ocrScanTriggerLabel(ReaderOcrState.scanTrigger.value)})',
+          subtitle: 'Follows OCR & panel navigation',
+        ),
+        for (final trigger in OcrScanTrigger.values)
+          ShioriChoice(
+            (trigger,),
+            ocrScanTriggerLabel(trigger),
+            subtitle: ocrScanTriggerDescription(trigger),
+          ),
+      ],
+      onChanged: (value) =>
+          unawaited(ReaderOcrState.setMangaTrigger(mangaId, value.$1)),
+    ),
+  );
 }
