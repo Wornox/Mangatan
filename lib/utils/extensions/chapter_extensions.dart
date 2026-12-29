@@ -99,16 +99,33 @@ extension ChapterExtension on Chapter {
       this,
       mangaMainDirectory: mangaDirectory,
     );
-    _logDeleted(
-      deleteDownloadLeftovers(
+    List<String> delete() {
+      final kept = deleteDownloadLeftovers(
         mangaDirectory,
         baseNames: [
           name!.replaceForbiddenCharacters(' '),
           if (chapterDir != null) p.basename(chapterDir.path),
         ],
         chapterId: id,
-      ),
-    );
+      );
+      try {
+        // Made for every download, and empty for most episodes.
+        if (chapterDir?.existsSync() ?? false) {
+          chapterDir!.deleteSync(recursive: true);
+        }
+      } catch (_) {
+        kept.add(chapterDir!.path);
+      }
+      return kept;
+    }
+
+    var kept = delete();
+    // Windows lets go of a stopped download's files only after a moment.
+    for (var i = 0; kept.isNotEmpty && i < 6; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      kept = delete();
+    }
+    _logDeleted(kept);
   }
 
   String get _logName => '${manga.value?.name}, $name';
@@ -142,6 +159,9 @@ extension ChapterExtension on Chapter {
     if (download == null) return;
     // First, so a download still running does not write the files again.
     await _stopDownload(download.id);
+    for (var i = 0; isDownloadScheduled(id) && i < 50; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
 
     final storageProvider = StorageProvider();
     final chapterName = name!.replaceForbiddenCharacters(' ');

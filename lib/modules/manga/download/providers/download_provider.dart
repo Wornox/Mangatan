@@ -89,6 +89,9 @@ Future<void> downloadChapter(
       return;
     }
     chapter = current;
+    DownloadIsolatePool.instance
+      ..allowTask('${chapter.id}')
+      ..allowTask('m3u8_${chapter.id}');
   } catch (_) {
     keepAlive.close();
     rethrow;
@@ -797,7 +800,11 @@ Future<void> downloadChapter(
           lastError = null;
           break;
         } catch (error, stackTrace) {
-          if (isDownloadCancelled(chapter)) rethrow;
+          // Not a broken stream, so no other one is tried.
+          if (isDownloadCancelled(chapter) ||
+              DownloadIsolatePool.instance.isCancelled('m3u8_${chapter.id}')) {
+            rethrow;
+          }
           lastError = error;
           lastStackTrace = stackTrace;
           if (index + 1 < m3u8Videos.length) {
