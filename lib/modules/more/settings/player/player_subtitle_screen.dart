@@ -5,6 +5,7 @@ import 'package:mangayomi/modules/anime/providers/state_provider.dart';
 import 'package:mangayomi/modules/anime/widgets/subtitle_view.dart';
 import 'package:mangayomi/modules/anime/widgets/subtitle_regex_panel.dart';
 import 'package:mangayomi/services/mining/mining_preferences.dart';
+import 'package:mangayomi/services/subtitles/subtitle_lookup_languages.dart';
 
 class PlayerSubtitleScreen extends ConsumerStatefulWidget {
   const PlayerSubtitleScreen({super.key});
@@ -30,6 +31,7 @@ class _PlayerSubtitleScreenState extends ConsumerState<PlayerSubtitleScreen> {
     final values = await Future.wait<dynamic>([
       MiningPreferences.getJimakuApiKey(),
       MiningPreferences.getAutoJimakuEnabled(),
+      SubtitleLookupLanguageState.initialize(),
     ]);
     if (!mounted) return;
     _apiKeyController.text = values[0] as String;
@@ -96,6 +98,9 @@ class _PlayerSubtitleScreenState extends ConsumerState<PlayerSubtitleScreen> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => showSubtitleRegexPanel(context),
                 ),
+                const Divider(),
+                const _SettingsHeader('Dictionary popup on subtitles'),
+                const SubtitleLookupLanguagePicker(),
                 const Divider(),
                 const _SettingsHeader('Subtitle appearance'),
                 Padding(
@@ -260,6 +265,44 @@ class _PlayerSubtitleScreenState extends ConsumerState<PlayerSubtitleScreen> {
             ),
     );
   }
+}
+
+/// Chooses the subtitle languages whose words open the dictionary popup.
+class SubtitleLookupLanguagePicker extends StatelessWidget {
+  const SubtitleLookupLanguagePicker({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Looking up words and translating the sentence works on subtitles '
+          'in these languages',
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        ValueListenableBuilder(
+          valueListenable: SubtitleLookupLanguageState.enabled,
+          builder: (context, enabled, _) => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final language in SubtitleLookupLanguage.values)
+                FilterChip(
+                  label: Text(language.label),
+                  selected: enabled.contains(language),
+                  onSelected: (on) =>
+                      SubtitleLookupLanguageState.set(language, on),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _SettingsHeader extends StatelessWidget {

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/modules/anime/widgets/subtitle_view.dart';
 import 'package:mangayomi/modules/mining/widgets/hoshi_dictionary_popup.dart';
+import 'package:mangayomi/services/subtitles/subtitle_lookup_languages.dart';
 
 void main() {
   test('only the currently dismissed popup clears the subtitle highlight', () {
@@ -19,6 +20,20 @@ void main() {
         currentGeneration: 4,
       ),
       isFalse,
+    );
+  });
+
+  test('a subtitle is translated as one sentence, unless it is English', () {
+    expect(
+      subtitleSentence(
+        'いやはや\n天才ですよ　シャーロットさんは。',
+        SubtitleLookupLanguage.japanese,
+      ),
+      'いやはや 天才ですよ　シャーロットさんは。',
+    );
+    expect(
+      subtitleSentence('Truly the end.', SubtitleLookupLanguage.english),
+      isNull,
     );
   });
 

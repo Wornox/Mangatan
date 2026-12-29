@@ -21,6 +21,7 @@ import 'package:mangayomi/modules/mining/widgets/dictionary_lookup_popup.dart';
 import 'package:mangayomi/modules/mining/widgets/dictionary_popup_aim.dart';
 import 'package:mangayomi/services/mining/dictionary_profile.dart';
 import 'package:mangayomi/services/mining/mining_models.dart';
+import 'package:mangayomi/services/subtitles/subtitle_lookup_languages.dart';
 import 'package:mangayomi/services/subtitles/subtitle_regex_filters.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -101,6 +102,8 @@ class _CustomSubtitleViewState extends ConsumerState<CustomSubtitleView> {
     super.initState();
     SubtitleRegexFilterState.options.addListener(_filtersChanged);
     unawaited(SubtitleRegexFilterState.initialize());
+    SubtitleLookupLanguageState.enabled.addListener(_filtersChanged);
+    unawaited(SubtitleLookupLanguageState.initialize());
     _syncNativeSubtitlePaintSoon();
     _lastCueText = primarySubtitleText(widget.controller.player.state.subtitle);
     _subtitleSubscription = widget.controller.player.stream.subtitle.listen((
@@ -135,6 +138,7 @@ class _CustomSubtitleViewState extends ConsumerState<CustomSubtitleView> {
   @override
   void dispose() {
     SubtitleRegexFilterState.options.removeListener(_filtersChanged);
+    SubtitleLookupLanguageState.enabled.removeListener(_filtersChanged);
     _subtitleSubscription?.cancel();
     _trackSubscription?.cancel();
     _nativeSubtitlePaintTimer?.cancel();
@@ -161,6 +165,22 @@ class _CustomSubtitleViewState extends ConsumerState<CustomSubtitleView> {
     _glyphBoxes = null;
     setState(_clearHighlight);
   }
+
+  SubtitleLookupLanguage _languageOf(String subtitleText) {
+    final track = widget.controller.player.state.track.subtitle;
+    return subtitleLookupLanguage(
+      subtitleText,
+      track: [track.language, track.title].nonNulls.join(' '),
+    );
+  }
+
+  /// Whether a word of [subtitleText] opens the dictionary popup.
+  bool _canLookUp(String subtitleText) =>
+      widget.miningContextBuilder != null &&
+      subtitleText.trim().isNotEmpty &&
+      SubtitleLookupLanguageState.enabled.value.contains(
+        _languageOf(subtitleText),
+      );
 
   bool get _desktopHoverEnabled =>
       !kIsWeb &&
@@ -310,6 +330,7 @@ class _CustomSubtitleViewState extends ConsumerState<CustomSubtitleView> {
         });
       },
       onHoverChanged: hoverTriggered ? _onPopupHoverChanged : null,
+      sentence: subtitleSentence(subtitleText, _languageOf(subtitleText)),
     );
     if (handle != null) {
       unawaited(_clearHighlightWhenPopupDismissed(handle, popupGeneration));
@@ -591,15 +612,16 @@ class _CustomSubtitleViewState extends ConsumerState<CustomSubtitleView> {
           highlightStart: _highlightStart,
           highlightEnd: _highlightEnd,
         );
+        final canLookUp = _canLookUp(subtitleText);
+        // The region that would report the pointer leaving is gone.
+        if (!canLookUp) _subtitleHovered = false;
         return AnimatedPadding(
           padding: padding,
           duration: duration,
           child: Align(
             alignment: Alignment.bottomCenter,
-            child:
-                subtitleText.trim().isEmpty ||
-                    widget.miningContextBuilder == null
-                ? text
+            child: !canLookUp
+                ? IgnorePointer(child: text)
                 : MouseRegion(
                     cursor: SystemMouseCursors.click,
                     onEnter: (_) {
@@ -647,6 +669,14 @@ class _CustomSubtitleViewState extends ConsumerState<CustomSubtitleView> {
     );
   }
 }
+
+/// The cue as one sentence to translate into English, or null when it is
+/// English already. Its line breaks only fit it on the screen.
+@visibleForTesting
+String? subtitleSentence(String text, SubtitleLookupLanguage language) =>
+    language == SubtitleLookupLanguage.english
+    ? null
+    : text.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
 
 @visibleForTesting
 bool subtitleHighlightDismissalIsCurrent({
