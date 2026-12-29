@@ -10,7 +10,7 @@ import 'package:mangayomi/main.dart';
 import 'package:mangayomi/models/source.dart';
 import 'package:mangayomi/modules/manga/reader/u_chap_data_preload.dart';
 import 'package:mangayomi/modules/mining/widgets/mining_lookup_sheet.dart';
-import 'package:mangayomi/modules/mining/widgets/reader_ocr_overlay.dart';
+import 'package:mangayomi/modules/manga/reader/widgets/reader_ocr_menu.dart';
 import 'package:mangayomi/modules/widgets/image_actions_sheet.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
@@ -52,7 +52,8 @@ class ImageActionsDialog {
 
     showShioriSheet<void>(
       context,
-      builder: (context) => _ImageActionsSheet(
+      builder: (_) => _ImageActionsSheet(
+        readerContext: context,
         imageBytes: Uint8List.fromList(imageBytes),
         data: data,
         manga: manga,
@@ -70,7 +71,11 @@ class _ImageActionsSheet extends StatelessWidget {
   final String chapterName;
   final String fileName;
 
+  /// The reader the sheet opened from, still there once it has closed.
+  final BuildContext readerContext;
+
   const _ImageActionsSheet({
+    required this.readerContext,
     required this.imageBytes,
     required this.data,
     required this.manga,
@@ -94,7 +99,11 @@ class _ImageActionsSheet extends StatelessWidget {
           ImageSheetActionButton(
             label: 'OCR',
             icon: Symbols.document_scanner_rounded,
-            onPressed: () => _showOcrOverlay(context),
+            menuItems: readerOcrMenuItems(
+              readerContext,
+              page: data,
+              onSelected: () => Navigator.pop(context),
+            ),
           ),
         ],
       ),
@@ -159,10 +168,5 @@ class _ImageActionsSheet extends StatelessWidget {
         imageBytesLoader: () async => Uint8List.fromList(imageBytes),
       ),
     );
-  }
-
-  Future<void> _showOcrOverlay(BuildContext context) async {
-    await ReaderOcrState.setEnabled(true);
-    if (context.mounted) Navigator.pop(context);
   }
 }

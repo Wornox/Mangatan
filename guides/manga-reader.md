@@ -22,7 +22,8 @@ background color, fullscreen.
   Kindle-ish, edge, right and left, disabled), invert it, or set your own
   zones in series controls.
 - **Long press** opens the page menu (look up, OCR, save, share). With **Hold
-  to magnify** on, it magnifies instead.
+  to magnify** on, it magnifies instead. **OCR** there and in the top bar opens
+  [the OCR menu](ocr.md#the-ocr-menu-in-the-reader).
 - **Double tap** zooms. **Double-tap a panel to fit it** zooms to a panel.
 - **Keyboard:** see [keyboard shortcuts](app-settings.md#keyboard-shortcuts).
 

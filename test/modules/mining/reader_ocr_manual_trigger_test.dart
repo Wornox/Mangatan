@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -49,36 +50,6 @@ void main() {
           manualRequest: true,
         ),
         isTrue,
-      );
-    });
-  });
-
-  group('readerOcrButtonAction', () {
-    test('automatic mode toggles the overlay', () {
-      expect(
-        readerOcrButtonAction(trigger: OcrScanTrigger.automatic, enabled: true),
-        ReaderOcrButtonAction.toggleOverlay,
-      );
-      expect(
-        readerOcrButtonAction(
-          trigger: OcrScanTrigger.automatic,
-          enabled: false,
-        ),
-        ReaderOcrButtonAction.toggleOverlay,
-      );
-    });
-
-    test('manual mode with overlay hidden reveals then scans', () {
-      expect(
-        readerOcrButtonAction(trigger: OcrScanTrigger.manual, enabled: false),
-        ReaderOcrButtonAction.enableAndScan,
-      );
-    });
-
-    test('manual mode with overlay visible scans the current page', () {
-      expect(
-        readerOcrButtonAction(trigger: OcrScanTrigger.manual, enabled: true),
-        ReaderOcrButtonAction.scan,
       );
     });
   });
@@ -319,10 +290,127 @@ void main() {
           expect(await ReaderOcrState.cachedCharacterCount(data), 0);
         }
         await ReaderOcrState.scanChapter(pages, startIndex: 1);
-        await ReaderOcrState.handleOcrButton();
+        await ReaderOcrState.scanCurrentPageManually();
         expect(await ReaderOcrState.cachedCharacterCount(pages.first), 0);
         expect(await ReaderOcrState.cachedCharacterCount(pages.last), 6);
       },
     );
+
+    /// Opens a chapter of [count] pages whose text comes from a Mokuro file,
+    /// each page shown by a controller, as in the reader.
+    Future<List<UChapDataPreload>> openChapter(int count) async {
+      final previousEngine = ReaderOcrState.engine.value;
+      await ReaderOcrState.setEngine(OcrEnginePreference.mokuroOnly);
+      await MiningPreferences.setMokuroWebsiteOcrEnabled(false);
+      addTearDown(() => ReaderOcrState.setEngine(previousEngine));
+      // Its own folder: what was read is remembered by folder and page.
+      final folder = await tempDirectory.createTemp('chapter-');
+      await File('${folder.path}/.mokuro').writeAsString(
+        jsonEncode({
+          'pages': [
+            for (var i = 0; i < count; i++)
+              {
+                'img_width': 100,
+                'img_height': 100,
+                'blocks': [
+                  {
+                    'box': [0, 0, 80, 80],
+                    'lines': ['text'],
+                  },
+                ],
+              },
+          ],
+        }),
+      );
+      final pages = [for (var i = 0; i < count; i++) page(i)];
+      for (final data in pages) {
+        data.directory = folder;
+        final controller = ReaderOcrController(data, imageKey: GlobalKey());
+        addTearDown(controller.dispose);
+      }
+      return pages;
+    }
+
+    Future<List<int>> textOf(List<UChapDataPreload> pages) async => [
+      for (final page in pages) await ReaderOcrState.cachedCharacterCount(page),
+    ];
+
+    test('the whole chapter is read on request in manual mode', () async {
+      final pages = await openChapter(3);
+      await ReaderOcrState.scanChapter(pages, startIndex: 1);
+      expect(await textOf(pages), [0, 0, 0]);
+      await ReaderOcrState.scanWholeChapterManually();
+      expect(await textOf(pages), [4, 4, 4]);
+    });
+
+    test('a request shows the overlay when it was hidden', () async {
+      final pages = await openChapter(2);
+      await ReaderOcrState.scanChapter(pages);
+      await ReaderOcrState.setEnabled(false);
+      await ReaderOcrState.scanPageManually(pages.last);
+      expect(ReaderOcrState.enabled.value, isTrue);
+      expect(await textOf(pages), [0, 4]);
+    });
+
+    test('removed text stays away until it is asked for again', () async {
+      await ReaderOcrState.setScanTrigger(OcrScanTrigger.automatic);
+      final pages = await openChapter(3);
+      await ReaderOcrState.scanChapter(pages);
+      expect(await textOf(pages), [4, 4, 4]);
+
+      await ReaderOcrState.removeOcr();
+      expect(await textOf(pages), [0, 0, 0]);
+      // Turning the page asks again, as does showing a page anew.
+      await ReaderOcrState.scanChapter(pages, startIndex: 1);
+      final again = ReaderOcrController(pages[1], imageKey: GlobalKey());
+      addTearDown(again.dispose);
+      await again.load();
+      expect(await textOf(pages), [0, 0, 0]);
+      expect(
+        ReaderOcrState.enabled.value,
+        isTrue,
+        reason: 'other manga keep their text',
+      );
+
+      await ReaderOcrState.scanCurrentPageManually();
+      expect(await textOf(pages), [0, 4, 0]);
+      await ReaderOcrState.scanWholeChapterManually();
+      expect(await textOf(pages), [4, 4, 4]);
+    });
+
+    test('removing drops the pages still being read', () async {
+      await ReaderOcrState.setScanTrigger(OcrScanTrigger.automatic);
+      final pages = await openChapter(3);
+      final prepared = <int>[];
+      await ReaderOcrState.scanChapter(
+        pages,
+        preparePage: (page) async {
+          prepared.add(page.pageIndex!);
+          if (page.pageIndex == 1) await ReaderOcrState.removeOcr();
+        },
+      );
+      expect(prepared, [0, 1]);
+      expect(await textOf(pages), [0, 0, 0]);
+      expect(ReaderOcrState.progress.value, isNull);
+      await ReaderOcrState.scanWholeChapterManually();
+    });
+
+    test('one page on request does not stop the whole chapter', () async {
+      final pages = await openChapter(3);
+      var asked = false;
+      await ReaderOcrState.scanChapter(
+        pages,
+        preparePage: (page) async {
+          if (asked) return;
+          asked = true;
+          unawaited(ReaderOcrState.scanPageManually(pages.last));
+        },
+      );
+      await ReaderOcrState.scanWholeChapterManually();
+      for (var i = 0; i < 50 && (await textOf(pages)).contains(0); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(await textOf(pages), [4, 4, 4]);
+    });
   });
 }

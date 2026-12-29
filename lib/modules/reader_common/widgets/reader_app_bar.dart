@@ -1,11 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/chapter.dart';
-import 'package:mangayomi/modules/mining/widgets/reader_ocr_overlay.dart';
 import 'package:mangayomi/modules/reader_common/widgets/btn_chapter_list_dialog.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
-import 'package:mangayomi/services/mining/mining_preferences.dart';
 import 'package:mangayomi/services/webview_url.dart';
 import 'package:mangayomi/utils/utils.dart';
 import 'package:shiori/shiori.dart';
@@ -55,8 +53,8 @@ class ReaderAppBar extends ConsumerWidget {
   /// Callback when refresh button is pressed
   final VoidCallback? onRefreshPressed;
 
-  /// Callback that opens the OCR overlay for the visible page.
-  final VoidCallback? onOcrPressed;
+  /// What the OCR button's menu offers; without any there is no button.
+  final List<ShioriMenuItem> ocrActions;
 
   /// Callback that opens the immersion statistics sheet.
   final VoidCallback? onStatsPressed;
@@ -84,7 +82,7 @@ class ReaderAppBar extends ConsumerWidget {
     required this.onBookmarkPressed,
     this.onWebViewPressed,
     this.onRefreshPressed,
-    this.onOcrPressed,
+    this.ocrActions = const [],
     this.onStatsPressed,
     this.extraActions = const [],
     this.onChapterSelected,
@@ -151,30 +149,11 @@ class ReaderAppBar extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      if (onOcrPressed != null)
-                        ValueListenableBuilder<OcrScanTrigger>(
-                          valueListenable: ReaderOcrState.scanTrigger,
-                          builder: (context, trigger, _) =>
-                              ValueListenableBuilder<bool>(
-                                valueListenable: ReaderOcrState.enabled,
-                                builder: (context, enabled, _) {
-                                  final manual =
-                                      trigger == OcrScanTrigger.manual;
-                                  return IconButton(
-                                    tooltip: manual
-                                        ? 'Run OCR on this page'
-                                        : (enabled
-                                              ? 'Hide OCR overlay'
-                                              : 'Show OCR overlay'),
-                                    onPressed: onOcrPressed,
-                                    icon: Icon(
-                                      manual || !enabled
-                                          ? Icons.document_scanner_outlined
-                                          : Icons.document_scanner,
-                                    ),
-                                  );
-                                },
-                              ),
+                      if (ocrActions.isNotEmpty)
+                        ShioriMenuButton(
+                          tooltip: 'OCR',
+                          icon: Symbols.document_scanner_rounded,
+                          items: ocrActions,
                         ),
                       if (onStatsPressed != null)
                         IconButton(

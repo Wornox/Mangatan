@@ -39,6 +39,7 @@ import 'package:mangayomi/modules/manga/reader/mixins/reader_zoom_control.dart';
 import 'package:mangayomi/modules/reader_common/widgets/reader_app_bar.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_auto_scroll_sheet.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_bottom_bar.dart';
+import 'package:mangayomi/modules/manga/reader/widgets/reader_ocr_menu.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_overlays.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_page_content.dart';
 import 'package:mangayomi/modules/manga/reader/widgets/reader_wheel_interceptor.dart';
@@ -1057,7 +1058,7 @@ class _MangaChapterPageGalleryState
                   backgroundColor: _backgroundColor,
                   // In the bottom panel, within reach.
                   showChapterList: false,
-                  onOcrPressed: ReaderOcrState.handleOcrButton,
+                  ocrActions: readerOcrMenuItems(context),
                   onStatsPressed: showStatsSheet,
                   extraActions: [
                     ShioriMenuItem(
