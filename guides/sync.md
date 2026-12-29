@@ -44,6 +44,11 @@ In **Settings > Sync**, turn on **Enable sync**.
 
 ## When it syncs
 
+- **At app start**, a few seconds after opening, on Windows and Android. It
+  needs **Enable sync** on and a device, server or account connected, nothing
+  else: it runs even when **Auto sync** is off. With an app lock it waits until
+  you unlock. If the host or server cannot be reached, it is skipped without a
+  message, and the app works as usual.
 - **Sync** in the main navigation syncs now. It shows a spinner while it
   works and a dialog with the reason if it cannot.
 - **Sync progress** on the settings screen does the same. **Upload only** and
