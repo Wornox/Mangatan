@@ -8,7 +8,7 @@ import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/sync_preference.dart';
-import 'package:mangayomi/modules/manga/detail/reset_episode_progress.dart';
+import 'package:mangayomi/modules/manga/detail/reset_progress.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/read_action.dart';
 import 'package:mangayomi/providers/storage_provider.dart';
 
@@ -34,6 +34,7 @@ void main() {
   /// Four episodes. [seen] are marked seen, [positions] hold a position, both
   /// by number; history names the episode [last].
   Future<(Manga, List<Chapter>)> anime({
+    ItemType type = ItemType.anime,
     Set<int> seen = const {},
     Map<int, String> positions = const {},
     required int last,
@@ -50,7 +51,7 @@ void main() {
       status: Status.ongoing,
       description: '',
       sourceId: null,
-      itemType: ItemType.anime,
+      itemType: type,
     );
     final episodes = <Chapter>[];
     await db.writeTxn(() async {
@@ -70,7 +71,7 @@ void main() {
       }
       final history = History(
         clientId: 77,
-        itemType: ItemType.anime,
+        itemType: type,
         chapterId: episodes[last - 1].id,
         mangaId: manga.id,
         date: '5',
@@ -89,10 +90,10 @@ void main() {
       isRead: seen,
       lastPageRead: position,
     );
-    expect(hasEpisodeProgress(episode('28000')), isTrue);
-    expect(hasEpisodeProgress(episode('', seen: true)), isTrue);
+    expect(hasProgress(episode('28000')), isTrue);
+    expect(hasProgress(episode('', seen: true)), isTrue);
     for (final none in [null, '', '0', '1']) {
-      expect(hasEpisodeProgress(episode(none)), isFalse, reason: '$none');
+      expect(hasProgress(episode(none)), isFalse, reason: '$none');
     }
   });
 
@@ -102,10 +103,7 @@ void main() {
       positions: {3: '28000'},
       last: 3,
     );
-    await resetEpisodeProgress(manga, [
-      episodes[1],
-      episodes[2],
-    ], inOrder: episodes);
+    await resetProgress(manga, [episodes[1], episodes[2]], inOrder: episodes);
 
     final rows = db.chapters.getAllSync([for (final e in episodes) e.id!]);
     expect([for (final r in rows) r!.isRead], [true, false, false, false]);
@@ -117,13 +115,36 @@ void main() {
     expect(rows[0]!.updatedAt, 0);
   });
 
+  test('a manga chapter goes back to its first page', () async {
+    final (manga, chapters) = await anime(
+      type: ItemType.manga,
+      seen: {1, 2},
+      positions: {3: '12'},
+      last: 3,
+    );
+    await resetProgress(manga, [chapters[1], chapters[2]], inOrder: chapters);
+
+    final rows = db.chapters.getAllSync([for (final c in chapters) c.id!]);
+    expect([for (final r in rows) r!.isRead], [true, false, false, false]);
+    // Not empty: the reader would then look up its older record of the page.
+    expect([for (final r in rows.sublist(1, 3)) r!.lastPageRead], ['1', '1']);
+    expect(
+      [for (final r in rows) hasProgress(r!)],
+      [true, false, false, false],
+    );
+    expect(rows[2]!.updatedAt, greaterThan(0));
+    expect(rows[2]!.isBookmarked, isTrue);
+    expect(rows[3]!.updatedAt, 0);
+    expect(resumeChapterFor(manga, incognito: false)?.name, 'Episode 1');
+  });
+
   test('resume goes back to the nearest earlier watched episode', () async {
     final (manga, episodes) = await anime(
       seen: {1, 2},
       positions: {4: '28000'},
       last: 4,
     );
-    await resetEpisodeProgress(manga, [episodes[3]], inOrder: episodes);
+    await resetProgress(manga, [episodes[3]], inOrder: episodes);
 
     expect(resumeChapterFor(manga, incognito: false)?.name, 'Episode 2');
     final history = db.historys.where().findAllSync().single;
@@ -137,7 +158,7 @@ void main() {
       positions: {1: '28000', 3: '5000'},
       last: 1,
     );
-    await resetEpisodeProgress(manga, [episodes[0]], inOrder: episodes);
+    await resetProgress(manga, [episodes[0]], inOrder: episodes);
     expect(resumeChapterFor(manga, incognito: false)?.name, 'Episode 3');
   });
 
@@ -147,7 +168,7 @@ void main() {
       positions: {2: '28000'},
       last: 2,
     );
-    await resetEpisodeProgress(manga, [episodes[0]], inOrder: episodes);
+    await resetProgress(manga, [episodes[0]], inOrder: episodes);
     expect(resumeChapterFor(manga, incognito: false)?.name, 'Episode 2');
     expect(db.historys.where().findAllSync().single.updatedAt, 0);
   });
@@ -159,7 +180,7 @@ void main() {
         () => db.syncPreferences.put(SyncPreference(syncId: 1, syncOn: true)),
       );
       final (manga, episodes) = await anime(positions: {1: '28000'}, last: 1);
-      await resetEpisodeProgress(manga, [episodes[0]], inOrder: episodes);
+      await resetProgress(manga, [episodes[0]], inOrder: episodes);
 
       expect(db.historys.countSync(), 0);
       expect(resumeChapterFor(manga, incognito: false), isNull);

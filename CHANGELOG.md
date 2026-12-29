@@ -1,6 +1,6 @@
 # Changelog
 
-## Mangatan Sync 1.0.3+301 - 2026-12-29
+## Mangatan Sync 1.0.3+302 - 2026-12-29
 
 Based on Mangatan 1.3.6. See the [release notes](docs/releases/sync-v1.0.3.md).
 
@@ -11,6 +11,7 @@ Based on Mangatan 1.3.6. See the [release notes](docs/releases/sync-v1.0.3.md).
   The one in the reader's settings is now for the open manga only.
 - In webtoon and the continuous modes, the page at the middle of the screen is
   the current one, and a chapter opens again at the same place.
+- **Reset progress** works on manga chapters too, not only on episodes.
 - Next and previous no longer stay in place or skip part of a page when several
   short pages share the screen.
 

@@ -6,45 +6,51 @@ import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/repositories/history_repository.dart';
 import 'package:mangayomi/repositories/manga_repository.dart';
 
-/// Whether [episode] was seen or has a saved position.
+/// Whether [chapter], of a manga or an anime, was finished or has a saved
+/// position.
 ///
-/// "1" is what marking an episode as unseen leaves behind, not a position.
-bool hasEpisodeProgress(Chapter episode) {
-  final position = episode.lastPageRead ?? '';
-  return (episode.isRead ?? false) ||
+/// "1" is what marking a chapter as unread leaves behind, not a position.
+bool hasProgress(Chapter chapter) {
+  final position = chapter.lastPageRead ?? '';
+  return (chapter.isRead ?? false) ||
       (position.isNotEmpty && position != '0' && position != '1');
 }
 
-/// Puts [episodes] of [anime] back to never started: unseen, no position.
+/// Puts [chapters] of [manga] (a manga or an anime) back to never started:
+/// unread, no position.
 ///
-/// The anime has one history row, naming the episode opened last. If that is
-/// one of [episodes], it goes back to the nearest earlier episode in [inOrder]
-/// (all episodes, first to last) that has progress, else the nearest later
+/// The title has one history row, naming the chapter opened last. If that is
+/// one of [chapters], it goes back to the nearest earlier chapter in [inOrder]
+/// (all chapters, first to last) that has progress, else the nearest later
 /// one. With none left the row is removed, so nothing offers to resume.
-Future<void> resetEpisodeProgress(
-  Manga anime,
-  Iterable<Chapter> episodes, {
+Future<void> resetProgress(
+  Manga manga,
+  Iterable<Chapter> chapters, {
   required List<Chapter> inOrder,
 }) {
-  final ids = {for (final e in episodes) e.id!};
-  final order = [for (final e in inOrder) e.id!];
+  final ids = {for (final c in chapters) c.id!};
+  final order = [for (final c in inOrder) c.id!];
+  // The manga reader takes an empty position as unknown and looks up its own
+  // older record of the page instead; "1" is the first page.
+  final notStarted = manga.itemType == ItemType.manga ? '1' : '';
   return chapterRepository.writeTransaction(() {
     final now = DateTime.now().millisecondsSinceEpoch;
-    // Read again: playback or a sync may have written since the list was drawn.
+    // Read again: the reader, the player or a sync may have written since the
+    // list was drawn.
     final rows = chapterRepository.getAllByIds(ids.toList()).nonNulls.toList();
     for (final row in rows) {
       row
         ..isRead = false
-        ..lastPageRead = ''
+        ..lastPageRead = notStarted
         ..updatedAt = now;
     }
     chapterRepository.putAllSync(rows);
 
     final started = {
       for (final row in chapterRepository.getAllByIds(order).nonNulls)
-        if (hasEpisodeProgress(row)) row.id!: row,
+        if (hasProgress(row)) row.id!: row,
     };
-    for (final history in historyRepository.getAllByMangaId(anime.id)) {
+    for (final history in historyRepository.getAllByMangaId(manga.id)) {
       if (!ids.contains(history.chapterId)) continue;
       final at = order.indexOf(history.chapterId!);
       final target = at < 0
@@ -80,8 +86,8 @@ Future<void> resetEpisodeProgress(
       );
     }
 
-    // Written unchanged so the library counts its unseen episodes again.
-    final storedAnime = mangaRepository.findById(anime.id!);
-    if (storedAnime != null) mangaRepository.putSync(storedAnime);
+    // Written unchanged so the library counts its unread chapters again.
+    final stored = mangaRepository.findById(manga.id!);
+    if (stored != null) mangaRepository.putSync(stored);
   });
 }

@@ -31,12 +31,18 @@ This is about the webtoon, vertical continuous and horizontal continuous modes, 
 - Opening a chapter again returns to the same place on the page.
 - When several short pages fit on the screen, next and previous go to the page after or before those, so the screen always moves and nothing is skipped.
 
+### Reset progress for manga ([guide](https://github.com/Wornox/Mangatan/blob/v1.0.3/guides/library.md#title-page))
+
+- Hold or right-click a chapter, select more if you like, and press the circular arrow in the bar at the bottom. The chapters look like you never started them: no read mark and no saved page. Until now this was only there for anime episodes.
+- **Resume** goes back to the nearest earlier chapter you have read. With no progress left, the manga leaves History and the **Continue** row.
+- Downloads, bookmarks and trackers stay. This cannot be undone, and device sync carries it to your other devices.
+
 ## Download
 
 - **Android** (64-bit ARM): `Mangatan-Sync-1.0.3-android-arm64-v8a.apk`. Install it over the Mangatan Sync you have. Your library and settings stay.
 - **Windows** (x64): `Mangatan-Sync-1.0.3-windows-x64.zip`. Extract it to its own folder and run `mangayomi.exe`. To update, close the app and replace the files in its folder.
 
-Make a backup first (**More > Data and storage > Create backup**). Every step is in [getting started](https://github.com/Wornox/Mangatan/blob/v1.0.3/guides/getting-started.md). The build number is 301.
+Make a backup first (**More > Data and storage > Create backup**). Every step is in [getting started](https://github.com/Wornox/Mangatan/blob/v1.0.3/guides/getting-started.md). The build number is 302.
 
 ## Everything changed compared with Mangatan 1.3.6
 
@@ -93,8 +99,8 @@ Make a backup first (**More > Data and storage > Create backup**). Every step is
 - The **Tracking** button is always there, greyed out until a tracker is set up.
 - The blue bar in the **Continue** row shows how far you are in that chapter or
   episode, not how much of the series is finished.
-- **Reset progress** makes the selected episodes look like you never started
-  them.
+- **Reset progress** makes the selected chapters or episodes look like you
+  never started them.
 - **Recommendations**, **Watch order** and **Sequels** open from the title page.
 - A library update no longer hangs on a source that does not answer. It names
   the title being checked, says at the end how many failed, and stops at once
