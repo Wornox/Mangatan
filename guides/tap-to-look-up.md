@@ -18,7 +18,9 @@ are for a mouse and keyboard.
 
 ## Use it
 
-Open a chapter and wait for the OCR counter in the top right to disappear.
+Open a chapter and wait for the OCR counter in the top right to disappear. With
+**OCR trigger** on **Manual**, first pick **Current page OCR** or **Whole
+chapter OCR** in [the OCR menu](ocr.md#the-ocr-menu-in-the-reader).
 
 | What you do | What happens |
 | --- | --- |
@@ -61,4 +63,4 @@ come from your installed dictionary and also work offline.
 | "No dictionaries installed" | Press **Download Jitendex** on this device |
 | "Could not translate the sentence" | Check your internet connection and press **Retry**. The word list still works |
 | "Copied" and nothing else | You tapped punctuation, or the app is older than build 238, where hover or another trigger stopped taps from looking up |
-| The page turns or the toolbar opens | No text was recognized there. Check **Show OCR in reader** and that OCR has finished |
+| The page turns or the toolbar opens | No text was recognized there. Check **Show OCR in reader** and that OCR has finished. After **Remove OCR**, or with the **Manual** trigger, pick **Current page OCR** in the OCR menu |

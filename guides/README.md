@@ -1,6 +1,6 @@
 # Guides
 
-How every part of the app works and how to set it up, as of Mangatan Sync 1.0.2.
+How every part of the app works and how to set it up, as of Mangatan Sync 1.0.3.
 Menu names are the English ones.
 
 | Guide | What it covers |
