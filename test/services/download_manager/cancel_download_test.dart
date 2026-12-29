@@ -39,6 +39,14 @@ class _Paths extends PathProviderPlatform {
   Future<String?> getTemporaryPath() async => path;
 }
 
+T? tryOrNull<T>(T Function() body) {
+  try {
+    return body();
+  } catch (_) {
+    return null;
+  }
+}
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -235,7 +243,7 @@ void main() {
 
   // Cancels while the server is asked for [at] and tells what it was asked
   // for afterwards.
-  Future<List<String>> cancelHls(String at) async {
+  Future<List<String>> cancelHls(String at, {bool midway = false}) async {
     await setUpFiles();
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -260,6 +268,13 @@ void main() {
       final path = request.uri.path;
       asked.add(path);
       if (path == at) {
+        if (midway) {
+          request.response.contentLength = part.length * 2;
+          request.response.add(part);
+          await request.response.flush();
+          // Time to reach the file.
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
         if (!reached.isCompleted) reached.complete();
         await cancelled.future;
       }
@@ -310,14 +325,29 @@ void main() {
       downloadChapterProvider(chapter: chapter).future,
     );
     await reached.future.timeout(const Duration(seconds: 15));
+    if (midway) {
+      expect(
+        title.listSync(recursive: true).map((e) => p.extension(e.path)),
+        contains('.part'),
+      );
+    }
     final cancel = chapter.cancelDownloads(1);
     final before = asked.length;
     await cancel;
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    cancelled.complete();
+    if (!midway) cancelled.complete();
     await download.timeout(const Duration(seconds: 20));
     await dbWriteQueue.run(() {});
     expect(db.downloads.getSync(1), isNull);
+    // Windows does not delete a file that is still open.
+    if (Platform.isLinux) {
+      final open = [
+        for (final link in Directory('/proc/self/fd').listSync())
+          if (link is Link) tryOrNull(() => link.targetSync()) ?? '',
+      ];
+      expect(open.where((path) => path.contains(title.path)), isEmpty);
+    }
+    if (midway) cancelled.complete();
     final after = asked.sublist(before);
     expect(title.listSync().map((e) => p.basename(e.path)).toSet(), {
       'Episode 12.mp4',
@@ -325,6 +355,14 @@ void main() {
       'metadata.json',
     }, reason: 'asked for after the cancel: $after');
     return after;
+  }
+
+  for (final at in ['/audio-20.m4s', '/video-20.m4s']) {
+    testWidgets('a stream cancelled halfway $at closes its files', (
+      tester,
+    ) async {
+      await run(tester, () => cancelHls(at, midway: true));
+    });
   }
 
   for (final at in [

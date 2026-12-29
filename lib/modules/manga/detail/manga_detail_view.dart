@@ -203,10 +203,14 @@ class _DetailActions extends ConsumerWidget {
       stream: trackRepository.watchByMangaId(manga.id!),
       builder: (context, snapshot) {
         final tracks = snapshot.data ?? const <Track>[];
-        final syncId = tracks.firstOrNull?.syncId;
-        final supported =
-            syncId == TrackerProviders.myAnimeList.syncId ||
-            syncId == TrackerProviders.anilist.syncId;
+        // Any of its trackers will do, not only the one added first.
+        final sequelTrack = tracks
+            .where(
+              (track) =>
+                  track.syncId == TrackerProviders.myAnimeList.syncId ||
+                  track.syncId == TrackerProviders.anilist.syncId,
+            )
+            .firstOrNull;
         return _strip(context, [
           recommendations,
           related,
@@ -221,7 +225,7 @@ class _DetailActions extends ConsumerWidget {
                 loadStreams: () => _loadStreams(ref),
               ),
             ),
-          if (tracks.isNotEmpty && supported)
+          if (sequelTrack != null)
             _DetailAction(
               icon: Icons.playlist_play_outlined,
               label: l10n.sequels,
@@ -229,7 +233,7 @@ class _DetailActions extends ConsumerWidget {
                 '/watchOrder',
                 extra: (
                   MediaLookupContext.fromManga(manga, tracks: tracks),
-                  tracks.firstOrNull,
+                  sequelTrack,
                 ),
               ),
             ),

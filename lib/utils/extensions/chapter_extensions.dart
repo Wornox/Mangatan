@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -119,10 +120,26 @@ extension ChapterExtension on Chapter {
       return kept;
     }
 
-    var kept = delete();
-    // Windows lets go of a stopped download's files only after a moment.
-    for (var i = 0; kept.isNotEmpty && i < 6; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+    final kept = delete();
+    if (kept.isEmpty) {
+      _logDeleted(kept);
+    } else {
+      // Not awaited: the next download must not wait for it.
+      unawaited(_deleteLater(delete, kept));
+    }
+  }
+
+  /// Windows does not delete a file that something still holds open, such as
+  /// a virus scanner looking at a new one. Tries for some minutes, unless the
+  /// episode is downloaded again.
+  Future<void> _deleteLater(
+    List<String> Function() delete,
+    List<String> kept,
+  ) async {
+    AppLogger.log('Files in use, trying again: $_logName');
+    for (var i = 0; kept.isNotEmpty && i < 40; i++) {
+      await Future<void>.delayed(Duration(seconds: i < 10 ? 1 : 10));
+      if (isDownloadScheduled(id) || !isDownloadCancelled(this)) return;
       kept = delete();
     }
     _logDeleted(kept);
