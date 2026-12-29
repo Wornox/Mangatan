@@ -53,8 +53,6 @@ class MDownloader {
   }
 
   void close() {
-    // Cancel the task in the pool
-    DownloadIsolatePool.instance.cancelTask('${chapter.id}');
     isolateChapsSendPorts.remove('${chapter.id}');
   }
 

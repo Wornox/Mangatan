@@ -84,6 +84,8 @@ reorder and delete categories. A category can be left out of library updates.
 - **Menu:** Refresh, Set categories, Set dictionary profile, Share, Migrate,
   Extension settings, Export metadata.
 - **Explore:** recommendations, related titles, watch order and sequels.
+  **Sequels** appears only when the anime is linked to MyAnimeList or AniList. A
+  test build starts without your tracker accounts, so it can be missing there.
 - **Webview** opens the title on its source's site.
 - **Reset progress** (the circular arrow) makes episodes look like you never
   started them. Hold an episode, or right-click it, to select it, select more
