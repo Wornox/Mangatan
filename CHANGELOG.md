@@ -1,5 +1,19 @@
 # Changelog
 
+## Mangatan Sync 1.0.3+301 - 2026-12-29
+
+Based on Mangatan 1.3.6. See the [release notes](docs/releases/sync-v1.0.3.md).
+
+- The OCR button in the reader's top bar and the one in the long press menu
+  open the same menu: **Current page OCR**, **Whole chapter OCR**, **Remove
+  OCR** and **Setting OCR**. The top button no longer hides the text everywhere.
+- **OCR trigger** (was **Recognition trigger**) is the default for every manga.
+  The one in the reader's settings is now for the open manga only.
+- In webtoon and the continuous modes, the page at the middle of the screen is
+  the current one, and a chapter opens again at the same place.
+- Next and previous no longer stay in place or skip part of a page when several
+  short pages share the screen.
+
 ## Mangatan Sync 1.0.2+296 - 2026-12-29
 
 Based on Mangatan 1.3.6. See the [release notes](docs/releases/sync-v1.0.2.md).

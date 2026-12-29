@@ -3,7 +3,7 @@
 An app for reading manga and novels, watching anime and learning languages
 through dictionary lookup and OCR, on Windows and Android.
 
-**Mangatan Sync 1.0.2 is based on [Mangatan](https://github.com/1Selxo/Mangatan)
+**Mangatan Sync 1.0.3 is based on [Mangatan](https://github.com/1Selxo/Mangatan)
 1.3.6**, which builds on [Mangayomi](https://github.com/kodjodevf/mangayomi).
 It has everything Mangatan 1.3.6 has, plus the changes listed below.
 
@@ -86,6 +86,19 @@ function and how to set it up. Start with
 - A library update no longer hangs on a source that does not answer. It names
   the title being checked, says at the end how many failed, and stops at once
   when you press **Stop**.
+
+### Manga reader ([guide](guides/manga-reader.md))
+
+- In webtoon and the continuous modes, the page at the middle of the screen is
+  the current one, for the counter and for your saved progress. A chapter opens
+  again at the same place on the page.
+- The **OCR** button in the top bar and the one in the long press menu open one
+  menu: read the current page, read the whole chapter, remove the text, or open
+  the settings ([guide](guides/ocr.md#the-ocr-menu-in-the-reader)).
+- **OCR trigger** has a default for every manga, and each manga can have its
+  own.
+- A message says when OCR cannot read a source because the dictionary profile
+  is for another language.
 
 ### Dictionary and translation ([guide](guides/tap-to-look-up.md))
 

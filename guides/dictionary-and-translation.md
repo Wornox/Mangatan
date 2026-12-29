@@ -24,7 +24,8 @@ Test it: open **Dictionary** and type 食べた. You should see 食べる, "to e
 ## Look up a word while reading
 
 1. Open a chapter and wait for the OCR counter in the top right to
-   disappear.
+   disappear. With **OCR trigger** on **Manual**, start it from
+   [the OCR menu](ocr.md#the-ocr-menu-in-the-reader) first.
 2. Click or tap the **first character** of a word. The app reads forward from
    that character.
 3. The popup shows the word, its reading and its meanings. Tap words inside
@@ -72,4 +73,4 @@ source in another language.
 | "No dictionary results found" | Tap the first character of the word. Names and sound effects are often missing |
 | The wrong word | OCR misread it, or you tapped mid-word |
 | The page turns instead | Turn on **Show OCR in reader** and check the OCR engine |
-| OCR never runs for one source | Match the source's language with the profile's language |
+| OCR never runs for one source | Match the source's language with the profile's language. If they match, check [**OCR trigger for this manga**](ocr.md#another-trigger-for-one-manga) |
