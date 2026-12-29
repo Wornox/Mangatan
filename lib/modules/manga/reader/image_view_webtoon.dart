@@ -106,6 +106,10 @@ class ImageViewWebtoon extends ConsumerStatefulWidget {
   final bool doubleTapZoomEnabled;
   final void Function(int index)? onPageImageLoaded;
 
+  /// The strip's zoom about the middle of the screen, and how far it is
+  /// moved from there.
+  final void Function(double scale, Offset offset)? onTransformChanged;
+
   const ImageViewWebtoon({
     super.key,
     required this.pages,
@@ -128,6 +132,7 @@ class ImageViewWebtoon extends ConsumerStatefulWidget {
     this.doubleTapZoomEnabled = true,
     this.onImageLoaded,
     this.onPageImageLoaded,
+    this.onTransformChanged,
   });
 
   final Function(int index, double width, double height)? onImageLoaded;
@@ -198,6 +203,7 @@ class _ImageViewWebtoonState extends ConsumerState<ImageViewWebtoon>
       WidgetsBinding.instance.addPostFrameCallback((_) => jump());
     }
     _transformNotifier = ValueNotifier(Matrix4.identity());
+    widget.onTransformChanged?.call(_scale, _offset);
     final doubleTapAnimationValue = ref.read(
       doubleTapAnimationSpeedStateProvider,
     );
@@ -219,6 +225,7 @@ class _ImageViewWebtoonState extends ConsumerState<ImageViewWebtoon>
   void _updateMatrix() {
     _transformNotifier.value = Matrix4.diagonal3Values(_scale, _scale, 1.0)
       ..setTranslationRaw(_offset.dx, _offset.dy, 0.0);
+    widget.onTransformChanged?.call(_scale, _offset);
   }
 
   Duration _doubleTapAnimationDuration() => ReaderMotion.stripDoubleTapZoom(

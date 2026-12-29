@@ -55,12 +55,12 @@ import 'package:mangayomi/services/chapter_cache.dart';
 import 'package:mangayomi/services/get_chapter_pages.dart';
 import 'package:mangayomi/modules/reader_common/widgets/chapter_bar_title.dart';
 import 'package:mangayomi/modules/manga/reader/utils/reader_page_index_math.dart';
+import 'package:mangayomi/modules/manga/reader/utils/strip_position.dart';
 import 'package:mangayomi/modules/manga/reader/providers/reader_controller_provider.dart';
 import 'package:mangayomi/modules/manga/reader/providers/manga_reader_provider.dart';
 import 'package:mangayomi/modules/widgets/progress_center.dart';
 import 'package:mangayomi/services/reader/decoded_image_budget.dart';
 import 'package:mangayomi/utils/system_ui.dart';
-import 'package:super_sliver_list/super_sliver_list.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:mangayomi/modules/reader_common/mixins/reader_auto_scroll.dart';
@@ -204,28 +204,6 @@ class MangaChapterPageGallery extends ConsumerStatefulWidget {
   ConsumerState createState() {
     return _MangaChapterPageGalleryState();
   }
-}
-
-/// ListController.getOffsetToReveal prepares a jump by scheduling another
-/// layout. Calling it from a layout listener keeps the strip laying out even
-/// at rest. Use the delegate's measurement-only lookup for progress tracking.
-class _ReaderListController extends ListController {
-  double Function(int)? _measureStart;
-
-  @override
-  void setDelegate(delegate) {
-    super.setDelegate(delegate);
-    _measureStart = (index) =>
-        delegate.getOffsetToReveal(index, 0.0, estimationOnly: true);
-  }
-
-  @override
-  void unsetDelegate(delegate) {
-    super.unsetDelegate(delegate);
-    if (!isAttached) _measureStart = null;
-  }
-
-  double itemStart(int index) => _measureStart!(index);
 }
 
 class _MangaChapterPageGalleryState
@@ -429,11 +407,7 @@ class _MangaChapterPageGalleryState
     if (actualIndex < 0 || actualIndex >= pages.length) return;
     final index = pages[actualIndex].index;
     if (index != null) {
-      if (!_readerController.incognitoMode &&
-          chapter.id != null &&
-          _cachedReaderMode.isContinuous) {
-        unawaited(_series.set('position.${chapter.id}', [index, _withinPage]));
-      }
+      _savePositionInPage(index);
       if (!_readerController.incognitoMode && chapter.id != null) {
         unawaited(
           _series.set(
@@ -525,7 +499,85 @@ class _MangaChapterPageGalleryState
     setState(() {});
   }
 
-  double _withinPage = 0;
+  /// How far into the page being read the middle of the screen is, or null
+  /// when the page is where a jump to it puts it.
+  double? _withinPage;
+
+  /// A position saved by an older version, which measured from the top of
+  /// the screen; until the strip has been put there.
+  double? _savedFromTop;
+
+  double _stripScale = 1;
+  Offset _stripOffset = Offset.zero;
+
+  void _onStripTransformChanged(double scale, Offset offset) {
+    if (scale == _stripScale && offset == _stripOffset) return;
+    _stripScale = scale;
+    _stripOffset = offset;
+    _scheduleReadProgressListener();
+  }
+
+  StripView get _stripView {
+    final position = _continuousScrollController.position;
+    return StripView(
+      pixels: position.pixels,
+      minExtent: position.minScrollExtent,
+      maxExtent: position.maxScrollExtent,
+      viewport: position.viewportDimension,
+      scale: _stripScale,
+      pan: !_cachedReaderMode.isHorizontalContinuous
+          ? _stripOffset.dy
+          : _isReverseHorizontal
+          ? -_stripOffset.dx
+          : _stripOffset.dx,
+    );
+  }
+
+  /// The strip's item being read, by the middle of the screen; null before
+  /// the strip is laid out.
+  int? get _stripIndex {
+    if (!_listController.isAttached ||
+        !_continuousScrollController.hasClients ||
+        !_continuousScrollController.position.hasContentDimensions) {
+      return null;
+    }
+    final range = _listController.visibleRange;
+    if (range == null) return null;
+    return _stripView.currentIndex(
+      first: range.$1,
+      last: range.$2,
+      count: _listController.numberOfItems,
+      startOf: _listController.itemStart,
+      isPage: (index) => !_isTransition(index),
+    );
+  }
+
+  /// Whether the strip's item [index] is a screen between chapters.
+  bool _isTransition(int index) {
+    final actual = pageViewToActualIndex(index);
+    return actual >= 0 &&
+        actual < pages.length &&
+        pages[actual].isTransitionPage;
+  }
+
+  /// Saves where in page [index] the reader is, in the continuous modes.
+  void _savePositionInPage(int index) {
+    if (_readerController.incognitoMode ||
+        chapter.id == null ||
+        !_cachedReaderMode.isContinuous ||
+        // Not there yet: what is saved still holds.
+        _initialContinuousJumpPending) {
+      return;
+    }
+    final within = _withinPage;
+    unawaited(
+      _series.set(
+        'position.${chapter.id}',
+        within == null ? null : [index, within, 'middle'],
+      ),
+    );
+  }
+
   bool _endVisible = false;
   bool? get _continuousEnd =>
       _cachedReaderMode.isContinuous && _pageMode != PageMode.doublePage
@@ -561,30 +613,38 @@ class _MangaChapterPageGalleryState
   void _releaseInitialPosition() {
     _initialContinuousJumpPending = false;
     _initialContinuousTargetIndex = null;
+    _savedFromTop = null;
   }
 
-  double _fractionAt(int index) {
+  double? _fractionAt(int index) {
     if (!_listController.isAttached ||
         !_continuousScrollController.hasClients ||
         index < 0 ||
         index >= _listController.numberOfItems) {
-      return 0;
+      return null;
     }
+    final view = _stripView;
+    final resting = _listController
+        .revealOffset(index, view.viewport)
+        .clamp(view.minExtent, view.maxExtent);
+    if ((view.pixels - resting).abs() <= 1.5) return null;
     final (start, extent) = _pageSpan(index);
-    if (extent <= 0 || !extent.isFinite || !start.isFinite) return 0;
-    return ((_continuousScrollController.offset - start) / extent).clamp(
-      0.0,
-      .9999,
-    );
+    if (extent <= 0 || !extent.isFinite || !start.isFinite) return null;
+    return ((view.middle - start) / extent).clamp(0.0, .9999);
   }
 
-  void _restoreFraction(int index, double fraction) {
-    if (fraction <= 0 || index < 0 || index >= _listController.numberOfItems) {
+  void _restoreFraction(int index, double? fraction) {
+    final fromTop = _savedFromTop;
+    if ((fraction == null && fromTop == null) ||
+        index < 0 ||
+        index >= _listController.numberOfItems) {
       return;
     }
     final (start, size) = _pageSpan(index);
     final pos = _continuousScrollController.position;
-    final target = start + size * fraction;
+    final target = fromTop != null
+        ? start + size * fromTop
+        : start + size * fraction! - _stripView.middleInViewport;
     if (target.isFinite) {
       _continuousScrollController.jumpTo(
         target.clamp(pos.minScrollExtent, pos.maxScrollExtent),
@@ -626,7 +686,7 @@ class _MangaChapterPageGalleryState
     _savedPageIndex,
   );
 
-  late final _listController = _ReaderListController();
+  late final _listController = ReaderListController();
   late final ScrollController _continuousScrollController = ScrollController();
   bool _readProgressScheduled = false;
   bool _initialContinuousJumpPending = false;
@@ -668,13 +728,16 @@ class _MangaChapterPageGalleryState
         chapter.isRead != true &&
         _cachedReaderMode.isContinuous) {
       final stored = _series.get('position.${chapter.id}', const <dynamic>[]);
-      if (stored.length == 2 &&
-          stored.first == saved &&
-          stored.last is double) {
-        _withinPage = stored.last;
+      if (stored case [final int page, final double within, 'middle']
+          when page == saved) {
+        _withinPage = within;
+      } else if (stored case [final int page, final double fromTop]
+          when page == saved && fromTop > 0) {
+        _savedFromTop = fromTop;
       }
     }
-    if ((saved > 0 || _withinPage > 0) && _cachedReaderMode.isContinuous) {
+    if ((saved > 0 || _withinPage != null || _savedFromTop != null) &&
+        _cachedReaderMode.isContinuous) {
       _initialContinuousJumpPending = true;
       _initialContinuousTargetIndex = _currentIndex;
     }
@@ -937,6 +1000,7 @@ class _MangaChapterPageGalleryState
                     onWidePage: splitWidePage,
                     onTallPage: splitTallPage,
                     onPageImageLoaded: _onPageImageLoaded,
+                    onStripTransformChanged: _onStripTransformChanged,
                     onWideSinglePageLoaded: (index) {
                       Future.delayed(const Duration(milliseconds: 300), () {
                         if (!mounted) return;
@@ -1288,7 +1352,7 @@ class _MangaChapterPageGalleryState
     if (!mounted || !_listController.isAttached) return;
     final range = _listController.visibleRange;
     if (range == null) return;
-    final (first, last) = range;
+    final last = range.$2;
     if (_initialContinuousJumpPending) {
       if (!isUserDragging) {
         final targetIndex = _initialContinuousTargetIndex;
@@ -1298,11 +1362,14 @@ class _MangaChapterPageGalleryState
         }
         return;
       }
-      _initialContinuousJumpPending = false;
-      _initialContinuousTargetIndex = null;
+      _releaseInitialPosition();
     }
-    final newIndex = first;
-    _withinPage = _fractionAt(first);
+    final newIndex = _stripIndex;
+    if (newIndex == null) return;
+    // On the screen between chapters, the page read is the one before it:
+    // passed in one quick scroll, it would not be counted.
+    final onTransition = _isTransition(newIndex) && newIndex > 0;
+    _withinPage = _fractionAt(onTransition ? newIndex - 1 : newIndex);
     final bool pageChanged = _currentIndex != newIndex;
     _currentIndex = newIndex;
     _currentPageViewIndex.value = newIndex;
@@ -1314,7 +1381,8 @@ class _MangaChapterPageGalleryState
         ? pageViewPageCount
         : pages.length;
     if (_currentIndex! >= 0 && _currentIndex! < pagesLength) {
-      final actualIndex = pageViewToActualIndex(_currentIndex!);
+      final shownIndex = pageViewToActualIndex(_currentIndex!);
+      final actualIndex = onTransition ? shownIndex - 1 : shownIndex;
       _updateChapterIfNeeded(actualIndex);
       if (_continuousEnd != null &&
           _continuousScrollController.hasClients &&
@@ -1396,11 +1464,7 @@ class _MangaChapterPageGalleryState
           !_continuousScrollController.hasClients) {
         return;
       }
-      _listController.jumpToItem(
-        index: targetIndex,
-        scrollController: _continuousScrollController,
-        alignment: 0.0,
-      );
+      navigationService.jumpInStrip(targetIndex);
       _restoreFraction(targetIndex, _withinPage);
     });
   }
@@ -1489,6 +1553,12 @@ class _MangaChapterPageGalleryState
     if (!mounted) return;
 
     final previousController = _readerController;
+    // What was about to be saved is the last word on the chapter left, such
+    // as its end having been reached.
+    if (_cachedReaderMode.isContinuous && (_pageSaveTimer?.isActive ?? false)) {
+      _pageSaveTimer?.cancel();
+      _pendingPageSave?.call();
+    }
 
     setState(() {
       _readerController = ref.read(
@@ -1529,7 +1599,8 @@ class _MangaChapterPageGalleryState
   }
 
   Timer? _pageSaveTimer;
-  (int, double, bool)? _lastContinuousProgress;
+  VoidCallback? _pendingPageSave;
+  (int, double?, bool)? _lastContinuousProgress;
 
   /// Saves page [idx] as the reading position once the reader rests on it.
   /// Saving only on dispose loses the page whenever the reader is never
@@ -1540,15 +1611,13 @@ class _MangaChapterPageGalleryState
     _pageSaveTimer?.cancel();
     final controller = _readerController;
     final pageUrls = _chapterUrlModel.pageUrls;
+    void save() => controller.setPageIndex(idx, true, pageUrls, _continuousEnd);
+    _pendingPageSave = save;
     _pageSaveTimer = Timer(const Duration(milliseconds: 300), () {
       if (!mounted) return;
       if (controller != _readerController) return;
-      if (!_readerController.incognitoMode &&
-          chapter.id != null &&
-          _cachedReaderMode.isContinuous) {
-        unawaited(_series.set('position.${chapter.id}', [idx, _withinPage]));
-      }
-      controller.setPageIndex(idx, true, pageUrls, _continuousEnd);
+      _savePositionInPage(idx);
+      save();
     });
   }
 
@@ -1643,7 +1712,7 @@ class _MangaChapterPageGalleryState
     } else {
       if (_listController.isAttached &&
           _continuousScrollController.hasClients) {
-        _jumpToContinuousPage(targetIndex);
+        navigationService.jumpInStrip(targetIndex);
         if (_initialContinuousJumpPending) {
           _restoreFraction(targetIndex, _withinPage);
         }
@@ -1662,14 +1731,15 @@ class _MangaChapterPageGalleryState
               !_continuousScrollController.hasClients) {
             break;
           }
-          final shown = _listController.visibleRange?.$1;
-          if (_initialContinuousJumpPending && _withinPage > 0) {
+          final shown = _stripIndex;
+          if (_initialContinuousJumpPending &&
+              (_withinPage != null || _savedFromTop != null)) {
             _restoreFraction(targetIndex, _withinPage);
             continue;
           }
           if (shown == targetIndex) continue;
           if (shown != null && (shown - targetIndex).abs() > 1) break;
-          _jumpToContinuousPage(targetIndex);
+          navigationService.jumpInStrip(targetIndex);
         }
       }
     }
@@ -1695,35 +1765,17 @@ class _MangaChapterPageGalleryState
       return;
     }
     final keep = _currentIndex;
-    final fraction = _withinPage;
     if (keep == null) return;
+    final fraction = _isTransition(keep) ? null : _withinPage;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
           !_listController.isAttached ||
           !_continuousScrollController.hasClients) {
         return;
       }
-      _jumpToContinuousPage(keep);
+      navigationService.jumpInStrip(keep);
       _restoreFraction(keep, fraction);
     });
-  }
-
-  /// Puts page [index] at the start of the continuous strip. Half a pixel
-  /// past its edge: aligned exactly, rounding leaves a sliver of the page
-  /// before it in view, and the page counter, which follows the first page
-  /// in view, then names that one (S6).
-  void _jumpToContinuousPage(int index) {
-    _listController.jumpToItem(
-      index: index,
-      scrollController: _continuousScrollController,
-      alignment: 0.0,
-    );
-    final position = _continuousScrollController.position;
-    final nudged = (position.pixels + 0.5).clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
-    );
-    _continuousScrollController.jumpTo(nudged);
   }
 
   void _goBack(BuildContext context) {

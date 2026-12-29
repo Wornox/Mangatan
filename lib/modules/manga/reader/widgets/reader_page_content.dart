@@ -71,6 +71,9 @@ class ReaderPageContent extends ConsumerWidget {
   final void Function(int index, double width, double height) onTallPage;
   final void Function(int index) onPageImageLoaded;
 
+  /// The continuous strip was zoomed, or moved while zoomed.
+  final void Function(double scale, Offset offset) onStripTransformChanged;
+
   /// A single page's image finished loading wider than tall; the caller
   /// schedules a delayed rebuild once the layout has had a chance to settle.
   final void Function(int index) onWideSinglePageLoaded;
@@ -102,6 +105,7 @@ class ReaderPageContent extends ConsumerWidget {
     required this.onWidePage,
     required this.onTallPage,
     required this.onPageImageLoaded,
+    required this.onStripTransformChanged,
     required this.onWideSinglePageLoaded,
     required this.onDoublePageZoomChanged,
     required this.onDoublePageControllerChanged,
@@ -162,6 +166,7 @@ class ReaderPageContent extends ConsumerWidget {
           pageMode == PageMode.doublePage && !isHorizontalContinuous,
       isHorizontalContinuous: isHorizontalContinuous,
       readerMode: readerMode,
+      onTransformChanged: onStripTransformChanged,
       webtoonSidePadding: ref.watch(webtoonSidePaddingStateProvider),
       showPageGaps: ref.watch(showPageGapsStateProvider),
       reverse: isReverseHorizontal,
