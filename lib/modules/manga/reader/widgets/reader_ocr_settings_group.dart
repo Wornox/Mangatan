@@ -64,7 +64,7 @@ class ReaderOcrSettingsGroup extends StatelessWidget {
               ShioriChoice(
                 OcrScanTrigger.manual,
                 'Manual',
-                subtitle: 'Tap the OCR button to scan the current page',
+                subtitle: 'Pick what to read in the OCR menu',
               ),
             ],
             onChanged: (value) =>

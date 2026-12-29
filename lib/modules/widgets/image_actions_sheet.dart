@@ -58,21 +58,47 @@ class ImageActionsSheet extends StatelessWidget {
 }
 
 /// One of [ImageActionsSheet]'s actions, also for a [ImageActionsSheet.footer]
-/// that offers more in the same style.
-class ImageSheetActionButton extends StatelessWidget {
+/// that offers more in the same style. It runs [onPressed], or opens a menu
+/// of [menuItems].
+class ImageSheetActionButton extends StatefulWidget {
   final String label;
   final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final List<ShioriMenuItem>? menuItems;
 
   const ImageSheetActionButton({
     super.key,
     required this.label,
     required this.icon,
-    required this.onPressed,
-  });
+    this.onPressed,
+    this.menuItems,
+  }) : assert((onPressed == null) != (menuItems == null));
+
+  @override
+  State<ImageSheetActionButton> createState() => _ImageSheetActionButtonState();
+}
+
+class _ImageSheetActionButtonState extends State<ImageSheetActionButton> {
+  final _menu = MenuController();
+
+  void _toggleMenu() => _menu.isOpen ? _menu.close() : _menu.open();
 
   @override
   Widget build(BuildContext context) {
+    final menuItems = widget.menuItems;
+    final face = Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: ShioriSpace.s4,
+      children: [
+        Icon(widget.icon, color: context.shiori.color.accentInk),
+        Text(
+          widget.label,
+          style: context.shiori.text.meta.copyWith(
+            color: context.shiori.color.fg,
+          ),
+        ),
+      ],
+    );
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.all(ShioriSpace.s16),
@@ -83,21 +109,23 @@ class ImageSheetActionButton extends StatelessWidget {
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: onPressed,
+            onTap: widget.onPressed ?? _toggleMenu,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: ShioriSpace.s12),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: ShioriSpace.s4,
-                children: [
-                  Icon(icon, color: context.shiori.color.accentInk),
-                  Text(
-                    label,
-                    style: context.shiori.text.meta.copyWith(
-                      color: context.shiori.color.fg,
-                    ),
-                  ),
-                ],
+              // The menu opens at the icon, not at the edge of a button that
+              // can be half a window wide.
+              child: Center(
+                heightFactor: 1,
+                child: menuItems == null
+                    ? face
+                    : MenuAnchor(
+                        controller: _menu,
+                        style: shioriMenuStyle(context),
+                        menuChildren: [
+                          for (final item in menuItems) ShioriMenuEntry(item),
+                        ],
+                        child: face,
+                      ),
               ),
             ),
           ),

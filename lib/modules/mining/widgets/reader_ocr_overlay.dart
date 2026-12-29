@@ -28,6 +28,7 @@ import 'package:mangayomi/modules/mining/ocr_text_copy.dart';
 import 'package:mangayomi/services/mining/ocr_block_reading.dart';
 import 'package:mangayomi/services/mining/profile_ocr_language.dart';
 import 'package:mangayomi/utils/extensions/others.dart';
+import 'package:mangayomi/utils/language.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 
 class ReaderOcrState {
@@ -75,6 +76,12 @@ class ReaderOcrState {
   static String? _activeScanKey;
   static Future<void>? _activeScan;
   static String? _completedScanKey;
+
+  /// Manga whose text was removed in this session (see [removeOcr]).
+  static final Set<int?> _removedMangaIds = {};
+
+  /// Counts [removeOcr] calls, so a page still being read then is dropped.
+  static int _removals = 0;
 
   static Future<void> initialize() async {
     if (_initialized) return;
@@ -137,25 +144,37 @@ class ReaderOcrState {
     await setEnabled(!enabled.value);
   }
 
-  /// Handles a tap on the reader's OCR toolbar button, honoring the configured
-  /// [scanTrigger]. In automatic mode it toggles the overlay; in manual mode it
-  /// reveals the overlay if needed and scans the current page on demand
-  /// (issue #35).
-  static Future<void> handleOcrButton() async {
+  /// Removes the recognised text of the open manga and stops reading it.
+  ///
+  /// Its pages then stay without text, whatever [scanTrigger] says, until they
+  /// are asked for again ([scanPageManually], [scanWholeChapterManually]) or
+  /// the app restarts. Other manga are not affected.
+  static Future<void> removeOcr() async {
     await initialize();
-    switch (readerOcrButtonAction(
-      trigger: scanTrigger.value,
-      enabled: enabled.value,
-    )) {
-      case ReaderOcrButtonAction.toggleOverlay:
-        await toggle();
-      case ReaderOcrButtonAction.enableAndScan:
-        await setEnabled(true);
-        await scanCurrentPageManually();
-      case ReaderOcrButtonAction.scan:
-        await scanCurrentPageManually();
+    if (_lastScanPages.isEmpty) return;
+    final mangaId = _mangaIdOf(_lastScanPages.first);
+    _removedMangaIds.add(mangaId);
+    _removals++;
+    _completedScanKey = null;
+    cancelScan(clearLast: false);
+    _dismissHoverPopup();
+    ReaderOcrController._cache.removeWhere(
+      (key, _) => key.startsWith(ReaderOcrController._cachePrefix(mangaId)),
+    );
+    for (final controller in _controllers.toList()) {
+      if (_mangaIdOf(controller.data) == mangaId) controller._clearPage();
     }
   }
+
+  static int? _mangaIdOf(UChapDataPreload page) =>
+      page.chapter?.manga.value?.id;
+
+  /// When [page] may be read without being asked for: a manga whose text was
+  /// removed waits for a request, as every manga does in manual mode.
+  static OcrScanTrigger _triggerFor(UChapDataPreload page) =>
+      _removedMangaIds.contains(_mangaIdOf(page))
+      ? OcrScanTrigger.manual
+      : scanTrigger.value;
 
   static Future<void> setBoxOpacity(double value) async {
     await initialize();
@@ -552,18 +571,18 @@ class ReaderOcrState {
     }
     await initialize();
     if (!enabled.value) return;
+    final scanPages = pages.where((page) => !page.isTransitionPage).toList();
+    if (scanPages.isEmpty) return;
     // Manual trigger mode keeps OCR idle until the reader explicitly requests a
     // scan, so it does not run constantly in the background (issue #35). The
     // pending pages are still recorded above so a later manual request can scan
     // them.
     if (!readerOcrShouldAutoScan(
-      trigger: scanTrigger.value,
+      trigger: _triggerFor(scanPages.first),
       manualRequest: manual,
     )) {
       return;
     }
-    final scanPages = pages.where((page) => !page.isTransitionPage).toList();
-    if (scanPages.isEmpty) return;
     final scanKey = readerOcrChapterScanKey(scanPages);
     final activeScan = _activeScan;
     if (!readerOcrShouldStartChapterScan(
@@ -602,26 +621,83 @@ class ReaderOcrState {
     return scan;
   }
 
-  /// Runs OCR for the current page in response to an explicit user request.
-  ///
-  /// Used by the manual OCR trigger (issue #35): when [scanTrigger] is
-  /// [OcrScanTrigger.manual] the reader does not auto-scan, so tapping the OCR
-  /// button scans only the page currently shown — not the whole chapter — so
-  /// OCR runs on demand for the current page instead of constantly in the
-  /// background. Does nothing when no chapter has been opened yet, the overlay
-  /// is disabled, or the current page has no scannable content.
+  /// Reads the text of the page shown, whatever [scanTrigger] says.
   static Future<void> scanCurrentPageManually() async {
     await initialize();
-    if (!enabled.value || _lastScanPages.isEmpty) return;
     final page = readerOcrCurrentScanPage(
       _lastScanPages,
       startIndex: _lastStartIndex,
     );
-    if (page == null) return;
-    // Allow the current page to be scanned again even if it was already marked
+    if (page != null) await scanPageManually(page);
+  }
+
+  /// Reads the text of [page] only, showing the overlay if it was hidden.
+  ///
+  /// A reading of the whole chapter this interrupts carries on afterwards.
+  static Future<void> scanPageManually(UChapDataPreload page) async {
+    await initialize();
+    if (_lastScanPages.isEmpty || page.isTransitionPage) return;
+    if (!enabled.value) await setEnabled(true);
+    final chapterKey = _lastChapterKey();
+    final chapterCompleted = _completedScanKey == chapterKey;
+    final interruptsChapter =
+        _activeScan != null && _activeScanKey == chapterKey;
+    // Allow the page to be scanned again even if it was already marked
     // complete or is being tracked as active from a previous request.
     _completedScanKey = null;
-    return scanChapter([page], preparePage: _lastPreparePage, manual: true);
+    await scanChapter([page], preparePage: _lastPreparePage, manual: true);
+    // Another scan, a removal or closing the reader took over meanwhile.
+    final pageKey = readerOcrChapterScanKey([page]);
+    if (_completedScanKey != pageKey || _lastChapterKey() != chapterKey) {
+      return;
+    }
+    if (chapterCompleted) {
+      _completedScanKey = chapterKey;
+      return;
+    }
+    unawaited(
+      scanChapter(
+        _lastScanPages,
+        startIndex: _lastStartIndex,
+        preparePage: _lastPreparePage,
+        manual: interruptsChapter,
+      ),
+    );
+  }
+
+  /// Reads the text of every page of the open chapter, starting with the page
+  /// shown, whatever [scanTrigger] says. Shows the overlay if it was hidden.
+  static Future<void> scanWholeChapterManually() async {
+    await initialize();
+    if (_lastScanPages.isEmpty) return;
+    _removedMangaIds.remove(_mangaIdOf(_lastScanPages.first));
+    if (!enabled.value) await setEnabled(true);
+    _completedScanKey = null;
+    return scanChapter(
+      _lastScanPages,
+      startIndex: _lastStartIndex,
+      preparePage: _lastPreparePage,
+      manual: true,
+    );
+  }
+
+  static String _lastChapterKey() => readerOcrChapterScanKey([
+    for (final page in _lastScanPages)
+      if (!page.isTransitionPage) page,
+  ]);
+
+  /// Why the open manga's text is never read, or null when it can be: the
+  /// dictionary profile is for another language than the source.
+  static Future<String?> languageMismatch() async {
+    if (_lastScanPages.isEmpty) return null;
+    final settings = await ReaderOcrController._settingsFor(
+      _lastScanPages.first,
+    );
+    if (settings.ocrAllowed) return null;
+    final source = completeLanguageNameEnglish(settings.sourceLanguage);
+    final profile = completeLanguageNameEnglish(settings.profileLanguage);
+    return 'No OCR: this source is $source, but its dictionary profile is '
+        'for $profile. Choose another profile in the dictionary settings.';
   }
 
   static Future<void> _runChapterScan(
@@ -690,6 +766,7 @@ class ReaderOcrState {
         .where((pages) => pages.isNotEmpty)
         .toList(growable: false);
     if (queues.isEmpty) return;
+    _removedMangaIds.removeAll(queues.map((pages) => _mangaIdOf(pages.first)));
     final generation = ++_scanGeneration;
     _activeScan = null;
     _activeScanKey = null;
@@ -876,37 +953,6 @@ bool readerOcrShouldAutoScan({
   required bool manualRequest,
 }) => trigger == OcrScanTrigger.automatic || manualRequest;
 
-/// What the reader's OCR toolbar button should do when tapped.
-enum ReaderOcrButtonAction {
-  /// Show or hide the OCR overlay (automatic trigger behavior).
-  toggleOverlay,
-
-  /// Reveal the overlay and immediately scan the current page (manual trigger,
-  /// overlay currently hidden).
-  enableAndScan,
-
-  /// Scan the current page without changing overlay visibility (manual trigger,
-  /// overlay already shown).
-  scan,
-}
-
-/// Chooses the OCR toolbar button behavior for the current [trigger] and
-/// overlay [enabled] state. In automatic mode the button keeps toggling the
-/// overlay; in manual mode it launches OCR for the current page on demand so
-/// OCR does not run constantly in the background (issue #35).
-@visibleForTesting
-ReaderOcrButtonAction readerOcrButtonAction({
-  required OcrScanTrigger trigger,
-  required bool enabled,
-}) {
-  if (trigger == OcrScanTrigger.automatic) {
-    return ReaderOcrButtonAction.toggleOverlay;
-  }
-  return enabled
-      ? ReaderOcrButtonAction.scan
-      : ReaderOcrButtonAction.enableAndScan;
-}
-
 /// Selects the single page a manual OCR request should scan.
 ///
 /// Issue #35 asks for on-click OCR of the *current page* rather than a
@@ -1022,15 +1068,17 @@ class ReaderOcrController extends ChangeNotifier {
   bool get enabled => ReaderOcrState.enabled.value;
 
   void _resetPage() {
+    _clearPage();
+    if (!_disposed) unawaited(load());
+  }
+
+  void _clearPage() {
     _page = null;
     _paintedBlocks = const [];
     _activeBlock = null;
     _activeOffset = -1;
     _prefetchedLookupKey = null;
-    if (!_disposed) {
-      notifyListeners();
-      unawaited(load());
-    }
+    if (!_disposed) notifyListeners();
   }
 
   /// Shows [blocks] as if the page had been read.
@@ -1051,9 +1099,12 @@ class ReaderOcrController extends ChangeNotifier {
     if (_disposed || !enabled || _loading || _page != null) return;
     _loading = true;
     notifyListeners();
+    final removals = ReaderOcrState._removals;
     try {
       final page = await _preload(data, requested: false);
-      if (page != null) _showPage(page);
+      if (page != null && removals == ReaderOcrState._removals) {
+        _showPage(page);
+      }
     } catch (error) {
       AppLogger.log('Reader OCR failed: $error', logLevel: LogLevel.warning);
     } finally {
@@ -1068,10 +1119,21 @@ class ReaderOcrController extends ChangeNotifier {
     notifyListeners();
   }
 
-  static Future<_ReaderOcrPage?> _preload(
-    UChapDataPreload data, {
-    required bool requested,
-  }) async {
+  static String _cachePrefix(int? mangaId) => '$mangaId|';
+
+  /// How [data] is read: the engine, and the language of the dictionary
+  /// profile its source uses.
+  static Future<
+    ({
+      OcrEnginePreference engine,
+      bool useMokuroWebsiteOcr,
+      String sourceName,
+      String sourceLanguage,
+      String profileLanguage,
+      bool ocrAllowed,
+    })
+  >
+  _settingsFor(UChapDataPreload data) async {
     final manga = data.chapter?.manga.value;
     final source = manga?.sourceId == null
         ? null
@@ -1089,18 +1151,36 @@ class ReaderOcrController extends ChangeNotifier {
         sourceLanguage: sourceLanguage,
       ),
     ]);
-    final engine = values[0] as OcrEnginePreference;
-    final useMokuroWebsiteOcr = values[1] as bool;
     final profile = values[2] as DictionaryProfile;
-    final sourceName = source?.name ?? manga?.source ?? '';
-    final language = profileOcrLanguage(profile.languageCode);
-    final ocrAllowed = isProfileOcrAllowed(
+    return (
+      engine: values[0] as OcrEnginePreference,
+      useMokuroWebsiteOcr: values[1] as bool,
+      sourceName: source?.name ?? manga?.source ?? '',
       sourceLanguage: sourceLanguage,
       profileLanguage: profile.languageCode,
+      ocrAllowed: isProfileOcrAllowed(
+        sourceLanguage: sourceLanguage,
+        profileLanguage: profile.languageCode,
+      ),
     );
+  }
+
+  static Future<_ReaderOcrPage?> _preload(
+    UChapDataPreload data, {
+    required bool requested,
+  }) async {
+    final removals = ReaderOcrState._removals;
+    final settings = await _settingsFor(data);
+    if (removals != ReaderOcrState._removals) return null;
+    final engine = settings.engine;
+    final useMokuroWebsiteOcr = settings.useMokuroWebsiteOcr;
+    final sourceName = settings.sourceName;
+    final ocrAllowed = settings.ocrAllowed;
+    final language = profileOcrLanguage(settings.profileLanguage);
     // The whole page is read, also for a cropped page or half of a spread:
     // the boxes are drawn where the whole page lies on screen.
     final key =
+        '${_cachePrefix(ReaderOcrState._mangaIdOf(data))}'
         '${data.pageUrl?.url ?? data.directory?.path ?? ''}:'
         '${data.chapter?.id}:${data.index}:${data.pageIndex}:'
         '${engine.name}:$useMokuroWebsiteOcr:$sourceName:'
@@ -1111,7 +1191,7 @@ class ReaderOcrController extends ChangeNotifier {
     final cached = _cache.remove(key);
     if (cached == null &&
         !readerOcrShouldAutoScan(
-          trigger: ReaderOcrState.scanTrigger.value,
+          trigger: ReaderOcrState._triggerFor(data),
           manualRequest: requested,
         )) {
       return null;
