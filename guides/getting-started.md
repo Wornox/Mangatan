@@ -25,8 +25,8 @@ To try unfinished work before it is released, see
 
 ### Version numbers
 
-This fork counts its own versions from 1.0.0. A release such as **1.0.1
-(1.3.6)** is version 1.0.1 of this fork, based on Mangatan 1.3.6, so a lower
+This fork counts its own versions from 1.0.0. A release such as **1.0.2
+(1.3.6)** is version 1.0.2 of this fork, based on Mangatan 1.3.6, so a lower
 number than upstream's does not mean an older app. **About** shows both. The number after it in the name of a test build, such as 271,
 counts every build and never goes down.
 

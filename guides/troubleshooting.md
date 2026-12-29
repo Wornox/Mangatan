@@ -11,6 +11,7 @@
 | Lookup does nothing | See [tap to look up](tap-to-look-up.md#if-it-does-not-work) |
 | The app closes by itself on Windows while pictures load | Use build 274 or newer. 1.0.0 (build 271) was made with a Flutter version that can crash there |
 | The app closes during video on Windows | Turn off **GPU video output** in the player's decoder settings |
+| A downloaded episode has no sound | It was saved by 1.0.1 or older. Delete it and download it again, see [audio language and server](audio-and-server.md#downloads) |
 | APK will not install over the old one | It has a lower build number or another signing key |
 | The version went from 1.3.6 to 1.0.0 | That is right, see [version numbers](getting-started.md#version-numbers) |
 

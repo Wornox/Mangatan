@@ -1,5 +1,23 @@
 # Changelog
 
+## Mangatan Sync 1.0.2+296 - 2026-12-29
+
+Based on Mangatan 1.3.6. See the [release notes](docs/releases/sync-v1.0.2.md).
+
+- The preferred languages decide between Sub and Dub. Added **Audio & server**
+  to an anime's page and a **Sub / Dub** switch to the player.
+- Fixed episode downloads without sound when the source sends it apart.
+- Cancelling an episode's download stops it at once. Deleting or cancelling
+  removes everything it saved.
+- **Translate whole sentence** works on subtitles. The subtitle languages the
+  dictionary popup opens on can be chosen; English is off at first.
+- Jimaku adds its subtitles without switching to them.
+- Fixed scrolling the dictionary popup with the mouse wheel on Windows.
+- The bar in the **Continue** row shows progress in the chapter or episode.
+- Added **Reset progress** for selected episodes.
+- Fixed **Recommendations**, **Watch order** and **Sequels** not opening from a
+  title page.
+
 ## Mangatan Sync 1.0.1+278 - 2026-12-28
 
 Based on Mangatan 1.3.6. See the [release notes](docs/releases/sync-v1.0.1.md).
