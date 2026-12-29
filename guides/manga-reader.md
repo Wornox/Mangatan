@@ -10,6 +10,19 @@ continuous and webtoon. The reading mode button in the reader can set a mode
 for one series or make it your default. **Detect reading layout** (series
 controls) picks a mode from the genre and page size.
 
+## Which page counts as the current one
+
+In vertical continuous, horizontal continuous and webtoon, several pages can
+be on screen at once. The page at the **middle of the screen** is the current
+one: the counter goes from page 1 to page 2 when the top of page 2 reaches the
+middle (in horizontal continuous, its leading edge). This is also the page
+saved as your progress. There is nothing to set up, and it works the same on
+any screen size and while zoomed in.
+
+At the very start of a chapter the counter always shows the first page, and
+at the end the last one, even if that page is too short to reach the middle.
+Reopening a chapter returns to the same place on the page.
+
 ## Page layout
 
 Single or double page, scale type (fit screen, width, height, original,

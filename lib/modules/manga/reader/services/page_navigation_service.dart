@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/manga/reader/utils/reader_motion.dart';
+import 'package:mangayomi/modules/manga/reader/utils/strip_position.dart';
 import 'package:shiori/shiori.dart';
 import 'package:mangayomi/models/settings.dart';
-import 'package:super_sliver_list/super_sliver_list.dart';
 
 /// Service for handling page navigation in the manga reader.
 ///
@@ -10,7 +10,7 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 /// - Paged modes (vertical, LTR, RTL)
 /// - Continuous modes (vertical continuous, webtoon, horizontal continuous)
 class PageNavigationService {
-  final ListController listController;
+  final ReaderListController listController;
   final ScrollController continuousScrollController;
   final PageController extendedController;
 
@@ -47,12 +47,20 @@ class PageNavigationService {
     required int maxPages,
     required bool animate,
   }) {
-    if (currentIndex >= maxPages - 1) return;
-    navigateToPage(
-      index: currentIndex + 1,
-      readerMode: readerMode,
-      animate: animate,
-    );
+    var target = currentIndex + 1;
+    if (readerMode.isContinuous && _stripReady) {
+      // The page being read may start below the top of the screen: that page
+      // comes first, or the rest of it would be skipped.
+      final position = continuousScrollController.position;
+      target = listController.visibleRange!.$1;
+      while (target < maxPages &&
+          listController.revealOffset(target, position.viewportDimension) <=
+              position.pixels + 1) {
+        target++;
+      }
+    }
+    if (target >= maxPages) return;
+    navigateToPage(index: target, readerMode: readerMode, animate: animate);
   }
 
   /// Navigates to previous page.
@@ -61,12 +69,19 @@ class PageNavigationService {
     required int currentIndex,
     required bool animate,
   }) {
-    if (currentIndex <= 0) return;
-    navigateToPage(
-      index: currentIndex - 1,
-      readerMode: readerMode,
-      animate: animate,
-    );
+    var target = currentIndex - 1;
+    if (readerMode.isContinuous && _stripReady) {
+      // Short pages can share the screen: the first one back that moves it.
+      final position = continuousScrollController.position;
+      while (target > 0 &&
+          listController.revealOffset(target, position.viewportDimension) >=
+              position.pixels - 1) {
+        target--;
+      }
+      if (target < 0) target = 0;
+    }
+    if (target < 0) return;
+    navigateToPage(index: target, readerMode: readerMode, animate: animate);
   }
 
   /// Jumps to a page without animation (for slider).
@@ -74,18 +89,44 @@ class PageNavigationService {
     if (index < 0) return;
 
     if (readerMode.isContinuous) {
-      if (listController.isAttached && continuousScrollController.hasClients) {
-        listController.jumpToItem(
-          index: index,
-          scrollController: continuousScrollController,
-          alignment: 0.0,
-        );
-      }
+      jumpInStrip(index);
     } else {
       if (extendedController.hasClients) {
         extendedController.jumpToPage(index);
       }
     }
+  }
+
+  bool get _stripReady =>
+      listController.isAttached &&
+      continuousScrollController.hasClients &&
+      listController.visibleRange != null;
+
+  /// Puts page [index] of the continuous strip on screen as the page being
+  /// read. Half a pixel past its edge: aligned exactly, rounding leaves a
+  /// sliver of the page before it in view (S6).
+  void jumpInStrip(int index) {
+    if (!listController.isAttached ||
+        !continuousScrollController.hasClients ||
+        index < 0 ||
+        index >= listController.numberOfItems) {
+      return;
+    }
+    final position = continuousScrollController.position;
+    listController.jumpToItem(
+      index: index,
+      scrollController: continuousScrollController,
+      alignment: listController.revealAlignment(
+        index,
+        position.viewportDimension,
+      ),
+    );
+    continuousScrollController.jumpTo(
+      (position.pixels + 0.5).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
+    );
   }
 
   void _navigateContinuous(int index, bool animate) {
@@ -95,7 +136,13 @@ class PageNavigationService {
 
     if (animate) {
       // ignore: invalid_use_of_visible_for_testing_member
-      final offset = listController.getOffsetToReveal(index, 0.0);
+      final offset = listController.getOffsetToReveal(
+        index,
+        listController.revealAlignment(
+          index,
+          continuousScrollController.position.viewportDimension,
+        ),
+      );
       if (offset.isFinite) {
         final minExtent = continuousScrollController.position.minScrollExtent;
         final maxExtent = continuousScrollController.position.maxScrollExtent;
@@ -106,18 +153,10 @@ class PageNavigationService {
           curve: Curves.easeOutCubic,
         );
       } else {
-        listController.jumpToItem(
-          index: index,
-          scrollController: continuousScrollController,
-          alignment: 0.0,
-        );
+        jumpInStrip(index);
       }
     } else {
-      listController.jumpToItem(
-        index: index,
-        scrollController: continuousScrollController,
-        alignment: 0.0,
-      );
+      jumpInStrip(index);
     }
   }
 
@@ -151,7 +190,7 @@ mixin PageNavigationMixin<T extends StatefulWidget> on State<T> {
 
   /// Initializes the navigation service with the required controllers.
   void initPageNavigation({
-    required ListController listController,
+    required ReaderListController listController,
     required ScrollController continuousScrollController,
     required PageController extendedController,
   }) {
