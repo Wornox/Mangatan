@@ -43,7 +43,10 @@ tap Add to library
 pause 3
 shot added
 back
-back
+pause 2
+# Before build 269 the search was a page of its own.
+tap? Back
+pause 2
 tap Library / Tab.*
 tap Anime
 pause 3
