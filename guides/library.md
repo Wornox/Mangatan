@@ -87,6 +87,9 @@ reorder and delete categories. A category can be left out of library updates.
   **Sequels** appears only when the anime is linked to MyAnimeList or AniList. A
   test build starts without your tracker accounts, so it can be missing there.
 - **Webview** opens the title on its source's site.
+- **Open entry** opens the title's page on a tracker's site. Pick the site in
+  the list that pops up. See
+  [opening an entry on a tracker's site](trackers-and-statistics.md#opening-an-entry-on-a-trackers-site).
 - **Reset progress** (the circular arrow) makes manga chapters and anime
   episodes look like you never started them. Hold a chapter or episode, or
   right-click it, to select it, select more if you like, then press the button

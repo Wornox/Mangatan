@@ -2210,6 +2210,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get track_library_add => 'ローカルライブラリに追加';
 
   @override
+  String get open_entry => 'Open entry';
+
+  @override
+  String open_entry_searching(String tracker) {
+    return 'No exact match on $tracker, opening its search';
+  }
+
+  @override
   String get track_library_add_confirm => '追跡アイテムをローカルライブラリに追加';
 
   @override

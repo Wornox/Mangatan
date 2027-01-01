@@ -72,6 +72,8 @@ import 'package:mangayomi/services/mining/ocr_processing_queue.dart';
 import 'package:mangayomi/services/sync/chimahon_local_chapter_overlay_service.dart';
 import 'package:mangayomi/services/sync/chimahon_local_chapter_policy.dart';
 import 'package:mangayomi/services/sync/chimahon_novel_progress_adapter.dart';
+import 'package:mangayomi/services/discovery/tracker_entry_link.dart';
+import 'package:mangayomi/modules/widgets/open_tracker_entry_dialog.dart';
 import 'package:mangayomi/services/webview_url.dart';
 import 'package:mangayomi/utils/riverpod.dart';
 import 'package:mangayomi/utils/share.dart';
@@ -2195,6 +2197,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
       color: Theme.of(context).scaffoldBackgroundColor,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: widget.action!),
           if (!isLocalArchive)
@@ -2238,6 +2241,19 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                 },
               ),
             ),
+          Expanded(
+            child: DetailHeaderAction(
+              icon: Symbols.open_in_new_rounded,
+              label: l10n.open_entry,
+              onPressed: () => showOpenTrackerEntryDialog(
+                context,
+                TrackerEntry.fromManga(
+                  manga,
+                  trackRepository.getAllByMangaId(manga.id),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

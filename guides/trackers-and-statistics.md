@@ -16,6 +16,29 @@ per device** and are not synced.
 **Track on this device** keeps status, progress, score and dates in the app,
 with no account and nothing sent anywhere. It is per device too.
 
+## Opening an entry on a tracker's site
+
+**Open entry** shows a title's page on MyAnimeList, AniList or another tracker,
+in your browser. It is in two places:
+
+- in the **Tracking** tab, tap an entry: next to **Add to local library**;
+- on a title's own page: next to **Webview**.
+
+Press it and pick the site. Anime offers MyAnimeList, AniList, Kitsu, Simkl and
+Trakt. Manga and novels offer the first three, as the other two do not list
+them.
+
+There is nothing to set up, and you do not need to be logged in to the site you
+pick.
+
+- If the title is linked to that tracker, its page opens at once.
+- If it is linked to another one, the app looks up the same title on the site
+  you picked.
+- If it is not linked at all, the app looks for a title with exactly the same
+  name. Linking it under **Tracking** makes this certain.
+- If it finds no exact match, or gets no answer within ten seconds, it says so
+  and opens the site's search for the title instead.
+
 ## Statistics
 
 - **More > Statistics:** streak, cards added, characters read, reading speed
