@@ -903,6 +903,15 @@
   "enable_hardware_accel_info": "Turn it on/off if you are experiencing bugs or crashes",
   "track_library_navigate": "Go to existing local entry",
   "track_library_add": "Add to local library",
+  "open_entry": "Open entry",
+  "open_entry_searching": "No exact match on {tracker}, opening its search",
+  "@open_entry_searching": {
+    "placeholders": {
+      "tracker": {
+        "type": "String"
+      }
+    }
+  },
   "track_library_add_confirm": "Add tracked item to local library",
   "track_library_not_logged": "Login to the corresponding tracker to use this feature!",
   "track_library_switch": "Switch to another tracker",

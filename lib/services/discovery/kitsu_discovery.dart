@@ -129,6 +129,61 @@ Future<int?> kitsuSearchMediaId(ItemType itemType, String title) async {
   return int.tryParse('${data[best]["id"]}');
 }
 
+/// The Kitsu id of the title MyAnimeList or AniList knows by another id.
+Future<int?> kitsuIdOf(ItemType itemType, {int? malId, int? anilistId}) async {
+  final type = _kitsuType(itemType);
+  for (final (site, id) in [('myanimelist', malId), ('anilist', anilistId)]) {
+    if (id == null) continue;
+    final found = kitsuIdFromMappings(
+      await _get('/mappings', {
+        'filter[externalSite]': '$site/$type',
+        'filter[externalId]': '$id',
+        'include': 'item',
+      }),
+      type,
+    );
+    if (found != null) return found;
+  }
+  return null;
+}
+
+/// The id of the first [type] item in a mappings answer.
+int? kitsuIdFromMappings(Map<String, dynamic>? body, String type) {
+  final items = (body?["included"] as List? ?? const [])
+      .whereType<Map<String, dynamic>>()
+      .where((e) => e["type"] == type);
+  return items.isEmpty ? null : int.tryParse('${items.first["id"]}');
+}
+
+/// What MyAnimeList and AniList call the title Kitsu knows as [kitsuId].
+Future<({int? mal, int? anilist})> externalIdsOfKitsu(
+  ItemType itemType,
+  int kitsuId,
+) async {
+  final type = _kitsuType(itemType);
+  return externalIdsFromMappings(
+    await _get('/$type/$kitsuId/mappings', const {'page[limit]': '20'}),
+    type,
+  );
+}
+
+({int? mal, int? anilist}) externalIdsFromMappings(
+  Map<String, dynamic>? body,
+  String type,
+) {
+  int? idOn(String site) {
+    for (final entry in (body?["data"] as List? ?? const [])) {
+      final attributes = entry is Map ? entry["attributes"] : null;
+      if (attributes is Map && attributes["externalSite"] == '$site/$type') {
+        return int.tryParse('${attributes["externalId"]}');
+      }
+    }
+    return null;
+  }
+
+  return (mal: idOn('myanimelist'), anilist: idOn('anilist'));
+}
+
 /// Every name Kitsu knows an entry by.
 ///
 /// The abbreviations are worth including: they carry the alternate
