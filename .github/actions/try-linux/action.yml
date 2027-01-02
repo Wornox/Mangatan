@@ -38,11 +38,10 @@ runs:
     - if: always()
       shell: bash
       run: |
-        sudo apt-get install -y -qq imagemagick > /dev/null 2>&1 || true
-        for file in shots/*.png; do
+        for file in shots/*.jpg; do
           [ -e "$file" ] || continue
           echo "::group::$file"
-          convert "$file" -resize 1000x -quality 70 jpg:- | base64 -w 0
+          base64 -w 0 "$file"
           echo
           echo "::endgroup::"
         done

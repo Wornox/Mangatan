@@ -69,7 +69,7 @@ def windows_on_screen():
 
 
 def shot(name):
-    subprocess.run(["grim", SHOTS / f"{name}.png"], check=True)
+    subprocess.run(["grim", "-t", "jpeg", "-q", "70", SHOTS / f"{name}.jpg"], check=True)
 
 
 def steps(window, store):
