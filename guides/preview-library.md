@@ -1,6 +1,7 @@
 # The library of a preview
 
-This page is about Windows first. For the phone, see [Android](#android).
+This page is about Windows first. What differs is under [Linux](#linux) and
+[Android](#android).
 
 A Windows preview build keeps its own library, settings and extensions, apart
 from every Mangatan or Mangayomi on the PC. It can be open next to them. Its
@@ -45,6 +46,18 @@ empty one, close the preview and delete that folder.
 A build is a preview because of the file `own-profile.txt` next to
 `mangayomi.exe`. Without that file, the same build is the normal app and uses the
 real library, so do not delete it.
+
+## Linux
+
+A Linux preview works like the one on Windows, with its own window name, library
+and copy button.
+
+- The library is in `~/.local/share/MangatanPreview/profile`, and the file
+  `own-profile.txt` is next to `mangayomi`.
+- The copy button suggests the library in your `Documents` folder or your home
+  folder. If your Documents folder has another name, press **Choose folder**.
+- Passwords the preview saves go into your keyring under names of their own, so
+  they never replace those of the real app.
 
 ## Android
 

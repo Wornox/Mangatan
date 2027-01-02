@@ -2,11 +2,11 @@
 """Adds a build to the public "preview" pre-release.
 
 The page keeps the newest builds of each platform. builds.json lists them for
-the Mangatan Builds apps (tool/preview_app and tool/preview_app_android), and
+the Mangatan Builds apps (tool/preview_app*), and
 the page's own text lists them too. Titles and test notes come from the pull request.
 
 Usage: publish.py PLATFORM FILE, with GH_TOKEN, GH_REPO and SHA set, RUN_ID,
-and PR for a pull request's build. PLATFORM is windows, android for the APK that
+and PR for a pull request's build. PLATFORM is windows, linux, android for the APK that
 updates the real app, or androidPreview for the one that installs next to it.
 """
 
@@ -17,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+import tarfile
 import time
 import zipfile
 
@@ -28,11 +29,13 @@ LIST = "builds.json"
 COPY = "builds-copy.json"
 NAMES = {
     "windows": "Mangatan-windows-build{build}-{source}-{run}.zip",
+    "linux": "Mangatan-linux-build{build}-{source}-{run}.tar.gz",
     "android": "Mangatan-android-build{build}-{source}-{run}.apk",
     "androidPreview": "Mangatan-preview-android-build{build}-{source}-{run}.apk",
 }
 LINKS = {
     "windows": "Windows",
+    "linux": "Linux",
     "android": "Android, updates your real app",
     "androidPreview": "Android preview, installs next to your real app",
 }
@@ -42,6 +45,10 @@ INTRO = (
     "**Windows:** [download Mangatan Builds]"
     "(https://github.com/{repo}/releases/download/preview/MangatanBuilds.exe), "
     "which lists these builds and starts the one you pick.\n"
+    "**Linux (Omarchy, Arch):** [download Mangatan Builds]"
+    "(https://github.com/{repo}/releases/download/preview/mangatan-builds), "
+    "which does the same. [How to set it up]"
+    "(https://github.com/{repo}/blob/claude/wizardly-darwin-faf2xi/guides/omarchy.md).\n"
     "**Android:** [download Mangatan Builds]"
     "(https://github.com/{repo}/releases/download/preview/MangatanBuilds.apk), "
     "which does the same for the Android previews. They install next to the real app. "
@@ -172,6 +179,12 @@ def publish(platform, path, repo, sha, run, pr, build, words, date):
         # The build itself says so, since older branches make builds without one.
         with zipfile.ZipFile(path) as z:
             entry["ownProfile"] = "own-profile.txt" in z.namelist()
+    if platform == "linux":
+        # Every Linux test build has one. Do not hand out one that would open
+        # the real library.
+        with tarfile.open(path) as t:
+            if not any(n.endswith("/own-profile.txt") for n in t.getnames()):
+                raise RuntimeError("the Linux build has no own-profile.txt")
     # The other platform's job may write the list at the same moment and drop
     # this entry, so look again a little later and repeat until it stays.
     for attempt in range(8):

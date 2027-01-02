@@ -1,6 +1,6 @@
 name: Device builds
 
-# Installable Windows x64 and Android arm64 builds, as workflow artifacts.
+# Installable Windows x64, Linux x64 and Android arm64 builds, as workflow artifacts.
 # Needs no secrets. For Android builds that install over each other, set
 # ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (key alias
 # "mangatan"); without them each run signs with a new throwaway key.
@@ -21,6 +21,7 @@ on:
       - "**/*.md"
       - "tool/preview_app/**"
       - "tool/preview_app_android/**"
+      - "tool/preview_app_linux/**"
 
 permissions:
   contents: read
@@ -91,6 +92,35 @@ jobs:
           archive: false
           if-no-files-found: error
 
+  linux:
+    name: Linux x64 archive
+    if: ${{ !inputs.release_run }}
+    runs-on: ubuntu-24.04
+    outputs:
+      preview: ${{ steps.upload-preview.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: ./.github/actions/build-linux
+        id: build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.build.outputs.archive }}
+          archive: false
+          if-no-files-found: error
+
+      # The same build for the list of test builds, with a library of its own.
+      - uses: actions/upload-artifact@v7
+        id: upload-preview
+        with:
+          path: ${{ steps.build.outputs.preview-archive }}
+          archive: false
+          if-no-files-found: error
+
   publish-android:
     name: Publish the Android build
     needs: android
@@ -135,6 +165,29 @@ jobs:
         with:
           artifact-id: ${{ needs.windows.outputs.preview }}
           platform: windows
+          token: ${{ github.token }}
+
+  publish-linux:
+    name: Publish the Linux build
+    needs: linux
+    # Only what is merged, not a branch that was started by hand.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview
+      - uses: ./.github/actions/publish-preview
+        with:
+          artifact-id: ${{ needs.linux.outputs.preview }}
+          platform: linux
           token: ${{ github.token }}
 
   release:
@@ -187,6 +240,19 @@ jobs:
           zip="Mangatan-Sync-$version-windows-x64.zip"
           fetch app-release.apk "$apk"
           fetch Mangatan-windows-x64.zip "$zip"
+          files=("$apk" "$zip")
+          # A run from before the Linux builds has none.
+          if gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts" --jq '.artifacts[].name' \
+              | grep -qx Mangatan-linux-x64.tar.gz; then
+            tar="Mangatan-Sync-$version-linux-x64.tar.gz"
+            fetch Mangatan-linux-x64.tar.gz "$tar"
+            tar -tzf "$tar" > linux-files.txt
+            grep -q '/mangayomi$' linux-files.txt
+            if grep -q 'own-profile\.txt' linux-files.txt; then exit 1; fi
+            files+=("$tar")
+          else
+            echo "::warning::Run $RUN has no Linux build, so this release has none either."
+          fi
 
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
           "$aapt" dump badging "$apk" | grep '^package:' | tee package.txt
@@ -195,8 +261,8 @@ jobs:
           grep -q 'mangayomi\.exe$' files.txt
           # The test builds' marker would give the app another library.
           if grep -q 'own-profile\.txt' files.txt; then exit 1; fi
-          sha256sum "$apk" "$zip"
+          sha256sum "${files[@]}"
 
           # A tag made with this token starts no other workflow.
-          gh release create "v$version" "$apk" "$zip" --target "$SHA" \
+          gh release create "v$version" "${files[@]}" --target "$SHA" \
             --title "Mangatan Sync $version ($upstream)" --notes-file "$notes" --latest

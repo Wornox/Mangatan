@@ -108,6 +108,7 @@ import 'package:mangayomi/services/perf/startup_trace.dart';
 import 'package:mangayomi/utils/restart_app.dart';
 import 'package:mangayomi/services/preview_library_copy.dart';
 import 'package:mangayomi/services/preview_profile.dart';
+import 'package:mangayomi/services/preview_secure_storage.dart';
 
 bool _didMountApplication = false;
 final _playerStorageReady = Completer<void>();
@@ -147,6 +148,7 @@ void main(List<String> args) async {
       // Before anything looks for a folder of the app.
       await PreviewProfile.ofThisUser().open();
       applyPreviewProfile();
+      applyPreviewSecureStorage();
     }
 
     // Cap the decoded image cache so a large library grid can't fill the

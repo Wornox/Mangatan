@@ -17,8 +17,11 @@ No GitHub account is needed.
 2. Run `mangayomi.exe` in that folder. If Windows shows a warning because the
    app is not signed, choose **More info**, then **Run anyway**.
 
-Other platforms the code supports (macOS, Linux, iOS) are not built or tested
-by this fork.
+**Linux** (x64, such as Omarchy and Arch): releases after 1.0.3 have a file
+ending in `linux-x64.tar.gz`. See [Linux and Omarchy](omarchy.md#install-the-real-app).
+
+Other platforms the code supports (macOS, iOS) are not built or tested by this
+fork.
 
 To try unfinished work before it is released, see
 [try a test build](try-a-test-build.md).

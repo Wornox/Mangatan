@@ -4,7 +4,7 @@ import 'dart:ui' show AppExitType;
 import 'package:flutter/services.dart' show ServicesBinding;
 import 'package:mangayomi/services/preview_profile.dart';
 
-/// Starts the app again and closes this one. Only for Windows.
+/// Starts the app again and closes this one. Only for Windows and Linux.
 Future<void> restartApp() async {
   await Process.start(Platform.resolvedExecutable, [
     restartedArgument,

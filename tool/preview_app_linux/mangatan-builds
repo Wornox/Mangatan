@@ -1,0 +1,719 @@
+#!/usr/bin/python3
+"""Mangatan Builds for Linux: lists the test builds and starts the one you pick.
+
+Made for Omarchy (Arch Linux, Hyprland); needs only python-gobject, gtk4 and
+libadwaita. Run without arguments for the window, or:
+
+  --install      put the app in the launcher, for this user only
+  --uninstall    take it out again; builds and their library stay
+  --check        say which system packages the newest build on this PC lacks
+  --list         print the builds
+  --start BUILD  download a build if needed and start it, without the window
+
+Builds are in $XDG_DATA_HOME/MangatanPreview (~/.local/share/MangatanPreview) in
+folders named "app-" and a number. "profile" next to them holds the library of
+the test builds (lib/services/preview_profile.dart) and is never touched here.
+"""
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import threading
+import time
+import tomllib
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+PAGE = "https://github.com/Wornox/Mangatan"
+LIST_URL = PAGE + "/releases/download/preview/builds.json"
+APP_ID = "io.github.wornox.MangatanBuilds"
+# Next to the executable of every test build. Without it a build would open the
+# user's real library.
+MARKER = "own-profile.txt"
+HOME = Path.home()
+
+
+def xdg(name, default):
+    path = os.environ.get(name, "")
+    return Path(path) if os.path.isabs(path) else HOME / default
+
+
+DATA = xdg("XDG_DATA_HOME", ".local/share")
+
+# Arch packages of the libraries a build does not bring along.
+PACKAGES = {
+    "libwebkit2gtk-4.1": "webkit2gtk-4.1",
+    "libjavascriptcoregtk-4.1": "webkit2gtk-4.1",
+    "libsoup-3": "libsoup3",
+    "libmpv": "mpv",
+    "libgtk-3": "gtk3",
+    "libgdk-3": "gtk3",
+    "libsecret-1": "libsecret",
+    "libasound": "alsa-lib",
+    "libepoxy": "libepoxy",
+}
+
+
+class Problem(Exception):
+    """Something to tell the user as it is."""
+
+
+class Cancelled(Exception):
+    pass
+
+
+def reason(error):
+    if isinstance(error, urllib.error.HTTPError):
+        return f"GitHub answered {error.code} {error.reason}."
+    if isinstance(error, urllib.error.URLError):
+        return f"No connection to GitHub ({error.reason})."
+    return str(error) or type(error).__name__
+
+
+def title_of(build):
+    return f"Build {build['build']}"
+
+
+def source_of(build):
+    return f"Pull request {build['pr']}" if build["pr"] else "Everything merged so far"
+
+
+def when(build):
+    try:
+        utc = datetime.datetime.fromisoformat(build["date"])
+    except ValueError:
+        return ""
+    return utc.astimezone().strftime("%-d %b, %H:%M")
+
+
+class Store:
+    """The list of builds and the ones kept on this PC."""
+
+    def __init__(self, source=LIST_URL, root=DATA / "MangatanPreview"):
+        self.source = source
+        self.root = root
+        root.mkdir(parents=True, exist_ok=True)
+
+    def folder(self, build):
+        return self.root / f"app-{int(build['run'])}"
+
+    def has(self, build):
+        return (self.folder(build) / "mangayomi").is_file()
+
+    @property
+    def last(self):
+        """Run id of the build started last, or 0."""
+        try:
+            return int((self.root / "current.txt").read_text())
+        except (OSError, ValueError):
+            return 0
+
+    def parse(self, text):
+        builds = [b for b in json.loads(text)["builds"] if b["run"] > 0 and b.get("linux")]
+        return sorted(builds, key=lambda b: (b["build"], b["date"]), reverse=True)
+
+    def saved(self):
+        """What can be started without a connection."""
+        try:
+            builds = self.parse((self.root / "builds.json").read_text())
+        except (OSError, ValueError, KeyError, TypeError):
+            return []
+        return [b for b in builds if self.has(b)]
+
+    def fetch(self):
+        """The published list, plus builds still on this PC that left it."""
+        builds = self.parse(self._text())
+        known = {b["run"] for b in builds}
+        builds += [b for b in self.saved() if b["run"] not in known]
+        text = json.dumps({"builds": builds}, ensure_ascii=False)
+        new = self.root / "builds.json.new"
+        new.write_text(text)
+        new.replace(self.root / "builds.json")
+        return self.parse(text)
+
+    def _text(self):
+        # Publishing a build replaces the file, and until that is done the page
+        # answers 404. The copy is replaced at another time, so one of the two
+        # is there. Several builds can be published in a row, so keep asking.
+        addresses = [self.source, self.source.replace("builds.json", "builds-copy.json")]
+        end = time.monotonic() + 40
+        attempt = 0
+        while True:
+            try:
+                with self._open(addresses[attempt % 2], 15) as answer:
+                    return answer.read().decode()
+            except urllib.error.HTTPError:
+                if time.monotonic() > end:
+                    raise
+            except OSError:
+                if attempt >= 3:
+                    raise
+            attempt += 1
+            time.sleep(0.3 if attempt < 2 else 2)
+
+    @staticmethod
+    def _open(url, timeout):
+        request = urllib.request.Request(url, headers={"User-Agent": "MangatanBuilds/1.0"})
+        return urllib.request.urlopen(request, timeout=timeout)
+
+    def get(self, build, progress, stop):
+        """Downloads, checks and unpacks a build. Reports 0 to 1, then None."""
+        archive = self.root / "preview.tar.gz"
+        unpacking = self.root / "unpacking"
+        try:
+            digest = hashlib.sha256()
+            done = 0
+            # The time limit is for each read, so a slow connection may go on.
+            with self._open(build["linux"]["url"], 60) as answer, open(archive, "wb") as to:
+                while chunk := answer.read(1 << 17):
+                    if stop.is_set():
+                        raise Cancelled
+                    digest.update(chunk)
+                    to.write(chunk)
+                    done += len(chunk)
+                    progress(done / max(build["linux"]["size"], done))
+            if digest.hexdigest() != build["linux"]["sha256"].lower():
+                raise Problem("The download is damaged. Try again.")
+            progress(None)
+            shutil.rmtree(unpacking, ignore_errors=True)
+            with tarfile.open(archive) as tar:
+                tar.extractall(unpacking, filter="data")
+            found = list(unpacking.glob("*/mangayomi"))
+            if len(found) != 1:
+                raise Problem("The download holds no app.")
+            app = found[0].parent
+            if not (app / MARKER).is_file():
+                raise Problem("This build has no library of its own, so it is not started.")
+            shutil.rmtree(self.folder(build), ignore_errors=True)
+            app.rename(self.folder(build))
+        finally:
+            archive.unlink(missing_ok=True)
+            shutil.rmtree(unpacking, ignore_errors=True)
+
+    def downloaded(self):
+        """Folders of all downloaded builds, also of those no longer listed."""
+        return [f for f in self.root.glob("app-*") if re.fullmatch(r"app-\d+", f.name) and f.is_dir()]
+
+    def open_builds(self):
+        """Folders of the builds that are running. They share one library."""
+        root = self.root.resolve()
+        found = set()
+        for exe in Path("/proc").glob("[0-9]*/exe"):
+            try:
+                path = Path(os.readlink(exe))
+            except OSError:
+                continue
+            if path.name == "mangayomi" and path.parent.parent == root:
+                found.add(path.parent.name)
+        return found
+
+    def remove(self, build):
+        if self.folder(build).name in self.open_builds():
+            raise Problem("This build is open. Close it, then try again.")
+        shutil.rmtree(self.folder(build))
+
+    def remove_all(self):
+        """Deletes the downloaded builds and returns how many are left."""
+        running = self.open_builds()
+        for folder in self.downloaded():
+            if folder.name not in running:
+                shutil.rmtree(folder, ignore_errors=True)
+        return len(self.downloaded())
+
+    def missing(self, build):
+        """Libraries the system lacks for this build."""
+        folder = self.folder(build)
+        found = set()
+        for file in [folder / "mangayomi", *(folder / "lib").glob("*.so*")]:
+            out = subprocess.run(["ldd", file], capture_output=True, text=True).stdout
+            found |= set(re.findall(r"^\s*(\S+) => not found", out, re.M))
+        # Libraries of the build that find each other only once the app runs.
+        return sorted(name for name in found if not (folder / "lib" / name).exists())
+
+    def start(self, build):
+        """Starts a build and returns its process."""
+        if self.open_builds():
+            raise Problem("Another test build is open. Close it first: they share one library.")
+        if lacking := self.missing(build):
+            raise Problem(missing_text(lacking))
+        folder = self.folder(build)
+        with open(self.root / "last-run.log", "wb") as log:
+            process = subprocess.Popen(
+                [folder / "mangayomi"], cwd=folder, stdin=subprocess.DEVNULL,
+                stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            )
+        (self.root / "current.txt").write_text(str(build["run"]))
+        return process
+
+    def last_words(self):
+        try:
+            lines = (self.root / "last-run.log").read_text(errors="replace").strip().splitlines()
+        except OSError:
+            return ""
+        return "\n".join(lines[-4:])
+
+
+def missing_text(libraries):
+    packages = {package for name in libraries for start, package in PACKAGES.items() if name.startswith(start)}
+    unknown = [n for n in libraries if not n.startswith(tuple(PACKAGES))]
+    text = "This PC lacks something the app needs."
+    if packages:
+        text += f" Run this in a terminal, then press Start:\nsudo pacman -S --needed {' '.join(sorted(packages))}"
+    if unknown:
+        text += f"\nMissing libraries: {', '.join(unknown)}"
+    return text
+
+
+# --- The launcher entry ---------------------------------------------------
+
+ICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<rect x="8" y="8" width="112" height="112" rx="26" fill="#4b5563"/>
+<path d="M34 90V40l30 32 30-32v50" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+"""
+
+
+def installed_files():
+    return (
+        HOME / ".local/bin/mangatan-builds",
+        DATA / "applications" / f"{APP_ID}.desktop",
+        DATA / "icons/hicolor/scalable/apps" / f"{APP_ID}.svg",
+    )
+
+
+def install():
+    program, entry, icon = installed_files()
+    for file in installed_files():
+        file.parent.mkdir(parents=True, exist_ok=True)
+    if Path(__file__).resolve() != program.resolve():
+        shutil.copyfile(__file__, program)
+    program.chmod(0o755)
+    icon.write_text(ICON)
+    entry.write_text(
+        "[Desktop Entry]\nType=Application\nName=Mangatan Builds\n"
+        "Comment=Try the test builds of Mangatan Sync\n"
+        f'Exec="{program}"\nIcon={APP_ID}\nCategories=Development;\n'
+        f"StartupNotify=true\nStartupWMClass={APP_ID}\n"
+    )
+    if shutil.which("update-desktop-database"):
+        subprocess.run(["update-desktop-database", "-q", entry.parent], check=False)
+    print(f"Installed {program}\nOpen Mangatan Builds from the launcher.")
+
+
+def uninstall():
+    for file in installed_files():
+        file.unlink(missing_ok=True)
+    print(f"Removed. The builds and their library are still in {DATA / 'MangatanPreview'}")
+
+
+# --- Colors of the Omarchy theme -------------------------------------------
+
+
+def omarchy_css():
+    """The colors of the current Omarchy theme, or nothing elsewhere."""
+    for folder in (xdg("XDG_STATE_HOME", ".local/state"), xdg("XDG_CONFIG_HOME", ".config")):
+        try:
+            colors = tomllib.loads((folder / "omarchy/current/theme/colors.toml").read_text())
+        except (OSError, ValueError):
+            continue
+        accent, back, text = (colors.get(k) for k in ("accent", "background", "foreground"))
+        if not all(isinstance(c, str) and re.fullmatch("#[0-9a-fA-F]{6}", c) for c in (accent, back, text)):
+            continue
+        red, green, blue = (int(accent[i:i + 2], 16) for i in (1, 3, 5))
+        on_accent = "#000000" if red * 0.299 + green * 0.587 + blue * 0.114 > 140 else "#ffffff"
+        values = {
+            "accent_bg_color": accent, "accent_color": accent, "accent_fg_color": on_accent,
+            "window_bg_color": back, "window_fg_color": text, "view_bg_color": back,
+            "view_fg_color": text, "headerbar_bg_color": back, "headerbar_fg_color": text,
+            "sidebar_bg_color": f"mix({back}, {text}, 0.05)", "sidebar_fg_color": text,
+            "dialog_bg_color": back, "dialog_fg_color": text,
+        }
+        return "".join(f"@define-color {name} {value};\n" for name, value in values.items())
+    return ""
+
+
+# --- The window --------------------------------------------------------------
+
+
+def run_window(store, on_open=None):
+    """on_open gets the window, for try.py."""
+    import gi
+
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, Gio, GLib, Gtk, Pango
+
+    def label(text="", *classes, **properties):
+        return Gtk.Label(label=text, xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
+                         css_classes=list(classes), **properties)
+
+    def in_background(work, done):
+        """Runs work in a thread and done(result, error) in the window's."""
+
+        def run():
+            try:
+                result = (work(), None)
+            except Exception as error:  # noqa: BLE001, shown to the user
+                result = (None, error)
+            GLib.idle_add(lambda: done(*result) and False)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    class Window(Adw.ApplicationWindow):
+        def __init__(self, app):
+            super().__init__(application=app, title="Mangatan Builds", default_width=1000,
+                             default_height=680, width_request=340, height_request=300)
+            self.builds = []
+            self.online = False
+            self.stop = None  # Set while a build is downloaded or deleted.
+            self._make_list()
+            self._make_details()
+            self.split = Adw.NavigationSplitView(
+                sidebar=self.list_page, content=self.details_page,
+                min_sidebar_width=280, max_sidebar_width=360, sidebar_width_fraction=0.36)
+            self.set_content(self.split)
+            # A tiled window can be narrow: then the buttons go below each other, and
+            # in a very narrow one the halves show one at a time.
+            medium = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 880sp"))
+            medium.add_setter(self.buttons, "orientation", Gtk.Orientation.VERTICAL)
+            self.add_breakpoint(medium)
+            narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640sp"))
+            narrow.add_setter(self.split, "collapsed", True)
+            narrow.add_setter(self.buttons, "orientation", Gtk.Orientation.VERTICAL)
+            self.add_breakpoint(narrow)
+            # Otherwise the keyboard goes to the first text and selects all of it.
+            self.split.connect("notify::show-content", lambda *_: (
+                self.start.grab_focus(), self.test.select_region(0, 0)))
+            self.connect("close-request", self.on_close)
+            self.reload()
+
+        # Left: the builds.
+        def _make_list(self):
+            self.refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Look for new builds")
+            self.refresh.connect("clicked", lambda _: self.reload())
+            self.clear = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text="Delete all downloaded builds")
+            self.clear.connect("clicked", self.on_remove_all)
+            header = Adw.HeaderBar()
+            header.pack_start(self.refresh)
+            header.pack_end(self.clear)
+            self.rows = Gtk.ListBox(css_classes=["navigation-sidebar"])
+            self.rows.connect("row-selected", lambda *_: self.show_build())
+            self.rows.connect("row-activated", lambda *_: self.split.set_show_content(True))
+            self.note = label("", "dim-label", "caption", margin_start=18, margin_end=18,
+                              margin_top=10, margin_bottom=12)
+            view = Adw.ToolbarView(content=Gtk.ScrolledWindow(
+                child=self.rows, hscrollbar_policy=Gtk.PolicyType.NEVER))
+            view.add_top_bar(header)
+            view.add_bottom_bar(self.note)
+            self.list_page = Adw.NavigationPage(title="Test builds", child=view)
+
+        # Right: one build.
+        def _make_details(self):
+            self.heading = label("", "title-1")
+            self.facts = label("", "dim-label")
+            self.test = label(selectable=True)
+            self.changes_heading = label("What changed", "title-4", margin_top=18)
+            self.changes = label("", "dim-label", selectable=True)
+            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=24,
+                            margin_end=24, margin_top=12, margin_bottom=24)
+            for part in (self.heading, self.facts, label("What to test", "title-4", margin_top=18),
+                         self.test, self.changes_heading, self.changes):
+                texts.append(part)
+
+            self.status = label(selectable=True)
+            self.progress = Gtk.ProgressBar(visible=False)
+            self.start = Gtk.Button(css_classes=["suggested-action", "pill"])
+            self.start.connect("clicked", lambda _: self.on_start())
+            self.cancel = Gtk.Button(label="Cancel", visible=False, css_classes=["pill"])
+            self.cancel.connect("clicked", lambda _: self.stop and self.stop.set())
+            self.remove = Gtk.Button(label="Remove download", css_classes=["pill"])
+            self.remove.connect("clicked", self.on_remove)
+            web = Gtk.Button(label="Open on GitHub", css_classes=["pill"])
+            web.connect("clicked", self.on_web)
+            self.buttons = Gtk.Box(spacing=8)
+            for button in (self.start, self.cancel, self.remove, web):
+                self.buttons.append(button)
+            bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_start=24,
+                             margin_end=24, margin_top=12, margin_bottom=16)
+            for part in (self.status, self.progress, self.buttons):
+                bottom.append(part)
+
+            view = Adw.ToolbarView(content=Gtk.ScrolledWindow(
+                child=Adw.Clamp(child=texts, maximum_size=760, halign=Gtk.Align.START), hscrollbar_policy=Gtk.PolicyType.NEVER))
+            view.add_top_bar(Adw.HeaderBar(show_title=False))
+            view.add_bottom_bar(bottom)
+            view.set_bottom_bar_style(Adw.ToolbarStyle.RAISED_BORDER)
+            self.stack = Gtk.Stack()
+            self.stack.add_named(view, "build")
+            empty = Adw.ToolbarView(content=Adw.StatusPage(title="No build selected"))
+            empty.add_top_bar(Adw.HeaderBar(show_title=False))
+            self.stack.add_named(empty, "empty")
+            self.stack.set_visible_child_name("empty")
+            self.details_page = Adw.NavigationPage(title="Build", child=self.stack)
+
+        @property
+        def selected(self):
+            row = self.rows.get_selected_row()
+            return row.build if row else None
+
+        def reload(self):
+            self.refresh.set_sensitive(False)
+            self.note.set_label("Looking for builds...")
+            in_background(store.fetch, self.on_list)
+
+        def on_list(self, builds, error):
+            self.online = error is None
+            self.builds = builds if self.online else store.saved()
+            if self.online:
+                self.note.set_label("Newest first." if builds else "No Linux builds have been published yet.")
+            else:
+                start = ("Could not get the list. These builds are on this PC and still start."
+                         if self.builds else "Could not get the list. Check the connection, then refresh.")
+                self.note.set_label(f"{start}\n\nReason: {reason(error)}")
+            self.refresh.set_sensitive(True)
+            self.show_list()
+
+        def show_list(self):
+            select = self.selected["run"] if self.selected else 0
+            self.rows.remove_all()
+            last = store.last
+            for build in self.builds:
+                marks = [
+                    self.online and build is self.builds[0] and "Newest",
+                    not build["pr"] and "Merged",
+                    build["run"] == last and "Started last",
+                    store.has(build) and "On this PC",
+                ]
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, margin_top=8, margin_bottom=8)
+                top = Gtk.Box()
+                top.append(label(title_of(build), "heading", hexpand=True))
+                top.append(label(when(build), "dim-label", "caption"))
+                box.append(top)
+                box.append(label(build["title"], lines=2, ellipsize=Pango.EllipsizeMode.END))
+                if any(marks):
+                    box.append(label("  ·  ".join(m for m in marks if m), "accent", "caption"))
+                row = Gtk.ListBoxRow(child=box)
+                row.build = build
+                row.update_property([Gtk.AccessibleProperty.LABEL], [f"{title_of(build)}, {build['title']}"])
+                self.rows.append(row)
+                if build["run"] == select:
+                    self.rows.select_row(row)
+            if not self.selected and self.builds:
+                self.rows.select_row(self.rows.get_row_at_index(0))
+            self.clear.set_sensitive(self.stop is None and bool(store.downloaded()))
+            self.show_build()
+
+        def show_build(self):
+            build = self.selected
+            self.stack.set_visible_child_name("build" if build else "empty")
+            if not build:
+                return
+            self.heading.set_label(build["title"])
+            self.facts.set_label(f"{title_of(build)}  ·  {source_of(build)}  ·  {when(build)}\n"
+                                 "Has its own library, apart from an installed Mangatan, and never syncs.")
+            self.test.set_label(build.get("test") or "No test notes were written for this build.")
+            self.changes.set_label(build.get("changes") or "")
+            for part in (self.changes, self.changes_heading):
+                part.set_visible(bool(build.get("changes")))
+            if self.stop is None:
+                self.show_ready()
+
+        def show_ready(self, text=None):
+            build = self.selected
+            here = bool(build) and store.has(build)
+            self.start.set_label("Start" if here else "Download and start")
+            self.start.set_sensitive(True)
+            self.remove.set_visible(here)
+            self.cancel.set_visible(False)
+            self.progress.set_visible(False)
+            if text is None and build:
+                last = next((b for b in self.builds if b["run"] == store.last), None)
+                if last and build["build"] < last["build"]:
+                    text = (f"This is older than build {last['build']}, which you started last. Both use "
+                            "the same library, so make a backup in the app first.")
+                elif here:
+                    text = "Ready to start."
+                else:
+                    text = f"Download size: {build['linux']['size'] // 1000000} MB."
+            self.status.set_label(text or "")
+
+        def on_start(self):
+            build = self.selected
+            if not build or self.stop:
+                return
+            self.stop = stop = threading.Event()
+            self.start.set_sensitive(False)
+            self.clear.set_sensitive(False)
+            self.remove.set_visible(False)
+            size = build["linux"]["size"] // 1000000
+            shown = [-1]
+
+            def progress(part):
+                # Only whole percents, or the window drowns in updates.
+                now = None if part is None else int(part * 100)
+                if now != shown[0]:
+                    shown[0] = now
+                    GLib.idle_add(show, now)
+
+            def show(percent):
+                self.cancel.set_sensitive(percent is not None)
+                self.progress.set_fraction(1 if percent is None else percent / 100)
+                self.status.set_label(f"Unpacking build {build['build']}..." if percent is None else
+                                      f"Downloading build {build['build']}: {percent}% of {size} MB")
+
+            def work():
+                if not store.has(build):
+                    store.get(build, progress, stop)
+                return store.start(build)
+
+            if not store.has(build):
+                self.cancel.set_visible(True)
+                self.progress.set_visible(True)
+            self.status.set_label(f"Starting build {build['build']}...")
+            in_background(work, lambda process, error: self.on_started(build, process, error))
+
+        def on_started(self, build, process, error):
+            self.stop = None
+            self.show_list()
+            if error:
+                known = isinstance(error, Problem)
+                self.show_ready("Download cancelled." if isinstance(error, Cancelled) else
+                                str(error) if known else f"That did not work: {reason(error)}")
+                return
+            self.show_ready(f"Build {build['build']} is starting.")
+
+            # Also takes note of its end, so that no dead process is left behind.
+            def ended(code, _):
+                if code and time.monotonic() - began < 15:
+                    self.show_ready(f"The app closed right away.\n{store.last_words()}")
+
+            began = time.monotonic()
+            in_background(process.wait, ended)
+
+        def on_remove(self, _):
+            try:
+                store.remove(self.selected)
+                text = "Removed from this PC. The library is not touched."
+            except (Problem, OSError) as error:
+                text = str(error)
+            self.show_list()
+            self.show_ready(text)
+
+        def on_remove_all(self, _):
+            count = len(store.downloaded())
+            dialog = Adw.AlertDialog(
+                heading="Delete all downloaded builds?",
+                body=f"On this PC: {count}. Libraries and settings stay, and you can download a build again.")
+            dialog.add_response("no", "Cancel")
+            dialog.add_response("yes", "Delete all")
+            dialog.set_response_appearance("yes", Adw.ResponseAppearance.DESTRUCTIVE)
+            dialog.connect("response", lambda _, answer: answer == "yes" and self.remove_all())
+            dialog.present(self)
+
+        def remove_all(self):
+            if self.stop:
+                return
+            self.stop = threading.Event()  # Nothing may start a build meanwhile.
+            self.start.set_sensitive(False)
+            self.clear.set_sensitive(False)
+            self.note.set_label("Deleting...")
+
+            def done(left, error):
+                self.stop = None
+                if not self.online:
+                    self.builds = store.saved()
+                self.show_list()
+                self.note.set_label(f"Could not delete: {reason(error)}" if error else
+                                    f"Deleted. {left} left, because it is open." if left else "Deleted.")
+
+            in_background(store.remove_all, done)
+
+        def on_web(self, _):
+            pr = self.selected["pr"]
+            Gio.AppInfo.launch_default_for_uri(
+                f"{PAGE}/pull/{pr}" if pr else f"{PAGE}/pulls?q=is%3Amerged", None)
+
+        def on_close(self, _):
+            if self.stop:
+                self.stop.set()
+            return False
+
+    class App(Adw.Application):
+        def __init__(self):
+            super().__init__(application_id=APP_ID)
+            self.css = Gtk.CssProvider()
+
+        def do_activate(self):
+            window = self.get_active_window()
+            if not window:
+                window = Window(self)
+                Gtk.StyleContext.add_provider_for_display(
+                    window.get_display(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+                self.colors()
+                # The theme may have changed while another window was in use.
+                window.connect("notify::is-active", lambda *_: self.colors())
+                if on_open:
+                    on_open(window)
+            window.present()
+
+        def colors(self):
+            css = omarchy_css()
+            if css != getattr(self, "shown_css", None):
+                self.shown_css = css
+                self.css.load_from_string(css)
+
+    GLib.set_prgname(APP_ID)
+    return App().run([])
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="mangatan-builds", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+        usage="%(prog)s [option]")
+    what = parser.add_mutually_exclusive_group()
+    for name in ("install", "uninstall", "check", "list"):
+        what.add_argument(f"--{name}", action="store_true", help=argparse.SUPPRESS)
+    what.add_argument("--start", type=int, metavar="BUILD", help=argparse.SUPPRESS)
+    chosen = parser.parse_args()
+    if chosen.install:
+        return install()
+    if chosen.uninstall:
+        return uninstall()
+    store = Store()
+    try:
+        if chosen.list:
+            for b in store.fetch():
+                here = "  [on this PC]" if store.has(b) else ""
+                print(f"{b['build']}  {source_of(b)}  {when(b)}  {b['title']}{here}")
+        elif chosen.check:
+            builds = store.saved()
+            if not builds:
+                raise Problem("No build on this PC yet. Start one first.")
+            lacking = store.missing(builds[0])
+            if lacking:
+                raise Problem(missing_text(lacking))
+            print(f"Nothing is missing for build {builds[0]['build']}.")
+        elif chosen.start:
+            build = next((b for b in store.fetch() if b["build"] == chosen.start), None)
+            if not build:
+                raise Problem(f"There is no Linux build {chosen.start}.")
+            if not store.has(build):
+                print(f"Downloading build {build['build']}...")
+                store.get(build, lambda _: None, threading.Event())
+            print(f"Started build {build['build']}, process {store.start(build).pid}.")
+        else:
+            return run_window(store)
+    except (Problem, OSError) as error:
+        sys.exit(str(error) if isinstance(error, Problem) else reason(error))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

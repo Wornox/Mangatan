@@ -80,6 +80,10 @@ add_executable(${BINARY_NAME}
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
 
+# A test build names its number in the window's title.
+target_compile_definitions(${BINARY_NAME} PRIVATE
+  "BUILD_NUMBER=\"${FLUTTER_VERSION_BUILD}\"")
+
 # Resolve exception unwinding before Flutter and its bundled plugins. On
 # glibc, loading the engine first can turn a caught C++ exception (for
 # example, an unavailable ALSA mixer) into a startup abort.

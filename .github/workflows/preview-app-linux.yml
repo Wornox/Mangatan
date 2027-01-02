@@ -1,0 +1,64 @@
+name: Mangatan Builds for Linux
+
+# The Linux app that lists the test builds and starts them,
+# tool/preview_app_linux. Tried on Arch Linux, then put on the public "preview"
+# page. "Preview" tries it again with every Linux build.
+on:
+  pull_request:
+    branches:
+      - claude/wizardly-darwin-faf2xi
+    paths:
+      - "tool/preview_app_linux/**"
+      - "!**/*.md"
+      - ".github/workflows/preview-app-linux.yml"
+  push:
+    branches:
+      - claude/wizardly-darwin-faf2xi
+    paths:
+      - "tool/preview_app_linux/**"
+      - "!**/*.md"
+      - ".github/workflows/preview-app-linux.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: Try the app
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview_app_linux
+
+      # Before the first Linux build is published there is nothing to start.
+      - name: Look for a Linux build
+        id: public
+        run: |
+          page="https://github.com/$GITHUB_REPOSITORY/releases/download/preview"
+          { curl -sfL "$page/builds.json" || curl -sfL "$page/builds-copy.json"; } > builds.json
+          echo "any=$(jq 'any(.builds[]; .linux)' builds.json)" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/try-linux
+        if: steps.public.outputs.any == 'true'
+
+  publish:
+    name: Publish the app
+    needs: try
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    # Only this job may write, and it runs no code of the repository.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tool/preview_app_linux
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload preview tool/preview_app_linux/mangatan-builds --clobber

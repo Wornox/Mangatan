@@ -8,6 +8,7 @@ Menu names are the English ones.
 | [Getting started](getting-started.md) | Installing and updating the app, first run, adding repositories and extensions |
 | [Choosing folders](folders.md) | Where the library, downloads, backups and the extension server are kept |
 | [Recommended repositories](recommended-repositories.md) | Adding the known working repositories with one button, keeping the list current |
+| [Linux and Omarchy](omarchy.md) | Installing the app on Linux, and the Mangatan Builds app for Omarchy |
 | [Try a test build](try-a-test-build.md) | The Mangatan Builds apps for Windows and Android |
 | [The preview's library](preview-library.md) | What a preview keeps apart, getting your library into it |
 | [Searching many sources](searching-many-sources.md) | How the Search tab in Browse works, which results it shows, the saved Populars, choosing what is searched |

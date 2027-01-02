@@ -11,6 +11,7 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  gboolean preview;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -45,15 +46,18 @@ static void my_application_activate(GApplication* application) {
     }
   }
 #endif
+  const gchar* title = self->preview
+      ? "Mangatan Sync Preview " BUILD_NUMBER
+      : "Mangatan Sync";
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "Mangatan");
+    gtk_header_bar_set_title(header_bar, title);
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
-  } else {
-    gtk_window_set_title(window, "Mangatan");
   }
+  // Also with a header bar: window managers and task lists show this one.
+  gtk_window_set_title(window, title);
 
   gtk_window_set_default_size(window, 1280, 720);
   gtk_widget_show(GTK_WIDGET(window));
@@ -114,9 +118,11 @@ static void my_application_class_init(MyApplicationClass* klass) {
 
 static void my_application_init(MyApplication* self) {}
 
-MyApplication* my_application_new() {
-  return MY_APPLICATION(g_object_new(my_application_get_type(),
-                                     "application-id", APPLICATION_ID,
+MyApplication* my_application_new(const gchar* application_id, gboolean preview) {
+  MyApplication* self = MY_APPLICATION(g_object_new(my_application_get_type(),
+                                     "application-id", application_id,
                                      "flags", G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN,
                                      nullptr));
+  self->preview = preview;
+  return self;
 }
