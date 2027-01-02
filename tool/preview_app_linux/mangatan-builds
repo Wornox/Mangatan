@@ -233,6 +233,9 @@ class Store:
         folder = self.folder(build)
         found = set()
         for file in [folder / "mangayomi", *(folder / "lib").glob("*.so*")]:
+            # Wants Java, but only Android uses it: it is never loaded here.
+            if file.name == "libdartjni.so":
+                continue
             out = subprocess.run(["ldd", file], capture_output=True, text=True).stdout
             found |= set(re.findall(r"^\s*(\S+) => not found", out, re.M))
         # Libraries of the build that find each other only once the app runs.
