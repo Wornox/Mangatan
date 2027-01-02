@@ -34,6 +34,10 @@ String simklMediaType(bool isManga) => isManga ? "movies" : "anime";
 /// URL.
 String simklSearchType(bool isManga) => isManga ? "tv" : "anime";
 
+/// The app's public id at Simkl, which its account-free endpoints ask for too.
+const simklClientId =
+    '1e0a52930b1bdface4e30c1a94a44641475f3c80b69a5ea939562153fccffb68';
+
 @riverpod
 class Simkl extends _$Simkl implements BaseTracker {
   final http = MClient.init(reqcopyWith: {'useDartHttpClient': true});
@@ -43,8 +47,7 @@ class Simkl extends _$Simkl implements BaseTracker {
   static final _redirectUri = _isDesktop
       ? 'http://localhost:43824'
       : 'mangayomi://';
-  static const _clientId =
-      '1e0a52930b1bdface4e30c1a94a44641475f3c80b69a5ea939562153fccffb68';
+  static const _clientId = simklClientId;
   static const _clientSecret =
       'aed1dc0fa8b9906c493b87c513b430fde75ea5cdad0087e8d129fbc5d36f9be0';
 

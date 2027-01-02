@@ -25,7 +25,7 @@ Menu names are the English ones.
 | [Sync](sync.md) | Keeping devices in step |
 | [Downloads and local files](downloads-and-local-files.md) | Offline chapters, local folders, imports |
 | [Backup and data](backup-and-data.md) | Backups, restore, storage, clean up |
-| [Trackers and statistics](trackers-and-statistics.md) | MyAnimeList, AniList and others, local tracking, statistics |
+| [Trackers and statistics](trackers-and-statistics.md) | MyAnimeList, AniList and others, opening an entry on their sites, local tracking, statistics |
 | [App settings](app-settings.md) | General, appearance, navigation, security, keyboard shortcuts |
 | [When a chapter does not load](when-a-chapter-does-not-load.md) | Dropped connections and what the app retries |
 | [Troubleshooting](troubleshooting.md) | Common problems, error reports, logs |

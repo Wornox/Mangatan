@@ -2279,6 +2279,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get track_library_add => 'Zur lokalen Bibliothek hinzufügen';
 
   @override
+  String get open_entry => 'Open entry';
+
+  @override
+  String open_entry_searching(String tracker) {
+    return 'No exact match on $tracker, opening its search';
+  }
+
+  @override
   String get track_library_add_confirm =>
       'Eintrag zur lokalen Bibliothek hinzufügen';
 

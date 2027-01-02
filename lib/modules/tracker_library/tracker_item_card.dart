@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shiori/shiori.dart';
-import 'package:mangayomi/services/external_browser.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/track_search.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/readmore.dart';
+import 'package:mangayomi/modules/widgets/open_tracker_entry_dialog.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
+import 'package:mangayomi/services/discovery/tracker_entry_link.dart';
 import 'package:mangayomi/utils/cached_network.dart';
 import 'package:mangayomi/utils/constant.dart';
 
@@ -25,7 +26,7 @@ Future<void> showTrackerItemSheet(
 
 /// A tracker entry: its cover, title, score and length, its summary, and
 /// what can be done with it — add it to the library, open it there when it
-/// already is, or open it on the tracker's site.
+/// already is, or open its page on a tracker's site.
 ///
 /// It was a full-screen dialog over the blurred cover, laid out in fractions
 /// of the screen's width; it is the inside of a sheet now, as every other
@@ -107,6 +108,14 @@ class TrackerItemCard extends StatelessWidget {
                 label: l10n.track_library_add,
                 icon: Symbols.add_rounded,
               ),
+              ShioriButton.secondary(
+                onPressed: () => showOpenTrackerEntryDialog(
+                  context,
+                  TrackerEntry.fromSearch(track, itemType),
+                ),
+                label: l10n.open_entry,
+                icon: Symbols.open_in_new_rounded,
+              ),
               if (mangaId != null)
                 ShioriButton.secondary(
                   onPressed: () => _go(
@@ -116,12 +125,6 @@ class TrackerItemCard extends StatelessWidget {
                   ),
                   label: l10n.track_library_navigate,
                   icon: Symbols.north_east_rounded,
-                ),
-              if ((track.trackingUrl ?? '').isNotEmpty)
-                ShioriButton.quiet(
-                  onPressed: () => ExternalBrowser.open(track.trackingUrl!),
-                  label: l10n.open_in_browser,
-                  icon: Symbols.public_rounded,
                 ),
             ],
           ),
