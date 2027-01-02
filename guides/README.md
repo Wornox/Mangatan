@@ -9,6 +9,7 @@ Menu names are the English ones.
 | [Choosing folders](folders.md) | Where the library, downloads, backups and the extension server are kept |
 | [Recommended repositories](recommended-repositories.md) | Adding the known working repositories with one button, keeping the list current |
 | [Try a test build](try-a-test-build.md) | The Mangatan Builds apps for Windows and Android |
+| [Try a build in the cloud](cloud-testing.md) | Automatic walks through a build on an emulator or on Windows, with screenshots |
 | [The preview's library](preview-library.md) | What a preview keeps apart, getting your library into it |
 | [Searching many sources](searching-many-sources.md) | How the Search tab in Browse works, which results it shows, the saved Populars, choosing what is searched |
 | [Blocked sources and Cloudflare](blocked-sources.md) | What the app passes by itself, the list of blocked sources in a search |

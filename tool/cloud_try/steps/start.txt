@@ -1,0 +1,15 @@
+# The welcome screens, and the app's log kept in a file.
+tap Next
+pause 2
+tap Skip for now
+pause 8
+tap More / Tab.*
+pause 3
+# The first tap can get lost while a slow machine is still starting.
+tap? More / Tab.*
+scrollto About
+tap About
+scrollto Save logs across restarts.*
+tap Save logs across restarts.*
+shot about
+back

@@ -16,6 +16,8 @@ on:
       - "test/**"
       - "tool/preview_app/**"
       - "tool/preview_app_android/**"
+      - "tool/cloud_try/**"
+      - ".github/workflows/cloud-try.yml"
 
 permissions:
   contents: read

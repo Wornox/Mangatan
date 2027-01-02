@@ -1,0 +1,53 @@
+# Finds an anime and adds it to the library.
+include start
+tap More / Tab.*
+scrollto Settings
+tap Settings
+scrollto Browse
+tap Browse
+tap Manage Anime Repo URLs
+pause 2
+tap Add recommended
+pause 15
+shot repositories
+back
+back
+back
+tap Browse / Tab.*
+tap Anime
+tap Extensions / Tab.*
+pause 8
+install AnimeHeaven
+pause 2
+install AnimeKai
+pause 2
+install Miruro
+pause 2
+pause 10
+shot installed
+tap Sources / Tab.*
+pause 3
+shot sources
+tap (Global search|Search / Tab.*)
+pause 2
+tapat 40 26.5
+pause 2
+type Frieren
+enter
+pause 20
+scrollto Frieren: Beyond Journey.s End
+tap Frieren: Beyond Journey.s End
+pause 15
+shot detail
+tap Add to library
+pause 3
+shot added
+back
+pause 2
+# Before build 269 the search was a page of its own.
+tap? Back
+pause 2
+tap Library / Tab.*
+tap Anime
+pause 3
+shot library
