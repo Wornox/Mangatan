@@ -5,7 +5,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
-mkdir -p "$1" "$work/home" -m 700 "$work/run"
+mkdir -p "$1" "$work/home"
+mkdir -m 700 "$work/run"
 shots=$(realpath "$1")
 archive=${2:+$(realpath "$2")}
 cat > "$work/config" <<EOF

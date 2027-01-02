@@ -18,7 +18,9 @@ runs:
         ARCHIVE: ${{ inputs.archive }}
       run: |
         # The packages guides/omarchy.md names, then what the desktop needs.
-        docker run --rm -v "$GITHUB_WORKSPACE:/w" -w /w -e ARCHIVE archlinux:latest bash -ec '
+        # Arch gives sway the right to raise its priority, and a container without
+        # that right refuses to start it.
+        docker run --rm --cap-add SYS_NICE -v "$GITHUB_WORKSPACE:/w" -w /w -e ARCHIVE archlinux:latest bash -ec '
           pacman -Syu --noconfirm --needed --quiet webkit2gtk-4.1 mpv libsecret gnome-keyring \
             python-gobject gtk4 libadwaita \
             sway grim mesa noto-fonts noto-fonts-cjk adwaita-icon-theme > /tmp/pacman.txt 2>&1 \
