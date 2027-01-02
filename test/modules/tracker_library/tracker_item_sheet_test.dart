@@ -5,6 +5,8 @@ import 'package:mangayomi/l10n/l10n_delegates.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/models/track_search.dart';
 import 'package:mangayomi/modules/tracker_library/tracker_item_card.dart';
+import 'package:mangayomi/modules/widgets/open_tracker_entry_dialog.dart';
+import 'package:mangayomi/services/discovery/tracker_entry_link.dart';
 import 'package:shiori/shiori.dart';
 
 void main() {
@@ -44,9 +46,8 @@ void main() {
       find.widgetWithText(ShioriButton, l10n.track_library_add),
       findsOneWidget,
     );
-    // Not in the library, and no page on the tracker: neither action.
+    // Not in the library.
     expect(find.text(l10n.track_library_navigate), findsNothing);
-    expect(find.text(l10n.open_in_browser), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -63,6 +64,56 @@ void main() {
       mangaId: 1,
     );
     expect(find.text(l10n.track_library_navigate), findsOneWidget);
-    expect(find.text(l10n.open_in_browser), findsOneWidget);
+  });
+
+  testWidgets('Open entry offers the trackers with a page for it', (
+    tester,
+  ) async {
+    final l10n = await pump(
+      tester,
+      TrackSearch(title: 'Pluto', summary: '', syncId: 2, mediaId: 30099),
+    );
+    await tester.tap(find.widgetWithText(ShioriButton, l10n.open_entry));
+    await tester.pumpAndSettle();
+    expect(find.text('MyAnimeList'), findsOneWidget);
+    expect(find.text('AniList'), findsOneWidget);
+    expect(find.text('Kitsu'), findsOneWidget);
+    expect(find.text('Simkl'), findsNothing);
+  });
+
+  testWidgets('picking a tracker opens the page and closes the selector', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => OpenTrackerEntryDialog(
+                entry: TrackerEntry.fromSearch(
+                  TrackSearch(title: 'Pluto', syncId: 2, mediaId: 30099),
+                  ItemType.manga,
+                ),
+                open: (url) async {
+                  opened.add(url);
+                  return true;
+                },
+              ),
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AniList'));
+    await tester.pumpAndSettle();
+    expect(opened, ['https://anilist.co/manga/30099']);
+    expect(find.byType(OpenTrackerEntryDialog), findsNothing);
   });
 }

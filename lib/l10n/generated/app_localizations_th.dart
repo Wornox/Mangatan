@@ -2255,6 +2255,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get track_library_add => 'เพิ่มไปยังห้องสมุดในเครื่อง';
 
   @override
+  String get open_entry => 'Open entry';
+
+  @override
+  String open_entry_searching(String tracker) {
+    return 'No exact match on $tracker, opening its search';
+  }
+
+  @override
   String get track_library_add_confirm =>
       'เพิ่มรายการที่ติดตามไปยังห้องสมุดในเครื่อง';
 

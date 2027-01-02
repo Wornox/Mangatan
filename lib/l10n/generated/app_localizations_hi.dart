@@ -2262,6 +2262,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get track_library_add => 'लोकल लाइब्रेरी में जोड़ें';
 
   @override
+  String get open_entry => 'Open entry';
+
+  @override
+  String open_entry_searching(String tracker) {
+    return 'No exact match on $tracker, opening its search';
+  }
+
+  @override
   String get track_library_add_confirm =>
       'ट्रैक की गई आइटम को लोकल लाइब्रेरी में जोड़ें';
 

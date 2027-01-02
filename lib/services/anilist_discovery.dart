@@ -175,6 +175,34 @@ $_searchFields
       const [];
 }
 
+/// The media with either id, or null when AniList has none.
+///
+/// Asked as a page: a single `Media` that is missing is a 404 error there,
+/// an empty page is an answer.
+Future<DiscoveryMedia?> fetchAnilistMedia(
+  ItemType itemType, {
+  int? anilistId,
+  int? malId,
+}) async {
+  if (anilistId == null && malId == null) return null;
+  final field = anilistId != null ? 'id' : 'idMal';
+  final data = await _executeGraphQL(
+    '''
+    query(\$id: Int, \$type: MediaType) {
+      Page(perPage: 1) {
+        media($field: \$id, type: \$type) {
+$_searchFields
+        }
+      }
+    }''',
+    {"id": anilistId ?? malId, "type": _mediaTypeOf(itemType)},
+  );
+  final list = data?["Page"]?["media"] as List?;
+  return list == null || list.isEmpty
+      ? null
+      : DiscoveryMedia.fromJson(list.first as Map<String, dynamic>);
+}
+
 /// Best-effort resolve a title to a media id, and say who it belongs to.
 ///
 /// The recommendation and watch-order screens only know a name. When AniList
