@@ -69,7 +69,7 @@ def windows_on_screen():
 
 
 def shot(name):
-    subprocess.run(["grim", "-t", "jpeg", "-q", "70", SHOTS / f"{name}.jpg"], check=True)
+    subprocess.run(["grim", SHOTS / f"{name}.png"], check=True)
 
 
 def steps(window, store):
@@ -155,8 +155,9 @@ def main():
             except StopIteration:
                 result[0] = None
             except Exception as error:  # noqa: BLE001
-                shot("failed")
                 result[0] = repr(error)
+                # Not with shot(): what failed may have been a screenshot.
+                subprocess.run(["grim", SHOTS / "failed.png"], check=False)
             window.close()
             return False
 

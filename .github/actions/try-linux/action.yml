@@ -38,7 +38,7 @@ runs:
     - if: always()
       shell: bash
       run: |
-        for file in shots/*.jpg; do
+        for file in shots/*.png; do
           [ -e "$file" ] || continue
           echo "::group::$file"
           base64 -w 0 "$file"
