@@ -1,7 +1,8 @@
 # Try a test build
 
-Every pull request into the work branch builds a preview for Windows, and one for
-Android when somebody asks for it. Every merge builds the real app for both. The
+Every pull request into the work branch builds a preview for Windows and Linux,
+and one for Android when somebody asks for it. Every merge builds the real app
+for all three. The
 newest 15 builds of each are on the public
 [test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview).
 They are unfinished work. For finished versions, see
@@ -38,6 +39,11 @@ pick. It needs Windows 10 or 11 and nothing else.
   apps and make a backup before you start one.
 - To remove everything, delete `MangatanBuilds.exe` and the folder
   `%LOCALAPPDATA%\MangatanPreview`.
+
+## Linux: Mangatan Builds
+
+The app of the same name for Omarchy and Arch Linux is described in
+[Linux and Omarchy](omarchy.md#try-test-builds-mangatan-builds).
 
 ## Android: Mangatan Builds
 

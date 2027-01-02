@@ -67,6 +67,18 @@ void main() {
     expect(source.support!.path, support);
   });
 
+  test('the profile on Linux follows the XDG data folder', () {
+    String home(Map<String, String> environment) =>
+        PreviewProfile.linuxDataHome(environment);
+    expect(home({'HOME': '/home/a'}), '/home/a/.local/share');
+    expect(home({'HOME': '/home/a', 'XDG_DATA_HOME': '/data'}), '/data');
+    expect(
+      home({'HOME': '/home/a', 'XDG_DATA_HOME': 'x'}),
+      '/home/a/.local/share',
+    );
+    expect(home({}), isEmpty);
+  });
+
   late Directory temp;
   late _Real real;
   late PreviewProfile profile;

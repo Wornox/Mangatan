@@ -1,11 +1,11 @@
 name: Preview
 
-# A Windows x64 zip for every pull request into the work branch. It also goes on
-# the public "preview" pre-release, where the Mangatan Builds app
-# (tool/preview_app) lists it with the pull request's "What to test" section.
+# A Windows x64 zip and a Linux x64 archive for every pull request into the work
+# branch. They also go on the public "preview" pre-release, where the Mangatan Builds app
+# (tool/preview_app*) lists them with the pull request's "What to test" section.
 #
 # "Android preview" builds an APK of a pull request, only when it is asked for.
-# Every merge builds the real app for both, by "Device builds".
+# Every merge builds the real app for all three, by "Device builds".
 on:
   pull_request:
     branches:
@@ -16,6 +16,7 @@ on:
       - "test/**"
       - "tool/preview_app/**"
       - "tool/preview_app_android/**"
+      - "tool/preview_app_linux/**"
 
 permissions:
   contents: read
@@ -91,4 +92,74 @@ jobs:
         with:
           artifact-id: ${{ needs.windows.outputs.artifact }}
           platform: windows
+          token: ${{ github.token }}
+
+  linux:
+    name: Linux preview archive
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    concurrency:
+      # A running build is never cancelled; a newer push waits for it.
+      group: preview-linux-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: ./.github/actions/build-linux
+        id: build
+
+      - uses: actions/upload-artifact@v7
+        id: upload
+        with:
+          path: ${{ steps.build.outputs.preview-archive }}
+          archive: false
+          if-no-files-found: error
+
+  try-linux:
+    name: Start the Linux preview on Arch
+    needs: linux
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview_app_linux
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.linux.outputs.artifact }}
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > preview.tar.gz
+      - uses: ./.github/actions/try-linux
+        with:
+          archive: preview.tar.gz
+
+  publish-linux:
+    name: Publish the Linux preview
+    needs: [linux, try-linux]
+    runs-on: ubuntu-24.04
+    # Only this job may write, and it runs no code of the app.
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            tool/preview
+      - uses: ./.github/actions/publish-preview
+        with:
+          artifact-id: ${{ needs.linux.outputs.artifact }}
+          platform: linux
           token: ${{ github.token }}

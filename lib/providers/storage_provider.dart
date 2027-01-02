@@ -73,7 +73,7 @@ class StorageProvider {
   StorageProvider._internal() {
     // Compiles to nothing outside a benchmark harness build.
     applyBenchmarkDataRoot();
-    // Nothing either, except in a test build for Windows.
+    // Nothing either, except in a test build for the desktop.
     applyPreviewProfile();
   }
   factory StorageProvider() => _instance;

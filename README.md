@@ -1,7 +1,7 @@
 # Mangatan Sync
 
 An app for reading manga and novels, watching anime and learning languages
-through dictionary lookup and OCR, on Windows and Android.
+through dictionary lookup and OCR, on Windows, Android and Linux.
 
 **Mangatan Sync 1.0.3 is based on [Mangatan](https://github.com/1Selxo/Mangatan)
 1.3.6**, which builds on [Mangayomi](https://github.com/kodjodevf/mangayomi).
@@ -15,8 +15,9 @@ not upstream.
 
 **[Newest version](https://github.com/Wornox/Mangatan/releases/latest)** for
 Windows (x64) and Android (64-bit ARM). See
-[how to install it](guides/getting-started.md#get-a-build). Other platforms are
-not built or tested here. Unfinished work is on the
+[how to install it](guides/getting-started.md#get-a-build). Releases after 1.0.3
+are also for Linux (x64), made for [Omarchy](guides/omarchy.md). Other platforms
+are not built or tested here. Unfinished work is on the
 [test builds page](https://github.com/Wornox/Mangatan/releases/tag/preview).
 
 ## Guides
@@ -161,10 +162,11 @@ function and how to set it up. Start with
 
 ### Test builds ([guide](guides/try-a-test-build.md))
 
-- **Mangatan Builds**, a small app for Windows and one for Android, lists the
-  test builds and starts or installs the one you pick.
+- **Mangatan Builds**, a small app for Windows, one for Android and one for
+  Linux ([Omarchy](guides/omarchy.md)), lists the test builds and starts or
+  installs the one you pick.
 - Test builds keep [their own library](guides/preview-library.md) and never
-  sync. On Windows, a button copies your library into them.
+  sync. On Windows and Linux, a button copies your library into them.
 
 ### Documentation
 

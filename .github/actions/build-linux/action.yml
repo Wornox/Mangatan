@@ -1,0 +1,68 @@
+name: Build Linux x64 archive
+description: >-
+  Builds the Linux x64 app and packs it. Expects a checkout with submodules on
+  Ubuntu 24.04: what is built there runs on Arch, Omarchy and other newer
+  systems, but not on older ones.
+
+# Nothing is cached: the caches of Windows and Android fill the repository's
+# 10 GB, and one more set would push theirs out.
+
+outputs:
+  archive:
+    description: Path of the archive, in the workspace.
+    value: Mangatan-linux-x64.tar.gz
+  preview-archive:
+    description: >-
+      The same build as a test build, with a library of its own and no sync
+      (lib/services/preview_profile.dart).
+    value: Mangatan-linux-x64-preview.tar.gz
+
+runs:
+  using: composite
+  steps:
+    # Not cmake: the native code needs 3.31, which the runner has and apt does not.
+    - name: Install system packages
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          clang-18 g++-13 gcc-13 ninja-build patch pkg-config \
+          libasound2-dev libavif-dev libblkid-dev libepoxy-dev libgtk-3-dev \
+          libjpeg-dev liblzma-dev libmpv-dev libpng-dev libsecret-1-dev \
+          libwayland-dev libwebkit2gtk-4.1-dev libwebp-dev
+        {
+          echo CC=clang-18
+          echo CXX=clang++-18
+          echo CC_x86_64_unknown_linux_gnu=gcc-13
+          echo CXX_x86_64_unknown_linux_gnu=g++-13
+        } >> "$GITHUB_ENV"
+
+    # The same version as in build-windows and build-android.
+    - uses: subosito/flutter-action@v2.23.0
+      with:
+        flutter-version: "3.50.4"
+
+    - uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: stable
+
+    - name: Build Linux app
+      shell: bash
+      run: |
+        flutter pub get
+        flutter build linux --release
+
+    - name: Pack
+      shell: bash
+      run: |
+        set -euo pipefail
+        name=Mangatan-linux-x64
+        mv build/linux/x64/release/bundle "$RUNNER_TEMP/$name"
+        cp linux/packaging/icons/hicolor/256x256/apps/mangayomi.png "$RUNNER_TEMP/$name/mangatan.png"
+        test -x "$RUNNER_TEMP/$name/mangayomi"
+        tar -C "$RUNNER_TEMP" --owner=0 --group=0 -czf "$name.tar.gz" "$name"
+        # The file alone makes it a test build, so it is not in the archive above.
+        # The Mangatan Builds app looks for it too.
+        echo 'This test build has its own library and never syncs. Do not delete this file.' \
+          > "$RUNNER_TEMP/$name/own-profile.txt"
+        tar -C "$RUNNER_TEMP" --owner=0 --group=0 -czf "$name-preview.tar.gz" "$name"

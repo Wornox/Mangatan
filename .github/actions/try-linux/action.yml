@@ -1,0 +1,47 @@
+name: Try a Linux build on Arch Linux
+description: >-
+  Starts a test build with the Mangatan Builds app on Arch Linux, which Omarchy
+  is made of, in a Wayland desktop without a screen. Expects a checkout with
+  tool/preview_app_linux.
+
+inputs:
+  archive:
+    description: Path of the test build in the workspace. Empty for the newest public one.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ARCHIVE: ${{ inputs.archive }}
+      run: |
+        # The packages guides/omarchy.md names, then what the desktop needs.
+        # Arch gives sway the right to raise its priority, and a container without
+        # that right refuses to start it.
+        docker run --rm --cap-add SYS_NICE -v "$GITHUB_WORKSPACE:/w" -w /w -e ARCHIVE archlinux:latest bash -ec '
+          pacman -Syu --noconfirm --needed --quiet webkit2gtk-4.1 mpv libsecret gnome-keyring \
+            python-gobject gtk4 libadwaita \
+            sway grim mesa noto-fonts noto-fonts-cjk adwaita-icon-theme > /tmp/pacman.txt 2>&1 \
+            || { tail -n 30 /tmp/pacman.txt; exit 1; }
+          tool/preview_app_linux/try.sh shots $ARCHIVE'
+
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: linux-screenshots
+        path: shots
+        if-no-files-found: ignore
+
+    # Shown in the log too, where a screenshot can be read without an account.
+    - if: always()
+      shell: bash
+      run: |
+        for file in shots/*.png; do
+          [ -e "$file" ] || continue
+          echo "::group::$file"
+          base64 -w 0 "$file"
+          echo
+          echo "::endgroup::"
+        done

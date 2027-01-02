@@ -145,7 +145,8 @@ bool _hasPlatformAssets(List<UpdateAsset> assets) {
           url.endsWith('.appimage') ||
           url.endsWith('.deb') ||
           url.endsWith('.rpm') ||
-          (url.endsWith('.zip') && url.contains('linux')),
+          ((url.endsWith('.zip') || url.endsWith('.tar.gz')) &&
+              url.contains('linux')),
     );
   }
   return true;

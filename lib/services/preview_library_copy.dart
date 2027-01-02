@@ -40,7 +40,8 @@ class LibrarySource {
   /// The app's folder in Documents, with the database and the downloads.
   final Directory library;
 
-  /// The app's folder in AppData, with the dictionaries.
+  /// The app's folder in AppData, or in ~/.local/share on Linux, with the
+  /// dictionaries.
   final Directory? support;
 
   File get database => File(p.join(library.path, 'databases', _databaseName));
@@ -76,7 +77,17 @@ class LibrarySource {
       return LibrarySource._(
         folder,
         Directory(path),
-        [support, besideDefault].where((dir) => dir.existsSync()).firstOrNull,
+        [
+          support,
+          besideDefault,
+          if (Platform.isLinux)
+            Directory(
+              p.join(
+                PreviewProfile.linuxDataHome(Platform.environment),
+                'com.kodjodevf.mangayomi',
+              ),
+            ),
+        ].where((dir) => dir.existsSync()).firstOrNull,
       );
     }
     return null;

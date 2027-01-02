@@ -17,10 +17,15 @@ const copyLibraryTitle = 'Copy my library to this preview';
 Future<void> showCopyLibraryDialog(BuildContext context) async {
   final profile = PreviewProfile.ofThisUser();
   final last = profile.lastSource;
-  final home = Platform.environment['USERPROFILE'] ?? '';
+  final home =
+      Platform.environment[Platform.isLinux ? 'HOME' : 'USERPROFILE'] ?? '';
   final source =
       (last == null ? null : LibrarySource.inFolder(Directory(last))) ??
-      (home.isEmpty ? null : LibrarySource.newestIn(Directory(home)));
+      (home.isEmpty ? null : LibrarySource.newestIn(Directory(home))) ??
+      // On Linux nothing else shares the app's folder in Documents.
+      (home.isEmpty || !Platform.isLinux
+          ? null
+          : LibrarySource.inFolder(Directory(home)));
   await showDialog<void>(
     context: context,
     barrierDismissible: false,

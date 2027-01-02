@@ -6,11 +6,11 @@ import 'package:path/path.dart' as p;
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-/// The file next to the Windows executable that makes it a test build.
+/// The file next to the Windows or Linux executable that makes it a test build.
 ///
 /// A file rather than a compile-time flag, so that one build serves as both:
-/// the zip of the test build list has it, the zip to install does not. The
-/// Windows runner looks for the same file, to name the window.
+/// the archive of the test build list has it, the one to install does not. The
+/// runners look for the same file, to name the window.
 const previewMarkerName = 'own-profile.txt';
 
 /// Set by `--dart-define=MANGATAN_PREVIEW=true`, which makes an Android build a
@@ -46,7 +46,7 @@ bool? debugIsPreviewBuild;
 
 final bool _hasMarker =
     (Platform.isAndroid && _isAndroidPreview) ||
-    Platform.isWindows &&
+    (Platform.isWindows || Platform.isLinux) &&
         File(p.join(p.dirname(Platform.resolvedExecutable), previewMarkerName))
             .existsSync();
 
@@ -55,7 +55,7 @@ final bool _hasMarker =
 /// reading, and so from copying, the other's library.
 bool get hasPreviewProfile => isPreviewBuild && !Platform.isAndroid;
 
-/// In a test build for Windows, points every path_provider directory of the current
+/// In a test build for the desktop, points every path_provider directory of the current
 /// isolate at the test profile.
 ///
 /// Like [applyBenchmarkDataRoot], this runs wherever the app first asks for
@@ -79,13 +79,28 @@ class PreviewProfile {
 
   /// Throws rather than fall back to the real library.
   factory PreviewProfile.ofThisUser() {
-    final local = Platform.environment['LOCALAPPDATA'] ?? '';
+    final local = Platform.isLinux
+        ? linuxDataHome(Platform.environment)
+        : Platform.environment['LOCALAPPDATA'] ?? '';
     if (local.isEmpty) {
-      throw StateError('A test build needs LOCALAPPDATA for its own library.');
+      throw StateError(
+        'A test build needs ${Platform.isLinux ? 'HOME' : 'LOCALAPPDATA'} '
+        'for its own library.',
+      );
     }
     return PreviewProfile(
       Directory(p.join(local, 'MangatanPreview', 'profile')),
     );
+  }
+
+  /// Where apps keep their data on Linux, or an empty text when unknown. The
+  /// Mangatan Builds app (tool/preview_app_linux) looks in the same place.
+  static String linuxDataHome(Map<String, String> environment) {
+    final data = environment['XDG_DATA_HOME'] ?? '';
+    // The standard says to ignore a relative one.
+    if (p.isAbsolute(data)) return data;
+    final home = environment['HOME'] ?? '';
+    return home.isEmpty ? '' : p.join(home, '.local', 'share');
   }
 
   final Directory root;
